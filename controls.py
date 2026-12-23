@@ -1389,6 +1389,11 @@ def with_details(phrase, text):
 # ---------------------------------------------------------------- all together
 
 
+VOICE_TEST = (  # "test my voice", "do a voice test". "How do I train my voice?" is a question for Claude
+    r"(?:(?:can|could|will) (?:you|we) |let's |please |i (?:want|need) to |i'd like to )*(?:(?:test|check|try out|practice|calibrate(?: to)?|learn|get to know) my voice|learn (?:how i (?:talk|speak|sound)|to understand me)|test how well you (?:hear|understand|know) me"
+    r"|(?:(?:do|run|start|take|give me|try|begin|repeat|redo) )?(?:a |the |another |my )?voice test)(?: (?:again|now|please))*")
+
+
 def control(text, apps=lambda name: None, by_name=False):
     text = re.sub(r"\s+", " ", text.replace("’", "'")).strip(" ,.?!")
     text = re.sub(rf"^((?:{SCROLL_WORD}|go|jump|get|take me|all the way)\b.{{0,20}}\bto the (?:very )?)(?:button|bottoms|bottle|baton)$", r"\1bottom", text, flags=re.I)  # nobody scrolls to "the button"
@@ -1401,6 +1406,8 @@ def control(text, apps=lambda name: None, by_name=False):
         return "help", None
     if full(r"(?:run|do|start|give yourself) (?:a |another )?(?:shannon )?(?:check ?up|self[\s-]?test|system check)", text) or by_name and full(r"(?:test|check) (?:yourself|everything)", text):
         return "checkup", None
+    if full(VOICE_TEST, text) and (by_name or not CLAUDE_APP.search(FRONT["app"])):
+        return "voice test", None
     if full(r"(?:can you |could you |please )*(?:(?:make|get|speed) shannon(?: up| run| go| listen| work)?(?: (?:a lot|much|even|way))?(?: (?:faster|quicker))?|speed up shannon)(?: please)?", text) and re.search(r"faster|quicker|speed", text, re.I) or \
             by_name and full(r"(?:can you |could you |please )*(?:(?:make yourself|get|go|be|run|listen|work)(?: (?:a lot|much|even|way|a little|a bit))? (?:faster|quicker)|speed (?:yourself up|up yourself)|(?:use|run on|switch to|turn on) (?:the |my )?(?:graphics (?:chip|card)|gpu|m ?1(?: chip)?|apple chip))(?: please)?", text):
         return "faster", None

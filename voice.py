@@ -70,6 +70,7 @@ import screen
 import scripts
 import shortcuts
 import vocab
+import voice_test
 from hud import tell
 
 IS_MAC = platform.system() == "Darwin"
@@ -89,7 +90,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -157,6 +158,8 @@ def run_command(kind, target):
     if kind == "checkup":
         tell("Checking everything. This takes a few seconds.")
         return checkup.tell(lambda audio: ears.hear(MODEL, audio, commands.how_sure))
+    if kind == "voice test":
+        return voice_test.begin()
     if kind == "faster":
         return faster()
     if kind == "set up":
@@ -483,6 +486,9 @@ def notice_what_you_meant(text):
 def respond(text, args, send):
     """Does what you said, or sends it to Claude. Returns True if it worked."""
     ME["did"] = ""
+    if voice_test.going():
+        ME["did"] = "voice test"
+        return voice_test.hear(text)
     print(f"You said: {text}")
     hud.show(f"\u201c{text}\u201d", 2.5)
     if hands.told_to_stop(text):
@@ -625,9 +631,9 @@ def record(events, heard):
                 recorder.start()
                 recording = True
                 TALKING.set()
-                ahead = ears.HeadStart(MODEL, recorder.so_far, lambda words: recording and hud.show(f"\u201c{words}\u201d", 0)) if MODEL else None
+                ahead = ears.HeadStart(MODEL, recorder.so_far, lambda words: recording and not voice_test.going() and hud.show(f"\u201c{words}\u201d", 0)) if MODEL else None
                 print("Listening...")
-                hud.show("Listening\u2026", 0)
+                hud.show(voice_test.reading() or "Listening\u2026", 0)
                 if IS_MAC:
                     place = {}
                     looking = threading.Thread(target=look_around, args=(place,), daemon=True)
@@ -643,7 +649,7 @@ def record(events, heard):
                 recording = False
                 audio = recorder.so_far() if finished else recorder.stop()
                 mic.sound_back()
-                hud.show("\u2026", 0)
+                hud.show(voice_test.reading() or "\u2026", 0)
                 if looking:
                     looking.join(1.5)
                 heard.put((audio, place, hushed, ahead, {"mic": recorder.warm_up_time(), "own": recorder.own, "let go": let_go, "held": let_go - recorder.asked}))
@@ -751,7 +757,7 @@ def main():
                 if words_version() != version:
                     version = words_version()
                     reload_words()
-                controls.FRONT.update(place)
+                controls.FRONT.update(voice_test.A_PAGE if voice_test.going() else place)
                 controls.HUSHED, controls.TIMING, controls.AWAKE, controls.SHOWING = hushed, bool(mac.TIMERS or mac.PAUSED), mac.awake_now(), replies.just_showed()
                 waited = time.time() - times.get("let go", time.time())
                 text = ears.hear(model, audio, None if mac.DICTATING or args.here else commands.how_sure, ahead and ahead.finish(audio))
@@ -761,7 +767,8 @@ def main():
                     hud.clear()
                     continue
                 if not text:
-                    tell(mic.heard_nothing(audio, times.get("own")) or "Didn't catch that.")
+                    nothing = mic.heard_nothing(audio, times.get("own")) or "Didn't catch that."
+                    voice_test.put_up(nothing) if voice_test.going() else tell(nothing)
                     play("Basso")
                     continue
                 play("Pop" if respond(text, args, send) else "Basso")

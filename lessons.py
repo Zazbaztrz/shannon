@@ -37,7 +37,7 @@ PROMPT = 90  # seconds. What Claude does later than that isn't about what you sa
 MOST_STEPS = 4
 MOST_WORDS = 14
 MANY = 400  # how many lessons to keep
-NOT_LEARNED = {"type", "key", "refuse", "checkup", "set up", "faster", "connect", "teach", "forget", "shortcuts", "lessons", "leave it", "ask about", "claude", "new chat", "look", "read", "shortcut"}
+NOT_LEARNED = {"type", "key", "refuse", "checkup", "voice test", "set up", "faster", "connect", "teach", "forget", "shortcuts", "lessons", "leave it", "ask about", "claude", "new chat", "look", "read", "shortcut"}
 
 
 # ---------------------------------------------------------------- the notebook
@@ -437,6 +437,23 @@ def correct(heard, meant):
     return sure
 
 
+def how_you_say(heard, meant):
+    """From the voice test, where it's certain what you meant. Only for charts, so "night" can be Nike there and stay night everywhere else."""
+    heard, meant = " ".join(pieces_of_step(heard)), " ".join(pieces_of_step(meant))
+    what = saved()
+    if what["off"] or not heard or heard.lower() == meant.lower() or heard.lower() in what["heard"] and not what["heard"][heard.lower()].get("only"):
+        return False
+    what["heard"][heard.lower()] = {"meant": meant, "times": 1, "sure": True, "only": "charts"}
+    keep(what)
+    return True
+
+
+def as_a_chart(heard):
+    """Where a name counts as a chart's: "a chart of night", "the night chart", "night on TradingView"."""
+    name = re.escape(heard)
+    return rf"(?P<before>\b(?:charts?|graphs?) (?:of|for|on|from) (?:the |a )?){name}(?=[\s.,!?]*$|\s+on\s+trading ?view)|(?<![\w']){name}(?=(?:'s)? (?:charts?|graphs?)[\s.,!?]*$|\s+on\s+trading ?view)"
+
+
 def put_right(text):
     """The same sentence, with the names it keeps mishearing as you meant them."""
     what = saved()
@@ -444,7 +461,8 @@ def put_right(text):
         return text
     for heard, one in what["heard"].items():
         if one.get("sure"):
-            better = re.sub(rf"(?<![\w'])(?:{re.escape(heard)})(?![\w])", lambda _, meant=one["meant"]: meant, text, flags=re.I)
+            where = as_a_chart(heard) if one.get("only") == "charts" else rf"(?<![\w'])(?:{re.escape(heard)})(?![\w])"
+            better = re.sub(where, lambda match, meant=one["meant"]: (match.groupdict().get("before") or "") + meant, text, flags=re.I)
             if better != text:
                 SWAPPED.append((time.time(), heard, one["meant"]))
                 del SWAPPED[:-5]

@@ -146,6 +146,7 @@ With a practice test in front of you in Safari:
 - When Claude does something for you that Shannon didn't know, Shannon remembers how. Say "throw on some Morgan Wallen" once, and the next time
   it does that by itself, right away. "Throw on some Zach Bryan" works too
 - It only learns by itself when doing something was all you asked for. "Learn that" makes it learn the last thing Claude did anyway
+- "Shannon, test my voice" gives you 20 things to read out loud, keeps score, and remembers how you say the names it gets wrong. "Skip" and "stop" work, and nothing opens
 - Correct a name it misheard ("no, I meant MCL") or just say it again, and it knows what you mean from then on
 - It leans towards the charts you use most when a name isn't clear
 - "What have you learned?", "forget throw on some Morgan Wallen", "forget everything you learned", "stop learning"

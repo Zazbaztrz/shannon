@@ -31,6 +31,7 @@ import mic
 import replies
 import safari
 import scripts
+import voice_test
 
 HERE = Path(__file__).resolve().parent
 REPORT = HERE / "checkup.txt"
@@ -252,6 +253,10 @@ def looks(hear, name, cores):
         heard = sum(bool(one.get("sure")) for one in what["heard"].values())
         return None if what["off"] else True, ("learning is off. " if what["off"] else "") + f"{len(what['phrases'])} things from Claude, {heard} names you corrected, {len(what['names'])} charts, sites and apps you use"
 
+    def own_voice():
+        score = voice_test.last_time()
+        return (True, score) if score else (None, "say \u201cShannon, test my voice\u201d to see how well it hears you")
+
     def staying_awake():
         return bool(shutil.which("caffeinate")), f"your Mac stays awake {mac.until_when(mac.AWAKE['until'])}" if mac.awake_now() else "ready, and off right now"
 
@@ -282,7 +287,7 @@ def looks(hear, name, cores):
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", lambda: (buttons.allowed(), "")),
         ("Asking apps directly", direct), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
-        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
+        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 
 

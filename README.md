@@ -70,7 +70,7 @@ Claude has to follow the same rules as your voice, listed under "What it won't d
 ## What stays on your computer
 
 - Your voice. The speech model runs locally and nothing is recorded to a file.
-- `my_words.py` (your own names and sites), `my_shortcuts.json` (phrases you've taught it), `my_lessons.json` (what it picked up from Claude and from your corrections, and the charts, sites and apps you use most), `missed.txt` (what didn't work), `times.txt` (how long things took, never what you said), `checkup.txt` and `my_speed.json`.
+- `my_words.py` (your own names and sites), `my_shortcuts.json` (phrases you've taught it), `my_lessons.json` (what it picked up from Claude and from your corrections, and the charts, sites and apps you use most), `missed.txt` (what didn't work), `times.txt` (how long things took, never what you said), `my_voice_test.txt` (your scores, and what it misheard), `checkup.txt` and `my_speed.json`.
 
 What's on your screen goes to Claude only when you ask about it, or when Claude looks while doing something you asked for.
 
@@ -98,6 +98,9 @@ Measured with computer voices in American, British and other accents, some with 
 
 It has the most trouble with names that sound like something else (Sysco and Cisco) and with strong accents.
 
+See how it does with yours: say "Shannon, test my voice". It puts 20 things on the screen for you to read out loud, keeps score, and remembers how you say
+the names it gets wrong. Nothing opens while it's going on.
+
 ## How it works
 
 | File | What it does |
@@ -112,6 +115,7 @@ It has the most trouble with names that sound like something else (Sysco and Cis
 | `pages.py` | the page in front of you: YouTube's own pages, Gmail's folders, the next page of results, a part of the site |
 | `routines.py` | what it does over and over, like "every weekday at 9:15, pull up MNQ" |
 | `lessons.py` | what it learns from Claude, and from you when you correct it |
+| `voice_test.py` | the voice test you take yourself |
 | `quiz.py` | practice tests: picks the answer you name, reads you the question |
 | `stocks.py` | which stock is in front of you, and its options, earnings, news, financials and filings |
 | `money.py` | money math: points and ticks on futures, position sizes, growth, loans, yields |

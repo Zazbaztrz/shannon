@@ -53,11 +53,11 @@ def working():
     return bool(ON and WINDOW is not None and WINDOW.poll() is None)
 
 
-def show(words, seconds=3.0):
-    """Shows a message without printing it. 0 seconds leaves it up until the next one. A long one wraps, and keeps its paragraphs."""
+def show(words, seconds=3.0, lines=False):
+    """Shows a message without printing it. 0 seconds leaves it up until the next one. A long one wraps, and keeps its paragraphs. So does a short one with lines."""
     short = " ".join(str(words).split())
     long = "\n".join(" ".join(line.split()) for line in str(words).split("\n") if line.strip())
-    return send(say=short if len(short) <= 120 else long[:800], seconds=seconds)
+    return send(say=short if len(short) <= 120 and not lines else long[:800], seconds=seconds)
 
 
 def measure(words):
