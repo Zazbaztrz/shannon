@@ -4,8 +4,9 @@ on: [push, pull_request]
 
 jobs:
   tests:
-    runs-on: ubuntu-latest  # the tests use a pretend Mac
+    runs-on: ubuntu-24.04  # the tests use a pretend Mac
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.9", "3.13"]
     steps:
