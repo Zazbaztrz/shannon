@@ -28,6 +28,7 @@ import links
 import mac
 import meaning
 import mic
+import price_watch
 import replies
 import safari
 import scripts
@@ -286,6 +287,17 @@ def looks(hear, name, cores):
         noise.wait(timeout=5)
         return heard, "" if heard else "it doesn't say, so \u201cstop\u201d won't pause anything outside a video page"
 
+    def prices():
+        """Whether a price can be read off a chart's tab, for "let me know when MNQ hits 22,000", and whether it keeps moving when the tab is behind another one. Only how many: not which charts, and not the prices."""
+        charts = [one for one in safari.read_tabs(quietly=True) or [] if "tradingview.com/chart" in one["address"]] if pid else []
+        if not charts:
+            return None, "no chart open"
+        before = price_watch.on_the_tabs(charts)
+        time.sleep(4)
+        moved = {name for name, price in price_watch.on_the_tabs(safari.read_tabs(quietly=True)).items() if name in before and price != before[name]}
+        behind = moved & set(price_watch.on_the_tabs([one for one in charts if not one["current"]]))
+        return bool(before), f"{len(before)} of {len(charts)} charts, {len(moved)} moved in 4 seconds, {len(behind)} of those behind another tab" if before else "there's no price in the tab's name"
+
     def finds_files():
         """Whether Spotlight can find a file by the words in its name. It looks for one that has to be here: its own."""
         return bool(mac.look_for("voice test")) or None, "" if mac.look_for("voice test") else "Spotlight found nothing"
@@ -317,7 +329,7 @@ def looks(hear, name, cores):
         spoken = []
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", lambda: (buttons.allowed(), "")),
-        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
+        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
         ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 

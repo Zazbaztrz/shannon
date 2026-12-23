@@ -56,6 +56,7 @@ import commands
 import controls
 import ears
 import everyday
+import following
 import routines
 import hands
 import hud
@@ -63,6 +64,8 @@ import lessons
 import mac
 import mic
 import pages
+import pointing
+import price_watch
 import quiz
 import replies
 import safari
@@ -90,7 +93,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "following", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -145,6 +148,7 @@ def pick_up():
         mac.pick_up_plans()
     replies.ALOUD, replies.SHOW = bool(kept.get("aloud")), kept.get("shown", True) is not False
     if IS_MAC:
+        price_watch.pick_up()
         mac.still_awake(scripts.settings().get("awake"))
 
 
@@ -164,6 +168,10 @@ def run_command(kind, target):
         return faster()
     if kind == "set up":
         return finish_setup()
+    if kind == "price watch":
+        return IS_MAC and price_watch.do(target)
+    if kind == "this one":  # "look this up": what you've highlighted, or the page you're on. Nothing to go by? Claude may know from the chat
+        return IS_MAC and pointing.do(target) or deliver(target[-1], True, SEND, extra=screen.for_claude(target[-1]) if IS_MAC else "")
     if kind == "define":  # not in the Mac's dictionary? Then it's one for Claude
         return IS_MAC and mac.define(target) or deliver(f"What does \"{target}\" mean?", True, SEND)
     if kind == "nothing yet":  # "um, hold on"
@@ -179,6 +187,9 @@ def run_command(kind, target):
     if kind == "speed":
         tell(checkup.how_fast() or "I haven't timed anything yet. Ask me again once you've used me a little.", 7)
         return True
+    if kind == "open mine":  # "...and open my practice test": the tab you have open, or else it's Claude's to find
+        names = commands.maybe_open(target)
+        return bool(names) and safari.open_if_there(names) or deliver(target, True, SEND)
     if kind == "claude":  # "...and ask Claude what's moving today"
         return deliver(target, True, SEND, extra=screen.for_claude(target) if IS_MAC else "")
     if kind == "ask about" and IS_MAC:  # "...and ask Claude if it looks bullish": with a picture of what was just opened
@@ -282,7 +293,7 @@ ON_THE_PAGE = {"click", "press", "press any", "part", "scroll", "reveal", "read"
 def run_steps(actions):
     """Does each part in order, letting a page or app open before the next part uses it."""
     for number, (kind, target) in enumerate(actions):
-        waiting = kind in ("url", "urls", "click") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE
+        waiting = kind in ("url", "urls", "click", "this one") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE
         before = safari.looking_at() if waiting else ("", "")
         if not run_command(kind, target):
             if number:
@@ -467,9 +478,9 @@ def take_it_back():
     note_miss(said, "you said that was wrong")
     undo = commands.taken_back(action[1][-1] if action[0] == "steps" else action)
     mac.hush()
-    if undo:
-        run_command(*undo)
-    tell(("Okay, I took that back." if undo else "Sorry about that.") + " Say it another way, or start with \u201cClaude\u201d to send it there.", 5)
+    undone = bool(undo) and run_command(*undo)
+    following.forget()
+    tell(("Okay, I took that back." if undone else "Sorry about that.") + " Say it another way, or start with \u201cClaude\u201d to send it there.", 5)
     return True
 
 
@@ -485,6 +496,9 @@ def notice_what_you_meant(text):
     pair = (heard, meant) if heard else lessons.said_again(before, text)
     if pair and lessons.correct(*pair):
         tell(f"Got it. When I hear \u201c{pair[0]},\u201d I'll know you mean {pair[1]}.", 5)
+
+
+CALLED_OFF = ("later", "timer", "every", "price watch", "reminder", "reminder moved", "list")  # "cancel that" right after one of these is about it
 
 
 def respond(text, args, send):
@@ -512,9 +526,17 @@ def respond(text, args, send):
         hud.clear()  # "got it", about the answer you were just shown
         return True
     last = (ME.get("action") or (0, "", ("", None)))
-    if IS_MAC and not mac.DICTATING and commands.only_cancelling(text) and time.time() - last[0] < 120 and (last[2][1][-1] if last[2][0] == "steps" else last[2])[0] in ("later", "timer", "every"):
-        ME["action"] = None
-        return run_command(*commands.taken_back(last[2][1][-1] if last[2][0] == "steps" else last[2]))
+    if IS_MAC and not mac.DICTATING and commands.only_cancelling(text) and time.time() - last[0] < 120:
+        latest = last[2][1][-1] if last[2][0] == "steps" else last[2]
+        meant = latest[0] in ("later", "timer", "every") or time.time() - last[0] < 20 or re.search(r"\b(?:cancel|scratch|undo|delete|remove|take)\b", text, re.I)  # "never mind" a minute later is about something else
+        undo = commands.taken_back(latest) if latest[0] in CALLED_OFF and meant else None
+        if undo:
+            ME["action"], ME["did"] = None, "take back"
+            following.forget()
+            return run_command(*undo)
+        if latest[0] == "note":
+            tell("I don't delete notes, so that one's still in Notes.")
+            return True
     if commands.cancelled(text) and not mac.DICTATING:
         if not (commands.only_cancelling(text) and IS_MAC and mac.scratch()):
             tell("Scratched. Nothing was sent.")
@@ -530,6 +552,7 @@ def respond(text, args, send):
         already_open = IS_MAC and commands.one_thing(text, action)
         if already_open and safari.open_if_there(already_open, elsewhere=True):  # "go to the MrBeast video"
             ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", already_open, None)))
+            following.did(text, action)
             return True
         worked = run_command(*action)
         if not worked:
@@ -547,7 +570,9 @@ def respond(text, args, send):
             lessons.count(action, text)
         ME["before"] = time.time(), text
         ME["action"] = (time.time(), text, action) if worked else None
+        following.did(text, action) if worked else following.forget()  # "what about London?" can come next
         return worked
+    following.forget()
     looking_for = None if action or args.here or not IS_MAC or mac.DICTATING else commands.maybe_open(text)
     if looking_for and safari.open_if_there(looking_for):  # "go back to my practice test"
         ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", looking_for, None)))

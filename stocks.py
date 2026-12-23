@@ -50,6 +50,18 @@ def on_yahoo(symbol):
     return YAHOO.get(name) or (f"{coin[1]}-USD" if coin else f"{future[1]}=F" if future else name.replace(".", "-"))
 
 
+MARKETS = {  # what the news calls what a chart without a company behind it shows
+    "MNQ NQ": "Nasdaq futures", "MES ES": "S&P 500 futures", "M2K RTY": "Russell 2000 futures", "MYM YM": "Dow futures", "MCL CL USOIL": "oil prices", "BZ UKOIL": "Brent crude", "MGC GC GOLD XAUUSD": "gold prices", "SIL SI SILVER XAGUSD": "silver prices",
+    "HG MHG COPPER": "copper prices", "NG MNG NATURALGAS": "natural gas prices", "ZB ZN ZF ZT UB US10Y US30Y US05Y US02Y": "Treasury yields", "SPX US500": "S&P 500", "NDX US100": "Nasdaq 100", "IXIC": "Nasdaq", "DJI US30": "Dow Jones", "RUT US2000": "Russell 2000", "VIX": "VIX",
+    "DXY DX": "US dollar", "ZC": "corn prices", "ZW": "wheat prices", "ZS": "soybean prices", "6E EURUSD": "euro dollar", "6J USDJPY": "Japanese yen", "6B GBPUSD": "British pound", "BTCUSD BTCUSDT BTC MBT": "bitcoin", "ETHUSD ETHUSDT ETH MET": "ethereum", "SOLUSD SOLUSDT": "solana",
+}
+
+
+def market_name(symbol):
+    name = re.sub(r"\d!$", "", symbol.upper().split(":")[-1])
+    return next((called for names, called in MARKETS.items() if name in names.split()), "")
+
+
 # ---------------------------------------------------------------- what you can ask for
 
 PE = r"(?:forward |trailing )?p(?:[\s./\-]{0,2}| ?slash ?)e\.?(?: ratios?| multiples?)?"
@@ -91,6 +103,10 @@ AFTER = r"(?: (?:page|pages|section|tab|info|information|data|table|right now|no
 QUESTION = re.compile(r"^(?:so |and |hey |well |ok(?:ay)? )*(?:what|who|how|when|where|why|is|are|does|do|did|has|have|any|tell me)\b", re.I)
 
 
+AND_ITS = re.compile(  # there has to be a word like "and" or "it", or "news" and "options" could be anything
+    rf"(?=.*\b(?:and|now|also|then|what about|how about|on|its|their)\b)(?:(?:and|now|also|ok|okay|so|then)[\s,]+)*(?:(?:what|how) about )?(?:(?:the|any|{OWN}) )?(?P<x>\S.*?)(?: (?:on|for|about|of) (?:{THIS}))?{AFTER}", re.I)
+
+
 def full(pattern, text):
     return re.fullmatch(pattern, text, re.I)
 
@@ -99,7 +115,7 @@ def page_of(symbol, page, form=None):
     """The address of one of a stock's pages, or None if it doesn't have one."""
     name = symbol.upper().split(":")[-1]
     if page == "news" and not shares(symbol):
-        return None
+        return "https://www.google.com/search?" + urlencode({"q": market_name(symbol), "tbm": "nws"}) if market_name(symbol) else None
     if page == "options":
         return f"https://finance.yahoo.com/quote/{quote(on_yahoo(symbol))}/options/" if shares(symbol) or on_yahoo(symbol) in ("^SPX", "^NDX", "^VIX", "^RUT") else None
     if not shares(symbol):
@@ -218,6 +234,23 @@ def on_site(symbol, site):
     return where.format(name=quote(name), low=quote(name.lower()), yahoo=quote(on_yahoo(symbol)), kind="stocks")
 
 
+def and_its(text, front):
+    """"What about earnings?", "and the news on it", "and the options", with a chart in front of you."""
+    here, more = in_front(front), AND_ITS.fullmatch(text.replace("\u2019", "'").strip(" ,.?!"))
+    if not here or not more:
+        return None
+    if shares(here) and full(r"(?:latest |last |recent |next )?earnings(?: dates?| reports?| results?| calls?)?", more["x"]):
+        latest = re.search(r"latest|last|recent|results", more["x"], re.I)
+        ticker = here.split(":")[-1]
+        return "url", "https://www.google.com/search?" + urlencode({"q": f"{companies.name_of(here) or companies.name_of(ticker) or ticker} latest earnings results" if latest else f"{ticker} next earnings date"})
+    for words, page, _ in PAGES:
+        thing = full(rf"(?P<t>{words})", more["x"])
+        address = thing and page_of(here, page, thing.groupdict().get("form"))
+        if address:
+            return "url", address
+    return None
+
+
 def about(text, front, market, in_claude=False):
     """("url", page) when you ask for something about a stock. market(name) is the ticker something is the name of, or None."""
     text = re.sub(r"\b(this|that|it) upon\b", r"\1 up on", text.replace("\u2019", "'").strip(" ,.?!"), flags=re.I)
@@ -252,6 +285,9 @@ def about(text, front, market, in_claude=False):
     symbol = match and (here if full(OWN, match["w"] + "'s") else which(match["w"]))
     if symbol and shares(symbol):  # "show me Apple's earnings"
         return "url", "https://www.google.com/search?" + urlencode({"q": f"{companies.name_of(symbol) or symbol.split(':')[-1]} latest earnings results"})
+    more = not in_claude and and_its(text, front)
+    if more:
+        return more
     for words, page, enough in PAGES:
         thing = rf"(?P<t>{words})"
         by_name = (

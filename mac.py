@@ -30,6 +30,7 @@ SPEAKING = KEPT.get("SPEAKING")  # the voice reading aloud right now
 TIMERS = KEPT.get("TIMERS", [])  # (when it goes off, what it's for, the timer)
 PAUSED = KEPT.get("PAUSED", [])  # (seconds left, what it's for, how long it was set for)
 AWAKE = KEPT.get("AWAKE", {})  # {"pid": the Mac's own caffeinate, "until": when it stops, or None}
+MINE = KEPT.get("MINE", set())  # other caffeinates of Shannon's own, for a price it's watching
 TYPED = KEPT.get("TYPED", 0.0)  # when Shannon last typed for you, so "scratch that" can undo it
 DICTATING = KEPT.get("DICTATING", False)
 HOLDING = KEPT.get("HOLDING", False)  # True while you hold the talk key
@@ -977,8 +978,10 @@ def note(words):
     if not words:
         tell("A new note. Say \"start dictation\" to fill it in.")
         return script('tell application "Notes"\nactivate\nshow (make new note)\nend tell')[0]
-    tell(f"Note: {words[:80]}")
-    return script('on run argv\ntell application "Notes" to make new note with properties {body:(item 1 of argv)}\nend run', html.escape(words))[0]
+    tell(f"Note: {' '.join(words.split())[:80]}")
+    lines = words.splitlines()
+    body = html.escape(words) if len(lines) < 2 else "".join(f"<div>{html.escape(line) or '<br>'}</div>" for line in lines)
+    return script('on run argv\ntell application "Notes" to make new note with properties {body:(item 1 of argv)}\nend run', body)[0]
 
 
 # ---------------------------------------------------------------- timers and reminders
@@ -1240,7 +1243,7 @@ def awake(what):
         return True
     if how == "off":
         was = let_it_sleep()
-        for_timers = {str(alarm.up.pid) for _, _, alarm in TIMERS if alarm.up}
+        for_timers = {str(alarm.up.pid) for _, _, alarm in TIMERS if alarm.up} | {str(pid) for pid in MINE}
         others = [pid for pid in subprocess.run(["pgrep", "-x", "caffeinate"], capture_output=True, text=True).stdout.split() if pid not in for_timers]
         done = "Okay, your Mac can sleep again." if was else "I wasn't keeping it awake."
         tell(done + (" A caffeinate command in Terminal still is, though. Press Control-C in that window to stop it." if others else "" if was else " It goes to sleep like it normally does."), 7 if others else None)
@@ -1278,6 +1281,73 @@ def reminder(what):
         return timer((wait, words))
     tell("I couldn't reach the Reminders app. In System Settings > Privacy & Security > Automation, let Terminal control Reminders.")
     return False
+
+
+MOVE_IT = """
+on run argv
+    set theMoment to (current date) + ((item 2 of argv) as integer)
+    set oldMoment to (current date) + ((item 3 of argv) as integer)
+    tell application "Reminders"
+        repeat with one in (every reminder whose name is (item 1 of argv) and completed is false)
+            set itsMoment to remind me date of one
+            if itsMoment is not missing value then
+                if itsMoment > oldMoment - 90 and itsMoment < oldMoment + 90 then
+                    set remind me date of one to theMoment
+                    return "moved"
+                end if
+            end if
+        end repeat
+    end tell
+    return ""
+end run
+"""
+
+
+TURN_OFF = """
+on run argv
+    set theMoment to (current date) + ((item 2 of argv) as integer)
+    tell application "Reminders"
+        repeat with one in (every reminder whose name is (item 1 of argv) and completed is false)
+            set itsMoment to remind me date of one
+            if (item 3 of argv) is "" then
+                if itsMoment is missing value and (creation date of one) > (current date) - 300 then
+                    set completed of one to true
+                    return "off"
+                end if
+            else if itsMoment is not missing value then
+                if itsMoment > theMoment - 90 and itsMoment < theMoment + 90 then
+                    set completed of one to true
+                    return "off"
+                end if
+            end if
+        end repeat
+    end tell
+    return ""
+end run
+"""
+
+
+def reminder_off(what):
+    """"Cancel that", about the reminder you just asked for. It's checked off, not deleted."""
+    words, when = what
+    if run(TURN_OFF, words, int((when - datetime.now()).total_seconds()) if when else 0, "yes" if when else "")[1].strip() == "off":
+        tell(f"Okay, that one's off: {words}")
+        return True
+    tell("I couldn't find that one, so check Reminders to be sure.")
+    return False
+
+
+def reminder_moved(what):
+    """"Make that 6", about the reminder you just asked for. If it can't be found, it's a new one, and it says the old one is still there."""
+    words, old, _, new = what
+    wait = lambda when: int((when - datetime.now()).total_seconds())
+    if run(MOVE_IT, words, max(1, wait(new)), wait(old))[1].strip() == "moved":
+        tell(f"Changed it. I'll remind you {spoken_moment(new)}: {words}")
+        return True
+    if not reminder((words, new)):
+        return False
+    tell(f"I'll remind you {spoken_moment(new)}. The one for {spoken_moment(old)} is still in Reminders.", 8)
+    return True
 
 
 # ---------------------------------------------------------------- talking
@@ -1333,6 +1403,10 @@ def answer(what):
         if detail:
             from zoneinfo import ZoneInfo
 
+            places = [detail] if controls.clock_for(detail) else re.split(r",? and (?:in )?|, (?:in )?", detail, flags=re.I)
+            if len(places) > 1:  # "what time is it in Tokyo and London"
+                clocks = [(datetime.now(ZoneInfo(controls.clock_for(place))), place.strip()) for place in places]
+                return speak("It's " + ", ".join(f"{one.hour % 12 or 12}:{one:%M} {'AM' if one.hour < 12 else 'PM'} in {place.title()}" for one, place in clocks[:-1]) + " and {0}:{1:%M} {2} in {3}.".format(clocks[-1][0].hour % 12 or 12, clocks[-1][0], "AM" if clocks[-1][0].hour < 12 else "PM", clocks[-1][1].title()))
             now = datetime.now(ZoneInfo(controls.clock_for(detail)))
         return speak(f"It's {now.hour % 12 or 12}:{now:%M} {'AM' if now.hour < 12 else 'PM'}" + (f" in {detail.title()}" if detail else "") + ".")
     if kind == "storage":
@@ -1638,6 +1712,6 @@ def show_help(_):
 DOES = {
     "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
     "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
-    "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder,
+    "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder, "reminder moved": reminder_moved, "reminder off": reminder_off,
     "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,
 }

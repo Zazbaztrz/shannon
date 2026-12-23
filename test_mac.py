@@ -1533,17 +1533,17 @@ def opened():
 
 
 fresh_start()
-check("the first time, it goes to Claude", tell_shannon("Throw on some Morgan Wallen") and went_to_claude(), MAC.did)
+check("the first time, it goes to Claude", tell_shannon("Slap on some Morgan Wallen") and went_to_claude(), MAC.did)
 check("Claude does it", claude("do", say="play Morgan Wallen on Spotify").fine)
 check("something else in between", later("Turn it up") and MAC.volume > 50)
-check("the second time, Shannon does it alone", tell_shannon("Throw on some Morgan Wallen") and not went_to_claude() and "spotify.com/search/Morgan%20Wallen" in str(MAC.did), MAC.did)
+check("the second time, Shannon does it alone", tell_shannon("Slap on some Morgan Wallen") and not went_to_claude() and "spotify.com/search/Morgan%20Wallen" in str(MAC.did), MAC.did)
 check("and says where it got that", "learned that one from Claude" in said(), said())
-check("another name", tell_shannon("Hey, throw on some Zach Bryan for me") and not went_to_claude() and "spotify.com/search/Zach%20Bryan" in str(MAC.did), MAC.did)
+check("another name", tell_shannon("Hey, slap on some Zach Bryan for me") and not went_to_claude() and "spotify.com/search/Zach%20Bryan" in str(MAC.did), MAC.did)
 check("but only says so once", "learned" not in said(), said())
-check("it doesn't stretch to anything", tell_shannon("Throw on some pressure so they answer the email") and went_to_claude(), MAC.did)
-check("\"no\" goes to Claude instead", tell_shannon("Throw on some Chris Stapleton") and not went_to_claude() and tell_shannon("No") and went_to_claude() and "asking Claude" in said().replace("Asking", "asking"), (said(), MAC.did))
-check("with your words, not \"no\"", ("pasted", "Throw on some Chris Stapleton") in MAC.did, MAC.did)
-check("from then on that one's exact", tell_shannon("Throw on some Luke Combs") and went_to_claude() and tell_shannon("Throw on some Morgan Wallen") and not went_to_claude(), MAC.did)
+check("it doesn't stretch to anything", tell_shannon("Slap on some pressure so they answer the email") and went_to_claude(), MAC.did)
+check("\"no\" goes to Claude instead", tell_shannon("Slap on some Chris Stapleton") and not went_to_claude() and tell_shannon("No") and went_to_claude() and "asking Claude" in said().replace("Asking", "asking"), (said(), MAC.did))
+check("with your words, not \"no\"", ("pasted", "Slap on some Chris Stapleton") in MAC.did, MAC.did)
+check("from then on that one's exact", tell_shannon("Slap on some Luke Combs") and went_to_claude() and tell_shannon("Slap on some Morgan Wallen") and not went_to_claude(), MAC.did)
 check("\"wrong\" about the thing itself forgets it", tell_shannon("Not that") and went_to_claude() and not lessons.saved()["phrases"], lessons.saved())
 
 fresh_start()
@@ -1605,15 +1605,15 @@ check("Claude hears that it can be learned", "learn that" in answer.text, answer
 check("only once", "learn that" not in claude("do", say="make it the weekly").text)
 check("and Claude can say so", claude("do", say="learn that").fine and len(lessons.saved()["phrases"]) == 1 and "Next time" in said(), (said(), lessons.saved()))
 fresh_start()
-tell_shannon("Throw on some Morgan Wallen")
+tell_shannon("Slap on some Morgan Wallen")
 check("no hint when it learns by itself anyway", "learn that" not in claude("do", say="play Morgan Wallen on Spotify").text)
 check("you can say it too", tell_shannon("Okay, remember that for next time") and not went_to_claude() and "Next time" in said() and len(lessons.saved()["phrases"]) == 1, (said(), MAC.did))
 check("what have you learned?", tell_shannon("Shannon, what have you learned so far?") and "Morgan Wallen" in str(MAC.did) and not went_to_claude(), MAC.did)
 check("Claude can ask that", "Morgan Wallen" in claude("do", say="what have you learned").text)
-check("forget one", tell_shannon("Forget throw on some Morgan Wallen") and not lessons.saved()["phrases"] and "Forgotten" in said(), (said(), lessons.saved()))
+check("forget one", tell_shannon("Forget slap on some Morgan Wallen") and not lessons.saved()["phrases"] and "Forgotten" in said(), (said(), lessons.saved()))
 fresh_start()
 check("\"remember that\" about something else is for Claude", tell_shannon("Remember that") and went_to_claude(), MAC.did)
-tell_shannon("Throw on some Morgan Wallen")
+tell_shannon("Slap on some Morgan Wallen")
 claude("do", say="play Morgan Wallen on Spotify")
 check("stop learning", tell_shannon("Shannon, stop learning from Claude") and lessons.saved()["off"] and not lessons.saved()["phrases"], lessons.saved())
 check("start again", tell_shannon("Shannon, start learning again") and not lessons.saved()["off"])
@@ -1969,6 +1969,87 @@ for name in ("invoice.command", "helper.py", "Update.pkg", "profile.mobileconfig
     check(f"nor by its name ({name})", do("file", (trap.stem, "open")) and ("open", str(trap)) not in MAC.did, MAC.did)
     check("nor by \u201copen it\u201d", do("found again", "open") and ("open", str(trap)) not in MAC.did, MAC.did)
     trap.unlink()
+
+# "this" and "that": what you've highlighted, or it goes to Claude
+MAC.reset(app="Safari", page="https://www.cnbc.com/2026/12/23/bonds.html")
+MAC.selected = "contango"
+check("look this up", tell_shannon("Look this up") and MAC.page == "https://www.google.com/search?q=contango" and "Looking up \u201ccontango\u201d" in said(), (MAC.page, said()))
+MAC.reset(app="Notes")
+MAC.selected = "Titleist Pro V1"
+check("find this on Amazon", tell_shannon("Find this on Amazon") and MAC.page == "https://www.amazon.com/s?k=Titleist+Pro+V1", (MAC.page, MAC.did))
+MAC.reset(app="Notes")
+MAC.selected = ""
+commands.OPENED.clear()
+check("nothing to go by, so Claude gets what you said", tell_shannon("Look this up") and any(d[0] == "pasted" and d[1].startswith("Look this up") for d in MAC.did), MAC.did)
+MAC.reset(app="Notes")
+MAC.selected = "a whole paragraph about the yield curve " * 6
+check("a whole paragraph goes to Claude with it", tell_shannon("Look this up") and any(d[0] == "pasted" and "What I have selected" in d[1] for d in MAC.did), MAC.did)
+MAC.selected = ""
+
+# a price alert, off the name of the tab
+import price_watch
+
+beginning, price_watch.begin = price_watch.begin, lambda: None
+MAC.reset(page="https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21")
+MAC.tabs = [["1", "1", True, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21", "MNQ1! 21,987.25 \u25b2 +0.46% Unnamed"], ["1", "2", False, "https://www.espn.com/", "ESPN"]]
+check("let me know when it hits nine fifty", tell_shannon("Let me know when MNQ hits nine fifty") and "when MNQ hits 21,950. It's at 21,987.25 now" in said() and not any(d[0] in ("pasted", "key") for d in MAC.did), (MAC.did, said()))
+MAC.tabs[0][4] = "MNQ1! 21,949.75 \u25bc \u22120.01% Unnamed"
+there = [(watch["said"], price) for watch, price in price_watch.look(price_watch.looked_at())]
+check("and there it is", there == [("hit 21,950", 21949.75)], there)
+check("what are you watching?", tell_shannon("What alerts do I have") and "don't have any price alerts" in str(MAC.did), (MAC.did, said()))
+price_watch.begin = beginning
+
+# the last thing you said, with one part changed
+MAC.reset(app="Notes")
+check("what about London?", tell_shannon("What time is it in Tokyo") and "in Tokyo" in said() and tell_shannon("Shannon, what about London?") and "in London" in said(), said())
+check("and it was only changed, never sent", not any(d[0] == "pasted" for d in MAC.did), MAC.did)
+check("and dad", tell_shannon("Spell fiduciary") and tell_shannon("And entrepreneur") and "entrepreneur: E" in said(), said())
+tell_shannon("What do you think of gamma")
+check("once something went to Claude, the rest does too", tell_shannon("What about London?") and ("pasted", "What about London?") in MAC.did, MAC.did)
+MAC.reset(app="Notes")
+tell_shannon("Remind me tomorrow at 5 PM to call mom")
+moved = []
+running, mac.run = mac.run, lambda code, *words, **more: (moved.append(words), (True, "moved"))[1] if code is mac.MOVE_IT else running(code, *words, **more)
+check("make that 6: the same reminder, moved", tell_shannon("Make that 6") and moved and moved[0][0] == "Call mom" and moved[0][1] - moved[0][2] in range(3595, 3606) and "Changed it" in said(), (moved, said()))
+mac.run = lambda code, *words, **more: (True, "") if code is mac.MOVE_IT else running(code, *words, **more)
+off = []
+mac.run = lambda code, *words, **more: (off.append(words), (True, "off"))[1] if code is mac.TURN_OFF else (True, "moved") if code is mac.MOVE_IT else running(code, *words, **more)
+check("cancel that: checked off, never deleted", tell_shannon("Cancel that") and off and off[0][0] == "Call mom" and off[0][2] == "yes" and "that one's off: Call mom" in said() and "delete" not in mac.TURN_OFF, (off, said()))
+import everyday
+
+mac.run = lambda code, *words, **more: (True, "Groceries\nWork", "") if code is everyday.LISTS else (True, "Groceries", "") if code is everyday.ADD else (off.append(words), (True, "\n".join(words[1:]), ""))[1] if code is everyday.TAKE_BACK else running(code, *words, **more)
+check("cancel that, after adding to a list", tell_shannon("Add milk and eggs to my grocery list") and tell_shannon("Cancel that") and off[-1] == ("Groceries", "Milk", "Eggs") and "off your grocery list: Milk and Eggs" in said(), (off, said()))
+off.pop()
+mac.run = lambda code, *words, **more: (off.append(words), (True, "off"))[1] if code is mac.TURN_OFF else (True, "moved") if code is mac.MOVE_IT else running(code, *words, **more)
+tell_shannon("Remind me tomorrow at 5 PM to call mom")
+check("no, that's wrong, after a reminder", tell_shannon("No, that's wrong") and len(off) == 2 and "took that back" in said(), (off, said()))
+tell_shannon("Remind me tomorrow at 5 PM to call mom")
+voice.ME["action"] = (voice.ME["action"][0] - 60, *voice.ME["action"][1:])  # the tests keep their own clock
+check("a minute later, never mind leaves the reminder alone", tell_shannon("Never mind") and len(off) == 2 and "Scratched" in said(), (off, said()))
+check("but cancel that is clear", tell_shannon("Cancel that") and len(off) == 3, (off, said()))
+off.pop(), tell_shannon("Remind me tomorrow at 5 PM to call mom")
+mac.run = lambda code, *words, **more: (True, "") if code in (mac.MOVE_IT, mac.TURN_OFF) else running(code, *words, **more)
+check("cancel that, when it isn't there", not tell_shannon("Cancel that") and "couldn't find that one" in said(), said())
+tell_shannon("Remind me tomorrow at 5 PM to call mom")
+check("and when it can't be found, you're told the old one is still there", tell_shannon("Make that 7") and "still in Reminders" in said(), said())
+mac.run = running
+beginning, price_watch.begin = price_watch.begin, lambda: None
+MAC.reset(page="https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21")
+MAC.tabs = [["1", "1", True, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21", "MNQ1! 21,987.25 \u25b2 +0.46% Unnamed"]]
+check("cancel that: the alert is off", tell_shannon("Let me know when MNQ hits 22,500") and tell_shannon("Cancel that") and not price_watch.WATCHING and "not watching MNQ" in str(MAC.did) + said(), (price_watch.WATCHING, said()))
+check("a price alert, then make that 22,100", tell_shannon("Let me know when MNQ hits 22,000") and tell_shannon("Make that 22,100") and [watch["said"] for watch in price_watch.WATCHING] == ["hit 22,100"], (price_watch.WATCHING, said()))
+price_watch.WATCHING.clear()
+price_watch.begin = beginning
+
+# several things in one sentence
+MAC.reset(app="Notes")
+check("a note with a name and a line under it", tell_shannon("Make a new note called golf and write down keep your head still") and MAC.did[-1][-1] == "<div>Golf</div><div>Keep your head still</div>", (MAC.did[-1:], said()))
+check("the time in two places", do("answer", ("time", "Tokyo and London")) and "in Tokyo and" in said() and "in London." in said(), said())
+for words, stays_on in (("Set a timer for 25 minutes and open my practice test", "test"), ("Open my practice test and scroll down", "test"), ("Go back to IonQ and zoom out", "IonQ")):
+    got = with_tabs(words)
+    check(f"{words} (five tabs open)", got == ("", stays_on, False), (got, said()))
+check("and the timer is set", len(mac.TIMERS) == 1, mac.TIMERS)
+[alarm.cancel() for _, _, alarm in mac.TIMERS], mac.TIMERS.clear()
 
 print(f"{checked} Mac actions checked, {wrong} wrong")
 sys.exit(bool(wrong))

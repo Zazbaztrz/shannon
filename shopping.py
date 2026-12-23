@@ -8,7 +8,6 @@ sounds like a trade ("buy 100 shares") is left alone. The names live in shop_nam
 """
 
 import re
-import time
 import unicodedata
 from functools import lru_cache
 from urllib.parse import parse_qs, quote, quote_plus, unquote, unquote_plus, urlencode
@@ -69,8 +68,14 @@ def maps(query):
     return "https://www.google.com/maps/search/?" + urlencode({"api": "1", "query": query})
 
 
+BY = re.compile(r"(?P<p>(?!(?:the|a|an|my)\b[^ ]*$).+?),? (?:(?:by|on|via|using|taking) (?:the |a |public )?(?P<m>train|rail|bus|subway|metro|transit|public transport(?:ation)?|transportation|car|bike|bicycle|foot)|(?P<m2>walking|driving|biking|cycling))", re.I)
+
+
 def directions(place):
-    return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": place})
+    by = BY.fullmatch(place)  # "to Charlotte by train"
+    way = (by["m"] or by["m2"]).lower() if by else ""
+    way = "walking" if way in ("foot", "walking") else "bicycling" if way in ("bike", "bicycle", "biking", "cycling") else "driving" if way in ("car", "driving") else "transit" if way else ""
+    return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": by["p"] if by else place, **({"travelmode": way} if way else {})})
 
 
 # The best-known names can also be used by the "go to X" rules in commands.py.
@@ -1103,7 +1108,7 @@ PRICE = re.compile(r"\b(?:under|below|less than|over|above|around|between) \$?\d
 AGAIN = r"(?:(?:now|ok|okay|and|or|but|so|then|well|also|alright|hmm|actually|yeah|no|wait|what if|maybe|please|can you|could you|let's|lets|let me)[\s,]+)*"
 SAME_ELSEWHERE = re.compile(
     rf"^{AGAIN}(?:(?:what|how) about|try|check|see|look|search|and|or|(?:the )?same (?:thing|one|search|item)?|compare(?: (?:it|that|them|those|this|the prices?|prices))?|show me|see if|find (?:it|them|that|those|one|some)|look (?:it|them|that) up|get (?:it|them)|is (?:it|that)|are (?:they|those)|does|do|if|will|would|has|(?:see |show me )?what (?:does|do|about)?|"
-    rf"how much (?:is it|are they|is that|are those|does it cost|do they cost)|what(?:'s| is) (?:it|the price)|cheaper|now|(?:is (?:it|that)|are they) cheaper)?(?: (?:it|them|that|those|the same thing|the same|same thing|one|some|any|that one|cheaper|the price|if))*(?: (?:at|on|in|from|to|with|for|against|versus|over at|available|in stock|cheaper))*(?: (?:if|does|do))? ?"
+    rf"how much (?:is it|are they|is that|are those|does it cost|do they cost)|what(?:'s| is) (?:it|the price)|cheaper|now|(?:is (?:it|that)|are they) cheaper)?(?: (?:it|them|that|those|the same thing|the same|same thing|one|some|any|that one|cheaper|the price|if))*(?:(?: |^)(?:at|on|in|from|to|with|for|against|versus|over at|available|in stock|cheaper))*(?: (?:if|does|do))? ?"
     rf"{STORE}(?: (?:have|has|sell|sells|carry|carries|got|charge)(?: (?:for )?(?:it|them|that|those|any|one|some|the same thing|that one))?)?(?: (?:for )?(?:cheaper|less|instead|too|as well|now|next|then|also|for (?:it|them|that|those)|have it|has it))*$", re.I)
 LEAD = re.compile(
     rf"^{AGAIN}(?:show(?: me)?|find(?: me)?|get(?: me)?|give me|make (?:it|them|that)|i(?:'d)? (?:want|need|like|prefer|rather have)|do (?:you|they) have|does it come|do they come|are there|is there|got|(?:what|how) about|filter (?:it |them |by |for |to |that )*|narrow (?:it|that|them) (?:down )?(?:to)?|change (?:it|that|them) to|see|sort (?:it |them )?by|only show(?: me)?|just show(?: me)?)?\s*", re.I)
@@ -1163,6 +1168,9 @@ def follow_up(text, page, age, opened_store=None):
     adding = CART.match(text)  # "go to Walmart and add milk to my cart": look for it there
     if adding and store and not (adding["at"] or (adding["which"] or "").strip()) and not NOT_ITEMS.match(adding["q"]):
         return search_again(store, item(adding["q"]))
+    brand = query and re.fullmatch(r"(?:(?i:and|or|now|also|ok|okay|what about|how about|show me|try|just|only|any|the|some)[\s,]+)*(?P<b>[A-Z][\w'&\-]*(?: [A-Z][\w'&\-]*){0,2}?) (?i:ones?|once|1s|1's|brand)", text)
+    if brand:  # "and FootJoy ones", after golf shoes
+        return search_again(store, f"{brand['b']} " + re.sub(r"^(?:[A-Z][\w'&\-]*[a-z][\w'&\-]* )+(?=\S)", "", query))
     found = grouped(text, mentions(text))
     stores = [m for m in found if m.kind == "store"]
     if query and len(stores) == 1:

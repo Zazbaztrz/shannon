@@ -14,7 +14,7 @@ import right_now
 
 lessons.FILE = Path(tempfile.mkdtemp()) / "my_lessons.json"  # yours is left alone
 commands.CAN_CLOSE = commands.CAN_SWITCH = commands.CAN_CLICK = commands.CAN_CONTROL = True
-APPS = ("Safari", "Notes", "Claude", "Google Chrome", "Messages", "Calendar", "Reminders", "Numbers", "Pages", "Keynote", "TextEdit", "Freeform", "Stickies", "Discord", "Weather", "Phone")
+APPS = ("Spotify", "Safari", "Notes", "Claude", "Google Chrome", "Messages", "Calendar", "Reminders", "Numbers", "Pages", "Keynote", "TextEdit", "Freeform", "Stickies", "Discord", "Weather", "Phone")
 REAL_APPS = commands.installed_apps
 commands.installed_apps = lambda: {name.lower(): name for name in APPS}
 PAGES = {"news": ("com.apple.Safari", "https://www.nytimes.com/a"), "chart": ("com.apple.Safari", "https://www.tradingview.com/chart/?symbol=NVDA"), "claude": ("com.anthropic.claudefordesktop", ""), "notes": ("com.apple.Notes", "")}
@@ -115,6 +115,14 @@ for text, first, then, minutes in (("Pause the video for 10 minutes", ("media", 
     fresh()
     got = everyday.later(text, NOW)
     check(text, got and (got[0], got[1][0], got[1][1][0], got[1][1][1][1], round((got[1][1][1][0] - NOW.timestamp()) / 60)), ("steps", first, "later", then, minutes))
+for text, first, then, at in (("Mute it until 5", ("volume", ("mute", True)), "unmute", "17:00"), ("Mute until five PM", ("volume", ("mute", True)), "unmute", "17:00"), ("Mute my Mac until 7:30", ("volume", ("mute", True)), "unmute", "19:30"), ("Pause the music until 6", ("media", "pause"), "play", "18:00"), ("Keep it muted until 7", ("volume", ("mute", True)), "unmute", "19:00"),
+                              ("Mute everything until the market closes", ("volume", ("mute", True)), "unmute", "16:00")):
+    fresh()
+    got = everyday.later(text, NOW)
+    check(text, got and (got[0], got[1][0], got[1][1][0], got[1][1][1][1], f"{datetime.fromtimestamp(got[1][1][1][0]):%H:%M}"), ("steps", first, "later", then, at))
+for text, wanted in {"Mute it until I say so": ("volume", ("mute", True)), "Pause it until I'm back": ("media", "pause"), "Mute it until the song is over": None}.items():
+    fresh()
+    check(text, everyday.later(text, NOW), wanted)
 for text in ("Pause for a second", "Pause it for a minute", "Mute for a sec"):
     fresh()
     check(text, everyday.later(text, NOW), None)
@@ -502,6 +510,52 @@ for where in ("news", "claude"):
         does(text, ("url", wanted), where)
     for text, wanted in {"Pull up a chart of the Russell2000": "TVC%3ARUT", "Pull up the Russell 2000": "TVC%3ARUT", "Show me the Russell 2000 over the last five years": "TVC%3ARUT&interval=W", "Show me Apple since 2008": "AAPL&interval=M", "Pull up a chart of Booking Holdings": "BKNG"}.items():
         on_a_chart(text, ("url", wanted), where)
+
+# two or three things in one sentence, and never just half of one
+GOOGLE, MAPS, GMAIL = "https://www.google.com/search?q=", "https://www.google.com/maps/dir/?api=1&destination=", "https://mail.google.com/mail/u/0/#search/"
+SITE, MINE = {"tv": "https://www.tradingview.com/chart/", "yt": "https://www.youtube.com", "volland": "https://www.vol.land", "mail": "https://mail.google.com", "espn": "https://www.espn.com"}, "open mine"
+for text, wanted in {
+    "Mute it and minimize this": [("volume", ("mute", True)), ("window", ("minimize", None))], "Set a timer for 25 minutes and open my practice test": [("timer", (1500, "")), (MINE, "open my practice test")],
+    "Open my practice test and set a timer for 25 minutes": [(MINE, "Open my practice test"), ("timer", (1500, ""))], "Open TradingView and my practice test": [("url", SITE["tv"]), (MINE, "open my practice test")],
+    "Open TradingView, then Volland, then my sales dashboard": [("url", SITE["tv"]), ("url", SITE["volland"]), (MINE, "open my sales dashboard")], "Open TradingView, Volland and my sales dashboard": [("url", SITE["tv"]), ("url", SITE["volland"]), (MINE, "open my sales dashboard")],
+    "Open YouTube and Gmail and then set a timer for 5 minutes": [("url", SITE["yt"]), ("url", SITE["mail"]), ("timer", (300, ""))], "Open my calendar and my email": [("app", "Calendar"), ("url", SITE["mail"])],
+    "Open my resume and my cover letter": [("file", ("resume", "open")), ("file", ("cover letter", "open"))], "Close this and open a new tab": [("close", ("", 1, "current")), ("browser", "new tab")], "Close this tab and open a new one": [("close", ("", 1, "current")), ("browser", "new tab")],
+    "Quit Spotify and Notes": [("quit", "Spotify"), ("quit", "Notes")], "Hide Safari and Notes": [("hide", "Safari"), ("hide", "Notes")], "Hide Safari and open Notes": [("hide", "Safari"), ("app", "Notes")], "Zoom in twice": [("browser", "zoom in")] * 2,
+    "Zoom in twice and scroll down": [("browser", "zoom in"), ("browser", "zoom in"), ("scroll", ("down", 1))], "Scroll down and zoom out twice": [("scroll", ("down", 1)), ("browser", "zoom out"), ("browser", "zoom out")], "Make Safari full screen and zoom in": [("window", ("maximize", "Safari")), ("browser", "zoom in")],
+    "Copy that and search for it": [("key", "copy"), ("copied", "search")], "Copy this and Google it": [("key", "copy"), ("copied", "search")], "Take a screenshot and open it": [("screenshot", "file"), ("newest", "screenshot")],
+    "Go to YouTube and play the first video": [("url", SITE["yt"]), ("click", ("", 1, "video"))], "Go to YouTube and play the first one": [("url", SITE["yt"]), ("click", ("", 1, ""))],
+}.items():
+    does(text, ("steps", wanted), "notes")
+for text, wanted in {
+    "Open YouTube in a new tab and search for iron swing drills": ("urls", ["https://www.youtube.com/results?search_query=iron+swing+drills"]), "Open two tabs, one for ESPN and one for YouTube": ("urls", [SITE["espn"], SITE["yt"]]),
+    "Make a new note called golf and write down keep your head still": ("note", "Golf\nKeep your head still"), "Make a new note called golf": ("note", "Golf"), "Make a folder called receipts and open it": ("new folder", ("receipts", "Desktop")),
+    "Make a new folder on my desktop and call it school": ("new folder", ("school", "Desktop")), "Make a new folder called Smith and Sons": ("new folder", ("Smith and Sons", "Desktop")), "Take a screenshot and put it on my desktop": ("screenshot", "file"),
+    "Scroll down twice": ("scroll", ("down", 2)), "Scroll up a couple of times": ("scroll", ("up", 2)), "What time is it in Tokyo and London": ("answer", ("time", "Tokyo and London")), "Make Safari full screen": ("window", ("maximize", "Safari")),
+    "Put the chart on the left and my notes on the right": ("side by side", ("Safari", "Notes")), "Put this on the left and Safari on the right": ("side by side", ("Notes", "Safari")), "Quit Spotify and Photoshop": None,
+    "Get me directions to the airport and tell me how long it takes": ("url", MAPS + "the+airport"), "Go to Gmail and search for invoices from Amazon": ("url", GMAIL + "invoices%20from%20Amazon"), "Open Gmail and look for the Fidelity statement": ("url", GMAIL + "Fidelity%20statement"),
+    "Open my email and find the one from Fidelity": ("url", GMAIL + "from%3AFidelity"), "Go to Gmail and compose an email": ("url", "https://mail.google.com/mail/?view=cm&fs=1&tf=1"), "Screenshot that and send it to Claude": ("look", "look at my screen"),
+    "Click submit and tell me if I got it right": None, "Click save and close": ("click", ("save and close", 0, "")), "What tab was I just on": ("tab", ("back", [], None)),
+    # sites that are also words, and what you're going there for
+    "Go to Match.com": ("url", "https://match.com"), "Pull up Movies.com": ("url", "https://movies.com"), "Pull up Volland for SPX": ("url", SITE["volland"]), "Go to YouTube for golf tips": ("url", "https://www.youtube.com/results?search_query=golf+tips"),
+    "Pull up ESPN for the Clemson score": ("url", GOOGLE + "Clemson+score+ESPN"), "Go to YouTube for a second": ("url", SITE["yt"]), "Look up the Series 65 pass rate": ("url", GOOGLE + "the+Series+65+pass+rate"), "Look up game 7": ("url", GOOGLE + "game+7"),
+    "Look up the movie 300": ("url", GOOGLE + "300+movie"), "Pull up my LinkedIn post": ("url", "https://www.linkedin.com/in/me/"), "Open TradingView, Volland": ("steps", [("url", SITE["tv"]), ("url", SITE["volland"])]),
+    # music by who it's by, and tee times by where
+    "Put on some Morgan Wallen": ("url", "https://www.youtube.com/results?search_query=Morgan+Wallen"), "Put on Morgan Wallen": ("url", "https://www.youtube.com/results?search_query=Morgan+Wallen"), "Bump some Drake": ("url", "https://www.youtube.com/results?search_query=Drake"),
+    "Put on some AC/DC": ("url", "https://www.youtube.com/results?search_query=AC%2FDC"), "Put on some makeup": None, "Turn on some lights": None, "Run some Python": None, "Put on Spotify": ("app", "Spotify"),
+    "Find me a tee time at Bethpage": ("url", GOOGLE + "Bethpage+tee+times"), "Tee times near me": ("url", GOOGLE + "tee+times+near+me"), "Tee times Sunday": ("url", GOOGLE + "tee+times+Sunday+near+me"),
+    "Play Hotel California": ("url", "https://www.youtube.com/results?search_query=Hotel+California"), "Play Carry You Home by Alex Warren": ("url", "https://www.youtube.com/results?search_query=Carry+You+Home+by+Alex+Warren"), "Play some live music near me": ("url", GOOGLE + "live+music+near+me"), "Pull up US Open tee times": ("url", GOOGLE + "US+Open+tee+times"),
+}.items():
+    does(text, wanted, "notes")
+for text in ("Pull up my sales dashboard and fix the header", "Open my essay and make it shorter", "Pull up my notes and tell me what's missing", "Mute it and fix the bug"):
+    does(text, None, "claude")
+for text, wanted in {"Pull that up on the weekly": "NVDA&interval=W", "Pull it up on the 15 minute": "NVDA&interval=15"}.items():
+    on_a_chart(text, ("url", wanted))
+on_a_chart("Put on some AC/DC", ("url", "https://www.youtube.com/results?search_query=AC%2FDC")), on_a_chart("Put on Spotify", ("app", "Spotify")), on_a_chart("Switch to Spotify", ("app", "Spotify"))
+fresh("notes")
+got = commands.parse("Remind me tomorrow at 9 to email Kyle and at noon to grab lunch")
+check("two reminders for tomorrow", got and got[0] == "steps" and [(what, f"{when:%H:%M}", (when.date() - datetime.now().date()).days) for _, (what, when) in got[1]], [("Email Kyle", "09:00", 1), ("Grab lunch", "12:00", 1)])
+fresh("news")
+check("the same app on both sides", (commands.parse("Put Safari on the left and this on the right") or ("",))[0], "refuse")
 
 print(f"{checked} everyday things checked, {wrong} wrong")
 sys.exit(bool(wrong))

@@ -35,6 +35,13 @@ for wanted, questions in {
     ("url", GOOGLE + "sunset+time+today"): "What time is sunset|When's sunset tonight|When does the sun go down|When does it get dark",
     ("url", GOOGLE + "high+tide+times+near+me"): "When's high tide|What time is high tide",
     ("url", GOOGLE + "Who+won+the+Panthers+game"): "Who won the Panthers game",
+    ("url", GOOGLE + "NFL+games+tonight"): "What NFL games are on tonight|NFL games tonight|Who's playing in the NFL tonight|Are there any NFL games tonight",
+    ("url", GOOGLE + "NFL+games+Christmas"): "What NFL games are on Christmas|NFL games on Christmas",
+    ("url", GOOGLE + "college+football+games+Saturday"): "What college football games are on Saturday|College football games Saturday",
+    ("url", GOOGLE + "Thursday+night+football+game"): "Who's playing Thursday night football|What time is Thursday night football|What channel is Thursday night football on",
+    ("url", GOOGLE + "Masters+tee+times+and+tv+schedule"): "What time does the Masters start",
+    ("url", GOOGLE + "games+on+tv+tonight"): "What games are on tonight|Is there a game on tonight|Is there a game tonight|Any games on tonight|Who's playing tonight|What's the game tonight|What sports are on tonight",
+    ("url", GOOGLE + "games+on+tv+today"): "What games are on|What games are on TV|What game is on right now",
     ("url", GOOGLE + "PGA+Tour+leaderboard"): "What's the leaderboard|Show me the PGA leaderboard",
     ("url", GOOGLE + "Masters+leaderboard"): "Who's winning the Masters|What's the Masters leaderboard",
     ("url", CHART + "NVDA"): "What's Nvidia trading at|What's Nvidia at right now|What's the price of Nvidia|Nvidia stock price|How much is Nvidia stock|Is Nvidia up today|What did Nvidia close at|How's Nvidia doing",
@@ -48,8 +55,8 @@ for wanted, questions in {
     ("url", "https://translate.google.com/?sl=auto&tl=es&text=thank+you&op=translate"): "How do you say thank you in Spanish|What's thank you in Spanish|Translate thank you to Spanish",
     ("define", "contango"): "Define contango|What's the definition of contango",
     ("answer", ("say", "entrepreneur: E, N, T, R, E, P, R, E, N, E, U, R.")): "How do you spell entrepreneur|Spell entrepreneur",
-    None: """What's the score|The heat is on|Who won the election|What's the forecast for revenue next year|What's the temperature in the oven|When does Katie report|When does class start|What time is dinner|What time is the meeting|How's Katie doing|How's Kyle doing|How are you doing|How's it going
-What's Apple doing about AI|What are you doing|How much is Netflix|How much is a Tesla|Is my order up|What does contango mean|What's the difference in Spanish|Define it|Spell check this|What do you think of Nvidia|Why is Nvidia down today|Is Nvidia a good buy
+    None: """What games are on sale|Are there any games you'd recommend|What game should I play tonight|What games are there|Show me games|What are some games to play tonight|What's the score|The heat is on|Who won the election|What's the forecast for revenue next year|What's the temperature in the oven|When does Katie report|When does class start|What time is dinner|What time is the meeting|How's Katie doing|How's Kyle doing|How are you doing|How's it going
+What's Apple doing about AI|What are you doing|How much is Netflix|How much is a Tesla|Is my order up|What does contango mean|What's the difference in Spanish|Spell check this|What do you think of Nvidia|Why is Nvidia down today|Is Nvidia a good buy
 How does the weather affect natural gas|Write a poem about rain|What are the odds the Panthers win the division|Who should I start in fantasy this week|Explain what a high tide means|How do I say this nicely|What would the price of the ETF be at the end of the outcome period""".replace("\n", "|"),
 }.items():
     for question in questions.split("|"):

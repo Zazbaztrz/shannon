@@ -461,8 +461,14 @@ def main():
         "how many days until Christmas": "3 days", "how long until New Year's": "10 days", "how many days until March 15th": "83 days", "how far away is Christmas Eve": "2 days", "days until tomorrow": None, "how many days until the test": None, "what day is Christmas": "Friday, December 25",
         "when is Thanksgiving": "Thursday, November 25, 2027", "what day is Halloween this year": "Saturday, October 31", "when is Labor Day": "Monday, September 6, 2027", "when is Memorial Day": "Monday, May 31, 2027", "what day of the week is January 5th": "Tuesday, January 5, 2027", "when is the meeting": None, "when is Friday": "Friday, December 25",
         "when is Mother's Day": "Sunday, May 9, 2027", "when is Black Friday": "Friday, November 26, 2027", "what day is the 4th of July next year": "Sunday, July 4, 2027", "what day is it": None,
+        "how many days until Easter": "96 days", "when is Easter": "Sunday, March 28, 2027", "when is Easter this year": "Sunday, April 5", "what day is Good Friday": "Friday, March 26, 2027", "when does Lent start": "Wednesday, February 10, 2027", "when is Mardi Gras": "Tuesday, February 9, 2027",
+        "when is the Masters": "Thursday, April 8, 2027", "how long until the Super Bowl": "54 days", "when is the Super Bowl": "Sunday, February 14, 2027", "when is the Kentucky Derby": "Saturday, May 1, 2027",
     }.items():
         check(text, controls.days(text, NOW), wanted)
+    for year, wanted in {2024: "03-31", 2025: "04-20", 2026: "04-05", 2028: "04-16", 2029: "04-01", 2030: "04-21", 2038: "04-25"}.items():
+        check(f"Easter {year}", f"{controls.easter(year):%m-%d}", wanted)
+    for year, wanted in {2022: "04-07", 2023: "04-06", 2024: "04-11", 2025: "04-10", 2026: "04-09", 2028: "04-06", 2029: "04-05", 2030: "04-11"}.items():
+        check(f"the Masters {year}", f"{controls.on_the_calendar(year, 4, 1, 6):%m-%d}", wanted)
     for text, wanted in {"what's 20 percent off of 85": "68", "15% off 60": "51", "split 120 three ways": "40", "split 87.50 between 4 people": "21.88", "what's 72 degrees in celsius": "22.22 degrees Celsius", "100 degrees in fahrenheit": "212 degrees Fahrenheit", "how many ounces are in a gallon": "128 fluid ounces"}.items():
         check(text, controls.control(text, apps), ("answer", ("say", wanted)))
     check("remind me when I get off work at 5 to call my mom", controls.reminders("remind me when I get off work at 5 to call my mom", NOW), ("reminder", ("Call my mom", datetime(2026, 12, 22, 17, 0))))

@@ -320,11 +320,22 @@ A_TRADE = [re.compile(ask, re.I) for ask in (  # these are said to a broker, not
 SAID_OUTRIGHT = re.compile(r"\b(?:flatten|liquidate|flat|positions?|stop ?loss|take ?profit|break ?even|longs?|shorts?|contracts?|(?:buy|sell|market|limit|stop|bracket) orders?|my (?:open |working )?(?:trades?|orders?)(?! (?:from|at|with|on)\b))\b", re.I)
 
 
+CONDITION = re.compile(r"\s+(?:when|if|once|as soon as)\s+(?:it|the price|that|they|we|[\w&.']+)\s+(?:hits?|reach(?:es)?|gets? (?:back )?(?:to|above|below|under|over)|(?:drops?|falls?|dips?|pulls back|comes back|goes?|climbs?|rises?) (?:down |up )?(?:to|above|below|under|over)|is (?:at|above|below|under|over)|breaks?|touch(?:es)?|crosses)\b.*$", re.I)
+
+
+def without_its_condition(text):
+    """"Buy Nvidia when it hits 180" -> "Buy Nvidia"."""
+    return CONDITION.sub("", text)
+
+
 def a_trade(text, one_market, on_a_chart=False):
     """What to say when it sounds like an order for a broker, or None. Shannon never places, changes or closes a trade."""
     said = re.sub(r"^(?:(?:okay|ok|hey|please|now|and|then|so|yeah|let's|go ahead and|can you|could you|just|quick(?:ly)?)[\s,]+)+", "", text.strip(" ,.?!"), flags=re.I)
     if re.match(r"shorts? (?:for|of|on|to)\b", said, re.I):
         return None  # "short of Nvidia" is "chart of Nvidia", misheard
+    order = without_its_condition(said)
+    if order != said and a_trade(order, one_market, True):  # "buy Nvidia when it hits 180"
+        return "Trades are yours to place. I can tell you when it gets there, though: say \u201clet me know when\u201d and the price."
     for ask in A_TRADE:
         match = ask.fullmatch(said)
         if not match:

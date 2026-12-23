@@ -86,6 +86,14 @@ for text, page in {  # another one, by name, wherever you are
 }.items():
     check(text, ask(text), ("url", page))
     check(f"{text} (on a news page)", ask(text, "https://www.cnbc.com/markets/", "CNBC"), ("url", page))
+for text, page in {  # with only a word like "and" to go by
+    "And the options": YAHOO + "NVDA/options/", "What about the options chain": YAHOO + "NVDA/options/", "And options on it": YAHOO + "NVDA/options/", "And the news on it": YAHOO + "NVDA/news/", "The news on it": YAHOO + "NVDA/news/", "And news": YAHOO + "NVDA/news/",
+    "What about earnings": "https://www.google.com/search?q=NVDA+next+earnings+date", "And its last earnings": "https://www.google.com/search?q=NVIDIA+latest+earnings+results", "And the financials": YAHOO + "NVDA/financials/", "How about insiders": YAHOO + "NVDA/insider-transactions/",
+}.items():
+    check(text, ask(text), ("url", page))
+    check(f"{text} (in Claude)", ask(text, "", "", CLAUDE), None)
+for text, page in {"Pull up the news on it": "Nasdaq+futures&tbm=nws", "And the news": "Nasdaq+futures&tbm=nws"}.items():
+    check(f"{text} (a future)", ask(text, CHART + "?symbol=CME_MINI%3AMNQ1%21", "MNQ1! 21,500 \u25b2 +0.1% x"), ("url", "https://www.google.com/search?q=" + page))
 for text, page in {"Show me the options chain": YAHOO + "%5ESPX/options/", "Pull this up on Yahoo Finance": YAHOO + "%5ESPX/"}.items():
     check(f"{text} (S&P 500)", ask(text, CHART + "?symbol=SP%3ASPX", "SPX 6,870.2 \u25b2 +0.1% x"), ("url", page))
 for text in ("Show me the options chain", "Pull up the balance sheet", "What's the P/E on this", "Who are the top holders", "Pull this up on Finviz"):  # a future has none of these
@@ -184,7 +192,7 @@ for text, page in {"What's the cap on P. John?": "https://www.innovatoretfs.com/
 for name, said in {"PJAN": "P-Jan", "FSEP": "F-Sept", "BUFR": "BUFR", "NVDA": None, "NYMEX:MCL1!": None, "MNQ": None}.items():
     check(f"{name}, said out loud", stocks.fund_name(name), said)
 check("Go back to the last chart", ask("Go back to the last chart", opened=[CHART + "?symbol=TSLA", CHART + "?symbol=NASDAQ%3ANVDA"]), ("url", CHART + "?symbol=TSLA"))
-for text in ("Add a moving average", "Add RSI", "Draw a trend line", "Set an alert at 200", "Switch to a line chart", "Make the candles green and red", "Set the chart to dark mode", "Reset the chart", "Overlay SPY"):  # nothing gets pressed there
+for text in ("Add a moving average", "Add RSI", "Draw a trend line", "Switch to a line chart", "Make the candles green and red", "Set the chart to dark mode", "Reset the chart", "Overlay SPY"):  # nothing gets pressed there
     check(text, (ask(text) or ("",))[0], "refuse")
 for text in ("Buy one MNQ", "Sell my position", "Go long here", "Cancel my order", "Close my position", "Buy 10 shares of Nvidia", "Short it here", "Flatten everything", "Take profit", "Put a stop at 21,480", "Move my stop to break even", "Sell half", "Get me flat", "Buy some calls on Nvidia"):  # and a trade is never Shannon's
     check(text, ask(text), ("refuse", "Trades are yours to place. I never touch your broker, so nothing was bought, sold or changed."))

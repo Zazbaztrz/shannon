@@ -312,6 +312,8 @@ def a_work(text):
     named = re.fullmatch(rf"{wants}(?:the |a |an |that |this )?(?:new |old |classic |latest |original )?(?P<k>{KINDS_OF_WORK})(?P<c>[\s,:]+{CALLED}|(?<=trailer) (?:of|for|to)|(?<=soundtrack) (?:of|for|to|from))?[\s,:]+(?P<n>\S.*)", text, re.I)
     if named and (named["c"] or re.match(r"(?:the |a |an )?(?-i:[A-Z\d])", named["n"])) and len(named["n"].split()) <= 12 and not re.match(r"(?:i|we|that|about|where|when|who|by|from|on|in|for|with|of|like|i'm|we're|I'm|I was|I've)\b", named["n"]):
         name, kind = named["n"], named["k"].lower()
+        if re.fullmatch(r"series", kind) and re.match(r"\d", name) or re.fullmatch(r"games?", kind) and re.match(r"\d(?:\s|$)", name):
+            return None  # "the Series 65 pass rate" and "game 7" are names already
     elif (game := re.fullmatch(  # "the extreme Ghostbusters game"
             rf"{wants}(?:the |that |a |an )(?P<n>(?!(?:next|last|first|latest|best|good|new|whole|full|right|same|other|final|current|big|home|away|upcoming|only|main|cool|fun|free|great|nice|entire)\b)(?:(?-i:[a-z])[\w'-]* ){{1,2}}(?-i:[A-Z])[\w'-]*(?: [\w'-]+){{0,4}}) (?P<k>(?:video )?game)", text, re.I)) and not re.search(rf"\b{right_now.TEAM}\b", game["n"], re.I):
         name, kind = game["n"], game["k"].lower()
@@ -383,9 +385,14 @@ A_HOTEL = rf"(?P<n>(?:{CAPITAL} (?:(?:of|the|and|at|on) )?)*(?-i:Hotel|Inn|Resor
 A_GROUP = re.compile(rf"\bfor (?:me,? (?:and )?|my \w+,? (?:and )?)?{CAPITAL}(?: {CAPITAL})?(?:, {CAPITAL}(?: {CAPITAL})?)+,? and {CAPITAL}(?: {CAPITAL})?")  # "a reservation for Hillary, Dina and Alexis"
 
 
+A_SONG = re.compile(
+    r"(?i:(?:(?:can you|could you|please|just|hey|yo|now|okay|ok)[\s,]+)*(?:play|put on|listen to|queue(?: up)?|stream|blast|bump)(?: me)?(?: the song| some| that)? )"
+    r"(?=[A-Z0-9])(?!(?i:golf|tennis|pickleball|basketball|mini|laser|trivia|bingo|poker|pool|cards|paintball|soccer|volleyball|disc|frisbee|bowling|a round|18|nine|eighteen)\b)")
+
+
 def look_up(text):
     """The page for a trip, an outing, a home or a local service, or None if this isn't one."""
-    text = re.sub(r"\s+", " ", text.replace("’", "'")).strip()
+    text = re.sub(r"\bwhat'?s there (?=to (?:do|see|eat)\b)", "what is there ", re.sub(r"\s+", " ", text.replace("’", "'")).strip(), flags=re.I)
     text = re.sub(r"\bD\.? ?C\.(?=\W|$)", "DC", re.sub(r"\b(St|Mt|Ft|Dr|Mr|Mrs|Ms|Jr|Sr|U\.S)\.(?= )", r"\1", text))
     text = re.sub(r"\b(i|we) (?:was|were) (?=(?:just |also |really |actually )?(?:wondering|hoping|looking|searching|thinking|trying|interested|planning)\b)", r"\1 am ", text, flags=re.I)
     text = re.sub(r"\b(?:(?:with|having|(?:that|who|which) (?:has|have|had|got)|have|has) )(?:really |some )?(?:good|great|decent|awesome|excellent|the best|high|positive|solid|nice) (?:reviews|ratings)\b|\b(?:well|highly|best|top)[- ](?:reviewed|rated)\b", "highly rated", text, flags=re.I)
@@ -393,9 +400,14 @@ def look_up(text):
         return None
     if CHANGE_IT.match(text):
         return None
+    on = right_now.games(text)
+    if on:  # on TV, not a night out
+        return on[1]
     found = movie_times(text) or parking(text) or a_work(text)
     if found:
         return found
+    if A_SONG.match(text) and not re.search(r"\bnear (?:me|here|by)\b|\bnearby\b|\baround (?:here|town)\b|\b(?:this|next) weekend\b|\btonight\b|\btickets?\b", text, re.I):
+        return None  # "play Hotel California" isn't about hotels
     inside = re.search(rf"\b(?:table|dinner|lunch|brunch|breakfast)\b.*? (?:at|in) (?:the )?{A_HOTEL}", text, re.I)
     if inside and re.search(r"\b(?:book|booking|reserv\w+|get|need|want|find|table for)\b", text, re.I) and not re.search(r"\brooms?\b", text, re.I):  # "a table at the Irma Hotel" isn't a room
         return google(f"{inside['n']} {inside['c'] or ''} reservations {when_in(text)}")
@@ -448,6 +460,10 @@ def look_up(text):
         airline = AIRLINE.search(text) if name == "flights" else None
         trip = " ".join(filter(None, [f"from {start}" if start else "", f"to {towards}" if towards else "", when]))
         if name == "flights":
+            home = re.search(r"\b(?:(?:coming|flying|getting|heading|going) back|and back|return(?:ing)?)\b(?P<r>.*)$", text, re.I)
+            back = when_in(home["r"]) if home else ""
+            if back and back.lower() != when.lower():
+                trip += f" returning {back}"
             return "https://www.google.com/travel/flights?" + urlencode({"q": " ".join(filter(None, [extra, airline.group() if airline else "", "flights", trip]))})
         return google(" ".join(filter(None, [extra, name + " tickets", trip or "near me"])))
     ask = asked_for(parts, RENTAL) or (re.search(r"\b(?:travel\w*|trip|vacation|visiting|pick ?(?:it )?up|airport|until)\b", text, re.I) and asked_for(parts, r"(?:compact|economy|intermediate|full[- ]?size|mid[- ]?size|standard|small|large|big) (?:car|van|suv)", bare=0)) or None
@@ -572,7 +588,7 @@ def look_up(text):
         extras = " ".join(dict.fromkeys(m.group().lower() for m in FEATURE.finditer(text) if m.group().lower() not in food))
         return maps(f"{price} {food if not sort or food not in sort.group().lower() else ''} {sort.group().lower() if sort else 'restaurants'} {around} {'with ' + extras if extras else ''}")
     for thing, name in ((SIGHT, "attractions"), (EVENT, "events")):
-        ask = asked_for(parts, thing, bare=6)
+        ask = asked_for(parts, thing, bare=6) if not re.search(r"\bgame \d\b", text, re.I) else None  # "game 7" is a certain one
         going_on = name == "events" and re.search(r"\bwhat(?:'s| is| all is)? (?:happening|going on)\b", text, re.I)
         if going_on and not ask and not FOR_CLAUDE.search(text) and (where and when or re.search(r"\b(?:tonight|(?:this|next) weekend)\b", text, re.I)):
             return google(f"events {around} {when}")
@@ -605,6 +621,10 @@ def look_up(text):
             return google(f"{style.group().lower()} games {around} {when}")
         if style:
             return google(f"{style.group().lower()}{'' if re.search(r's$|music$', style.group(), re.I) and not re.match('sport', style.group(), re.I) else ' events'} {around} {when}")
+        if re.search(r"\b(?:games?|match(?:es)?)$", found, re.I):  # "what games are on sale", "any games you'd recommend"
+            if where or NEARBY.search(text):
+                return google(f"games {around} {when}")
+            continue
         return google(f"{'events' if re.search(r'events?|concert|show|festival', found, re.I) and not re.search('to do', found, re.I) else 'things to do'} {around} {when}")
     for thing in (HELP, PERSONAL_HELP):
         ask = asked_for(parts, thing, bare=5)
@@ -637,6 +657,54 @@ INSTEAD = re.compile(
     r"(?:(?P<how>in|on|for|to|near|from|around)\s+)?(?:the )?(?P<x>.+?)(?: (?:instead|please|then|though|tickets?|flights?|hotels?|restaurants?))*$", re.I)
 
 
+KIND_OF_PLACE = re.compile(r"(?:good |some |the |any )?(?:restaurants?|hotels?|things to do|bars|breweries|coffee(?: shops?)?|cafes|golf courses?|beaches|museums|parks|gyms|parking|gas stations?|airbnbs?|vacation rentals|events|concerts|live music|nightlife|breakfast|brunch|lunch|dinner|places to (?:eat|stay))", re.I)
+
+
+def a_store(name):
+    import shopping
+
+    return shopping.KNOWN.get(shopping.squeeze(name))
+
+
+HOME_LOOKED_FOR = re.compile(r"(?:(?P<n>\w+) bedroom )?(?P<k>apartments|condos|townhomes|studios?(?: apartments)?|homes) (?P<f>for (?:sale or rent|rent|sale)) (?P<w>near me|in .+?|downtown near me)(?P<x>(?: with .+?)?)(?P<p>(?: under .+)?)", re.I)
+A_SIZE = re.compile(r"\b(?:an? )?(?:(?P<s>studios?)|(?P<n>one|two|three|four|five|\d)(?: or (?:two|three|four|\d))?[- ]bed(?:room)?s?)\b", re.I)
+A_PRICE = re.compile(r"\b(?:for |that(?:'s| is|'re| are) )?(?:under|less than|below|cheaper than|up to|no more than|max(?:imum)?(?: of)?) \$?(?P<n>\d[\d,]{2,})(?: dollars| bucks)?(?: (?:a|per) month)?", re.I)
+A_FEATURE = re.compile(
+    r"\b(?:(?:with|that (?:has|have)|has|includes?) )?(?:an? )?(?P<h>(?:covered |free |street )?parking|garage|pool|gym|in[- ]unit (?:laundry|washer and dryer)|washer and dryer|laundry|balcony|yard|porch|fireplace|dishwasher|(?:one|two|three|\d) bath(?:room)?s?)\b"
+    r"|\b(?P<p>(?:pet|pets|pat|het|tet|bet|pad)[- ]friendly|(?:that )?(?:allows?|takes?|accepts?) (?:pets|dogs|cats))\b|\b(?P<f>furnished)\b", re.I)
+
+
+def another_home(text, query):
+    """"What about one bedroom?", "under 1800", "and Capitol Hill", "pet friendly", after looking for a place to live."""
+    home = HOME_LOOKED_FOR.fullmatch(query)
+    if not home or len(text.split()) > 12:
+        return None
+    lead = re.match(r"(?:(?:and|or|ok|okay|now|so|actually|no|maybe|hmm|yeah|what about|how about|make (?:it|that)|try|only|just|something|anything|ones|let's (?:do|try|see)|change it to|is there|are there|any|some|show me|find(?: me)?)\b[\s,]*)*", text, re.I).group()
+    left = re.sub(r"(?:[\s,]+(?:instead|please|too|as well|ones?|apartments?|places?))+$", "", text[len(lead):], flags=re.I)
+    n, kind, for_, where, extra, price = home["n"] or "", home["k"], home["f"], home["w"], home["x"], home["p"]
+    found = False
+    for looks in (A_PRICE, A_SIZE, A_FEATURE):
+        part = looks.search(left)
+        if not part:
+            continue
+        found, left = True, re.sub(r"\s+", " ", left[: part.start()] + " " + left[part.end():]).strip(" ,")
+        if looks is A_PRICE:
+            price = f" under ${part['n']}"
+        elif looks is A_SIZE:
+            n, kind = ("", "studio apartments") if part["s"] else (part["n"].lower(), "apartments" if kind.lower().startswith("studio") else kind)
+        else:
+            extra += f" with {'pets allowed' if part['p'] else 'furniture' if part['f'] else part['h'].lower()}"
+    if re.fullmatch(r"(?:for sale|to buy|for rent|to rent)", left, re.I):
+        found, for_, left = True, "for sale" if re.search("sale|buy", left, re.I) else "for rent", ""
+    place = re.fullmatch(rf"(?P<in>(?:in|near|around|on|over in|out in) )?(?:the )?(?P<c>downtown|(?i:{CITIES})|{NAME})", left, re.I) if left else None
+    if place and (lead or place["in"] or found) and (place["c"][:1].isupper() or place["c"].lower() == "downtown" or place["c"].lower() in CITIES.split("|")):
+        city = re.match(r"in (?:downtown )?(.+)", where)
+        where, found, left = (f"in downtown {city[1]}" if city else "downtown near me") if place["c"].lower() == "downtown" else f"in {place['c']}", True, ""
+    if not found or re.sub(r"\b(?:and|with|for|in|a|an|the)\b", "", left, flags=re.I).strip(" ,"):
+        return None
+    return " ".join(filter(None, [f"{n} bedroom" if n else "", kind, for_, where + extra + price]))
+
+
 def follow_up(text, page, age):
     """Changes the place, the day or the kind of food in the trip or map you just looked up."""
     address, _, details = page.partition("?")
@@ -646,6 +714,12 @@ def follow_up(text, page, age):
     query = parse_qs(details).get(key, [""])[0]
     trip = re.search(r"\b(?:tickets|flights?|hotels?|vacation rentals|rental (?:car|truck|van)|events|things to do|attractions|restaurants?|movies playing|for rent|for sale|near me|reservations)\b", query, re.I)
     text = re.sub(r"\s+", " ", text.replace("’", "'")).strip(" ,.?!")
+    home = another_home(text, query)
+    if home:
+        return address + "?" + urlencode({key: home})
+    more, where = re.fullmatch(r"(?:(?:and|now|ok|okay|also|so|or|what about|how about|show me|any)[\s,]+)+(?P<k>.+?)(?: there)?", text, re.I), re.search(rf"\bin (?P<p>(?:downtown )?{NAME})", query)
+    if trip and more and where and KIND_OF_PLACE.fullmatch(more["k"]):  # "and restaurants", after things to do in Savannah
+        return look_up(f"find me {more['k']} in {where['p']}")
     match = INSTEAD.match(text)
     if not trip or not match or len(text.split()) > 8 or not re.match(r"^(?:(?:now|ok|okay|and|so|then|alright|actually|wait|no|or|hmm|yeah)[\s,]+)*(?:what about|how about|try|make it|do|change|switch|let's|same|in|on|for|to|near|from|around)\b|now\b", text, re.I):
         return None
@@ -654,6 +728,8 @@ def follow_up(text, page, age):
         return None
     if DATE.fullmatch(new) or DATE.fullmatch(f"{how} {new}".strip()):
         changed = DATE.sub(new, query, count=1) if DATE.search(query) else f"{query} {new}"
+    elif a_store(new) and re.search(r"\bnear me\b", query) and not re.search(r"\b(?:flights?|hotels?|tickets|events|things to do|for rent|for sale)\b", query):  # "what about Publix?", after Harris Teeter
+        changed = f"{new} near me"
     elif re.fullmatch(rf"{NAME}", new) or new.lower() in CITIES.split("|"):
         old = re.search(rf"\b(?P<w>{'from' if how == 'from' else 'to|in|near|around'}) (?P<p>{NAME})", query)
         if old:

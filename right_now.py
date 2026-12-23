@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 DAYS = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-WHEN = rf"(?:right now|now|currently|today|tonight|tomorrow(?: (?:night|morning|afternoon|evening))?|yesterday|last night|this (?:week|weekend|morning|afternoon|evening|month)|next (?:week|month|winter|spring|summer|fall)|next|(?:on |this |next |last )?{DAYS}(?: (?:night|morning|afternoon|evening))?|at the moment|later(?: today| tonight)?|so far|again|for (?:today|tomorrow|tonight|the week|the weekend|this week|{DAYS})|over the weekend|(?:at|around|by) (?:noon|midnight|\d{{1,2}}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:thirty|fifteen))?(?: ?[ap]\.?m\.?| o'?clock)?)|in the (?:morning|afternoon|evening)|in the forecast)"
+WHEN = rf"(?:right now|now|currently|today|tonight|tomorrow(?: (?:night|morning|afternoon|evening))?|yesterday|last night|this (?:week|weekend|morning|afternoon|evening|month)|next (?:week|weekend|month|winter|spring|summer|fall)|next|(?:on |this |next |last )?{DAYS}(?: (?:night|morning|afternoon|evening))?|at the moment|later(?: today| tonight)?|so far|again|for (?:today|tomorrow|tonight|the week|the weekend|this week|{DAYS})|over the weekend|(?:at|around|by) (?:noon|midnight|\d{{1,2}}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:thirty|fifteen))?(?: ?[ap]\.?m\.?| o'?clock)?)|in the (?:morning|afternoon|evening)|in the forecast)"
 ASK = r"(?:(?:hey|so|and|ok|okay|can you|could you|do you know|tell me|let me know|i need to know|i want to know|check|find out|see)[\s,]+)*"
 
 
@@ -97,9 +97,9 @@ def sun_and_tide(text):
     match = full(rf"{ASK}(?:(?:when|what time)(?:'s|s| is| are| does| do| will)?|how long (?:until|till|before)|show me|pull up|check|what(?:'s| is| are))(?: (?:the|it|is|next|today's|tonight's|tomorrow's|be))* (?P<w>{'|'.join(sorted(SUN, key=len, reverse=True))})(?: (?:{WHEN}|here|outside))*(?: {PLACE})?(?: (?:{WHEN}|here))*", text)
     if not match:
         return None
-    where, when = (match["p"] or "").strip(" ,."), re.search(r"\btomorrow\b", text, re.I)
+    where, when = (match["p"] or "").strip(" ,."), re.search(rf"\btomorrow\b|\b{DAYS}\b", text, re.I)
     what = SUN[match["w"].lower()]
-    return google(f"{what}{' times' if what.endswith('tide') else ' time' if what in ('sunset', 'sunrise', 'golden hour') else ''} {f'in {where}' if where else 'near me' if 'tide' in what else ''}{' tomorrow' if when else ' today' if what in ('sunset', 'sunrise') else ''}")
+    return google(f"{what}{' times' if what.endswith('tide') else ' time' if what in ('sunset', 'sunrise', 'golden hour') else ''} {f'in {where}' if where else 'near me' if 'tide' in what else ''}{' ' + when.group() if when else ' today' if what in ('sunset', 'sunrise') else ''}")
 
 
 # ---------------------------------------------------------------- scores and games
@@ -120,9 +120,33 @@ def a_team(text):
     return bool(re.search(rf"\b{TEAM}\b", text, re.I))
 
 
+ANY_GAMES = re.compile(  # "what NFL games are on tonight", "is there a game on", "college football games Saturday", "who's playing tonight"
+    rf"{ASK}(?:(?:what|which|are there|is there|what(?:'s|s| is| are)|any|show me|pull up|give me)(?: me)?(?: (?:any|a|an|the|good|big|other|all|of|more))* )?(?:the )?(?:(?P<t>{LEAGUES}) )?(?P<g>games?|matches|matchups?|fights?|sports)"
+    rf"(?: (?:are|is|do we have|we got|there))*(?P<on>(?: (?:on|playing|happening|coming up|being played))*)(?P<tv>(?: (?:on )?(?:tv|television|the tv))?)(?P<w>(?: {{WHEN}})*)|{ASK}who(?:'s|s| is|all is) playing(?: (?:on tv|in (?P<t2>{LEAGUES}|the (?:nfl|nba|mlb|nhl))))?(?P<w2>(?: {{WHEN}})+)".replace("{WHEN}", rf"(?:{WHEN}|(?:on )?(?:christmas|new year'?s|thanksgiving|xmas)(?: day| eve)?)"), re.I)
+
+
+def games(text):
+    """What's on, for any league or none. Not "any baseball games near me", which is an outing."""
+    night = full(rf"{ASK}(?:(?:who(?:'s|s| is) (?:playing|on)|what(?:'s|s| is)(?: the game)?|what time (?:is|does)|when (?:is|does)|what game is|is there|what channel is|show me|pull up|check) )?(?:on |in |for |the )*(?P<n>(?:thursday|monday|sunday|saturday|friday) night (?:football|baseball|basketball|hockey))(?: (?:start|game|on|matchup|kick ?off|{WHEN}))*", text)
+    if night and re.match(rf"{ASK}(?:who|what|when|is there|show|pull|check)", text, re.I):
+        return google(f"{night['n']} game")
+    major = full(rf"{ASK}(?:what time|when)(?: (?:does|do|is|are|will|'s))? (?:the )?(?P<g>{GOLF}) (?:start|starting|begin|tee off|on|on tv|end)(?: {WHEN})*", text)
+    if major:
+        return google(f"{major['g']} tee times and tv schedule")
+    match = ANY_GAMES.fullmatch(text) if len(text.split()) <= 14 else None
+    asking = re.match(rf"{ASK}(?:what|which|are there|is there|any)\b", text, re.I)
+    if not match or not (match["w2"] or match["t"] and (match["on"] or match["w"]) or match["tv"] or (match["on"] or asking) and match["w"] or asking and re.search(r" (?:on|playing)\b", match["on"], re.I)):
+        return None
+    league, when = re.sub(r"^the ", "", match["t"] or match["t2"] or "", flags=re.I), re.sub(r"^ on ", " ", match["w"] or match["w2"] or "", flags=re.I)
+    league = league if league.isupper() else league.lower()
+    return google(f"{league} {'games' if league else 'fights on tv' if re.match('fight', match['g'] or '', re.I) else 'games on tv'}{when or ' today'}".strip())
+
+
 def sports(text):
     if len(text.split()) > 14:
         return None
+    if games(text):
+        return games(text)
     if (
         full(rf"{ASK}(?:(?:what(?:'s|s| is| was)|give me|show me|get me|pull up|check)(?: me)? )?(?:the )?(?:final |current |live |latest )?scores?(?: (?:of|for|in|on|from))? {TEAM}(?: {GAME})?(?: {WHEN})*", text)
         or full(rf"{ASK}(?:(?:what(?:'s|s| is| was)|give me|show me|check|pull up)(?: me)? )?{TEAM} (?:{GAME}|schedule|record|standings|roster|injury report|stats|scores?|box score|depth chart)(?: (?:score|schedule|stats))?(?: {WHEN})*", text)

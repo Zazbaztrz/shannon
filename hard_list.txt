@@ -1,6 +1,16 @@
 # The hardest things to say to Shannon. "Shannon, learn my voice" puts them on your screen one at a time.
 # Yours go in my_voice_list.txt, one on each line.
 
+# Short ones, where there's little to go by
+What about ES
+And the daily
+And Friday
+Make that fifteen minutes
+Look this up
+What about earnings
+Open that link
+Let me know when MNQ hits twenty one nine fifty
+
 # Names that sound like something else
 Pull up a chart of Sysco
 Show me a chart of Cisco

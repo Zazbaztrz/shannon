@@ -10,6 +10,9 @@ It's named after Claude Shannon, who worked out how to measure information.
 - "Pull up a five minute chart of Nvidia and tell me what you think"
 - "Put Safari on the left and Notes on the right"
 - "Remind me at 5 to call Katie"
+- "Let me know when MNQ hits 22,000"
+- "Look this up" (the words you've highlighted)
+- "What time is it in Tokyo?" ... "What about London?"
 - "No, I meant the hourly"
 
 Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
@@ -120,9 +123,12 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `lessons.py` | what it learns from Claude, and from you when you correct it |
 | `voice_test.py`, `hard_list.txt` | reading out loud: the voice test, and the hardest things to say |
 | `quiz.py` | practice tests: picks the answer you name, reads you the question |
+| `price_watch.py` | "let me know when MNQ hits 22,000", going by the price in the chart's tab |
 | `stocks.py` | which stock is in front of you, and its options, earnings, news, financials and filings |
 | `money.py` | money math: points and ticks on futures, position sizes, growth, loans, yields |
 | `right_now.py` | questions with a live answer: the weather, scores, prices, when the market closes |
+| `pointing.py` | what "this" and "that" are: the words you've highlighted, the page you're on, the last thing you looked up |
+| `following.py` | "what about London?", "and Friday?", "make that 6": the last thing you said, with one part changed |
 | `plainly.py` | takes off what people say around a request: "hold on, do me a favor and..." |
 | `meaning.py`, `meanings.json` | understands ways of asking that no rule covers |
 | `mac.py`, `safari.py`, `screen.py`, `buttons.py`, `links.py` | does it |

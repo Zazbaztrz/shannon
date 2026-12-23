@@ -65,7 +65,10 @@ FIXES = {
     r"(?<=pull up )(?:and|in|en|an) ?(?:video|vidia|viddie|vidya)(?! (?:of|about|on (?!the\b|a\b|tradingview)|for|with|from))": "Nvidia",
     r"(?<=pull up )(?:and|in|en|an) ?(?:video|vidia|viddie|vidya)(?='s)": "Nvidia",
     r"tea[ \-]?times": "tee times",
-    r"(?<=a )tea[ \-]?time(?= (?:at|for|on|in)\b)": "tee time",
+    r"\b(a|the|me|some|at) tea[ \-]?time(?= (?:at|for|on|in)\b)": r"\1 tee time",
+    r"^((?:find|book|get) me) (?:at|the|to) (?=tee time)": r"\1 a ",
+    r"^(?:nude|nute|newt|moot|mewed) (?=(?:it|this|that) (?:and|then)\b)": "Mute ",
+    r"^(?:word|what|world|were) ?time is (?=in [A-Z])": "What time is it ",
     r"^buy (?=news\b)": "find ",
     r"^house (?=(?:the )?(?:traffic|weather|market)\b)": "how's ",
     r"(?:the space|this space|this play|the splay|displays) settings": "display settings",
@@ -97,6 +100,7 @@ MENDS = {
     r"^(?:scoop|skipped|ship|skit|skips|kip|script|sip) (?=(?:the|this|that|ad|it|ahead|\d+|to)\b)": "skip ",
     r"^(?:soon|zoomed|doom|room|zone|assume|june|zo) (?=(?:in|out)$)": "zoom ",
     r"^(?:pull|fool|false|foul|for|phone) (?:screen|green|scream)$": "full screen",
+    r"^(?:hansel|cancer|council|counsel|handsel|cancels) (?=(?:my|the|that|all|this|those)\b)": "Cancel ",
     r"^(?:re|the|free|be|we|reef|read) ?-?(?:fresh|flash)$": "refresh",
     r"^(?:and|on|an|undue|undo it) ?-?(?:do|due|dew|do it)$": "undo",
     r"^(?:term|burn|torn|churn|tern|turned) (?=(?:it|the|up|down|on|off|that|this|my)\b)": "turn ",
@@ -549,7 +553,7 @@ SITES = {
     "orion": "https://login.orionadvisor.com", "orion advisor": "https://login.orionadvisor.com", "emoney": "https://emoneyadvisor.com", "e money": "https://emoneyadvisor.com", "nitrogen": "https://nitrogenwealth.com", "riskalyze": "https://nitrogenwealth.com", "redtail": "https://redtailtechnology.com", "wealthbox": "https://www.wealthbox.com",
     "altruist": "https://altruist.com", "ycharts": "https://ycharts.com", "y charts": "https://ycharts.com", "rightcapital": "https://www.rightcapital.com", "right capital": "https://www.rightcapital.com", "holistiplan": "https://www.holistiplan.com", "money guide pro": "https://www.moneyguidepro.com", "moneyguidepro": "https://www.moneyguidepro.com",
     "schwab advisor center": "https://www.schwabadvisorcenter.com", "innovator etfs": "https://www.innovatoretfs.com", "innovator": "https://www.innovatoretfs.com", "first trust": "https://www.ftportfolios.com",
-    "linkedin profile": "https://www.linkedin.com/in/me/", 
+    "linkedin profile": "https://www.linkedin.com/in/me/", "linkedin post": "https://www.linkedin.com/in/me/", "linkedin posts": "https://www.linkedin.com/in/me/", "posts on linkedin": "https://www.linkedin.com/in/me/", "post on linkedin": "https://www.linkedin.com/in/me/", "last linkedin post": "https://www.linkedin.com/in/me/", "latest linkedin post": "https://www.linkedin.com/in/me/", "linkedin inbox": "https://www.linkedin.com/messaging/", "linkedin dms": "https://www.linkedin.com/messaging/", "linkedin feed": "https://www.linkedin.com/feed/", 
     "stocktwits": "https://stocktwits.com", "morningstar": "https://www.morningstar.com",
     "schwab": "https://www.schwab.com", "charles schwab": "https://www.schwab.com",
     "fidelity": "https://www.fidelity.com", "vanguard": "https://www.vanguard.com", "robinhood": "https://robinhood.com",
@@ -593,7 +597,7 @@ SITES.update({
     "credit karma": "https://www.creditkarma.com", "turbotax": "https://turbotax.intuit.com", "turbo tax": "https://turbotax.intuit.com",
     # School and work
     "quickbooks": "https://quickbooks.intuit.com", "quickbooks online": "https://quickbooks.intuit.com", "quick books": "https://quickbooks.intuit.com", "black diamond": "https://blackdiamond.advent.com", "apartments.com": "https://www.apartments.com", "apartmentscom": "https://www.apartments.com", "apartments com": "https://www.apartments.com",
-    "shannon repo": "https://github.com/Zazbaztrz/shannon", "shannon github": "https://github.com/Zazbaztrz/shannon", "shannon github page": "https://github.com/Zazbaztrz/shannon", "shannon's github": "https://github.com/Zazbaztrz/shannon", "shannon on github": "https://github.com/Zazbaztrz/shannon",
+    "shannon repo": "https://github.com/Zazbaztrz/shannon", "shannon github": "https://github.com/Zazbaztrz/shannon", "shannon github page": "https://github.com/Zazbaztrz/shannon", "shannon's github": "https://github.com/Zazbaztrz/shannon", "shannon on github": "https://github.com/Zazbaztrz/shannon", "shannons repo": "https://github.com/Zazbaztrz/shannon", "shannons github repo": "https://github.com/Zazbaztrz/shannon", "shannons github": "https://github.com/Zazbaztrz/shannon", "shannon github repo": "https://github.com/Zazbaztrz/shannon", "github repos": "https://github.com/settings/repositories", "github repositories": "https://github.com/settings/repositories", "github repo": "https://github.com/settings/repositories",
     "ohio state": "https://www.osu.edu", "ohio state university": "https://www.osu.edu", "penn state": "https://www.psu.edu", "coursera": "https://www.coursera.org", "udemy": "https://www.udemy.com", "kaplan financial": "https://www.kaplanfinancial.com",
     "jstor": "https://www.jstor.org", "grammarly": "https://www.grammarly.com", "overleaf": "https://www.overleaf.com", "desmos": "https://www.desmos.com/calculator", "wolfram alpha": "https://www.wolframalpha.com", "duolingo": "https://www.duolingo.com",
     "dropbox": "https://www.dropbox.com", "icloud": "https://www.icloud.com", "onedrive": "https://onedrive.live.com", "one drive": "https://onedrive.live.com", "google meet": "https://meet.google.com", "microsoft teams": "https://teams.microsoft.com", "microsoft 365": "https://www.office.com", "office 365": "https://www.office.com",
@@ -617,6 +621,7 @@ SITES.update({
 
 
 SITE_SEARCH = {
+    "gmail": "https://mail.google.com/mail/u/0/#search/", "my gmail": "https://mail.google.com/mail/u/0/#search/",
     "youtube": "https://www.youtube.com/results?search_query=", "amazon": "https://www.amazon.com/s?k=",
     "reddit": "https://www.reddit.com/search/?q=", "wikipedia": "https://en.wikipedia.org/w/index.php?search=",
     "google maps": "https://www.google.com/maps/search/?api=1&query=", "maps": "https://www.google.com/maps/search/?api=1&query=",

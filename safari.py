@@ -308,18 +308,19 @@ PRESSED = KEPT.get("PRESSED", [])  # (when, the page a button was pressed on), f
 VISITED = KEPT.get("VISITED", [])  # addresses you've been on, newest last, so "go back" works
 
 
-def read_tabs():
-    """Every open Safari tab, front window first. None if the Mac won't let us look."""
+def read_tabs(quietly=False):
+    """Every open Safari tab, front window first. None if the Mac won't let us look. quietly: Shannon's looking by itself, not for something you said."""
     worked, said, _ = mac.run(ALL_AT_ONCE if scripts.settings().get("tabs") == "all at once" else LIST_TABS)
     if not worked:
-        tell("I can't see your Safari tabs. Let Terminal control Safari under Privacy & Security > Automation.")
+        if not quietly:
+            tell("I can't see your Safari tabs. Let Terminal control Safari under Privacy & Security > Automation.")
         return None
     tabs = []
     for line in said.split("\n"):
         parts = line.split("\t", 4)
         if len(parts) == 5:
             tabs.append(dict(zip(("window", "index", "current", "address", "title"), parts), current=parts[2] == "true"))
-    here = next((t["address"] for t in tabs if t["current"]), None)
+    here = next((t["address"] for t in tabs if t["current"]), None) if not quietly else None
     if here and here not in VISITED[-1:]:
         VISITED.append(here)
         del VISITED[:-30]

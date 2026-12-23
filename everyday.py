@@ -94,7 +94,7 @@ ROUND_THE_BELL = re.compile(  # "5 minutes before the close", "when the market o
 def round_the_bell(text, now):
     """"Remind me 5 minutes before the close to check my stops", "set a timer for the close"."""
     text = re.sub(r"(?:[\s,]+(?:please|real (?:quick|fast)|for me|right now|man|bro|dude|thanks?(?: you)?(?: man| bro| so much)?|if you can|when you (?:get|have) a (?:chance|sec|second|minute)))+$", "", text, flags=re.I)
-    ask = re.match(r"(?:(?:can|could|would) you |please |hey |let's |i (?:need|want|'d like) you to |go ahead and |just |i need to )*(?:(?P<r>remind me)|set (?:me )?(?:a |an )?(?P<k>timer|alarm|reminder))\b", text, re.I)
+    ask = re.match(r"(?:(?:can|could|would) you |please |hey |let's |i (?:need|want|'d like) you to |go ahead and |just |i need to )*(?:(?P<r>remind me|let me know|notify me|alert me|ping me|warn me|give me a (?:heads[- ]?up|shout|ping|warning))|set (?:me )?(?:a |an )?(?P<k>timer|alarm|reminder))\b", text, re.I)
     found = ask and ROUND_THE_BELL.search(text, ask.end())
     if not found or found["b"].lower() == "bell" and not found["w"]:
         return None
@@ -114,9 +114,15 @@ def round_the_bell(text, now):
     return "reminder", (words[0].upper() + words[1:] if words else does, when)
 
 
+AN_ALERT = re.compile(
+    r"(?:(?:can|could|would|will) you |please |hey |just )*(?:(?:set|make|create|put|give me)(?: me)?(?: up)?(?: an| the)? alerts? (?:for|at)|alert me at|(?:let me know|tell me|remind me|notify me|alert me|ping me) (?:when|once|as soon as) it(?:'s| is| gets to be| hits| turns)) "
+    r"(?P<t>(?:\d{1,2}(?::\d\d)? ?[ap]\.? ?m\.?|\d{1,2}:\d\d|noon|midnight|\d{1,2} o'?clock|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:o'?clock|fifteen|thirty|forty[ -]five))(?: [ap]\.? ?m\.?)?)(?: (?:today|tomorrow|tonight|in the (?:morning|afternoon|evening)))?)", re.I)
+
+
 def later(text, now=None):
     """("later", (when, what to do then)), or None when it's for right now, or not something Shannon can put off."""
     import commands
+    import price_watch
     import shortcuts
 
     name = commands.BY_NAME.match(text)
@@ -129,7 +135,20 @@ def later(text, now=None):
     at_the_bell = round_the_bell(plain, now)
     if at_the_bell:
         return at_the_bell
-    held = full(rf"(?P<a>pause|mute)(?: (?:{controls.IT}|{controls.THE}(?:{controls.PLAYING}|{controls.SOUND})))? for (?P<t>{controls.LENGTH})(?: please)?", plain)
+    an_alarm = AN_ALERT.fullmatch(plain)
+    if an_alarm and not price_watch.parse(text):  # "set an alert for 5 PM", "let me know when it's noon"
+        return controls.reminders(f"set an alarm for {an_alarm['t']}", now)
+    what = rf"(?: (?:{controls.IT}|{controls.THE}(?:{controls.PLAYING}|{controls.SOUND})|(?:my|the) (?:mac|computer|laptop|macbook)|yourself|everything))?"
+    until = full(rf"(?:(?P<a>pause|mute|silence){what}|(?:keep|leave) (?:it|everything|the (?:music|sound)) (?P<b>paused|muted|quiet)) (?:until|till|'?til) (?P<t>.+?)", plain)
+    if until and full(r"(?:i (?:say|tell you)(?: so| otherwise| to)?|i(?:'m| am) (?:back|done)|i (?:get|come) back|further notice|then)", until["t"]):
+        return ("media", "pause") if (until["a"] or until["b"]).lower() in ("pause", "paused") else ("volume", ("mute", True))
+    if until:  # "mute it until five"
+        the_bell = full(r"(?:the )?(?:stock )?(?:market )?(?P<b>opens?|closes?|open|close|bell)", until["t"])
+        when = bell("open" not in the_bell["b"].lower(), now) if the_bell else controls.moment(split_time(f"at {until['t']} mute it")[1], now) if {"h", "named"} & split_time(f"at {until['t']} mute it")[1].keys() else None
+        if when and 60 <= (when - now).total_seconds() <= AT_MOST:
+            quiet = (until["a"] or until["b"]).lower() not in ("pause", "paused")
+            return "steps", [("volume", ("mute", True)) if quiet else ("media", "pause"), ("later", (when.timestamp(), "unmute" if quiet else "play"))]
+    held = full(rf"(?P<a>pause|mute){what} for (?P<t>{controls.LENGTH})(?: please)?", plain)
     if held and not full(r"(?:a|an|one|a few|a couple(?: of)?) (?:seconds?|secs?|minutes?|mins?)", held["t"]) and 60 <= (controls.seconds(held["t"]) or 0) <= AT_MOST:  # "pause it for ten minutes". "Pause it for a second" is only a way of talking
         quiet = held["a"].lower() == "mute"
         return "steps", [("volume", ("mute", True)) if quiet else ("media", "pause"), ("later", ((now + timedelta(seconds=controls.seconds(held["t"]))).timestamp(), "unmute" if quiet else "play"))]
@@ -411,6 +430,8 @@ PAPERS = r"(?:resume|r\u00e9sum\u00e9|cv|cover letter|transcript|budget|syllabus
 
 def by_name(text):
     """"Open my resume" and "pull up my Series 65 notes": files and notes you'd call by what they are."""
+    if re.search(r"\band (?:my|the) \w", text, re.I):
+        return None  # "my resume and my cover letter" is two things
     if full(r"(?:(?:can|could) you |please )*(?:open|pull up|bring up|show me|go to|see)(?: up)? (?:my |the )?(?:recents|(?:recent|latest|last few) (?:files|documents|docs|things)|recently (?:used|opened) files)(?: folder)?", text):
         return "steps", [("app", "Finder"), ("menu", ("go", "recents"))]
     then = SINCE.replace("(?P<d>", "(?:")
@@ -459,6 +480,14 @@ def endings(kind):
 BROWSERS = {"chrome": "Google Chrome", "google chrome": "Google Chrome", "safari": "Safari", "firefox": "Firefox", "edge": "Microsoft Edge", "microsoft edge": "Microsoft Edge", "arc": "Arc", "brave": "Brave Browser"}
 
 
+def here(apps):
+    """The name of the app you're in: "Safari"."""
+    front = controls.FRONT["app"]
+    if front.startswith("com.") or "." in front:  # some places only have its address: com.apple.Safari
+        return apps(front.rsplit(".", 1)[-1]) or ("Claude" if controls.CLAUDE_APP.search(front) else None)
+    return front or None
+
+
 def beside(text, apps):
     """"Claude on the right and TradingView on the left". A website goes in Safari."""
     import commands
@@ -474,6 +503,10 @@ def beside(text, apps):
     first, places = [], {}
     for name, where in ((match["a"], match["s"].lower()), (match["b"], match["t"].lower())):
         app = apps(name)
+        if re.fullmatch(r"this|it|that|(?:this|that) window|what i'm (?:on|doing|looking at)", name, re.I):  # the app you're in
+            app = here(apps)
+        elif not app and re.fullmatch(r"(?:trading ?view )?charts?|(?:web ?|this |that )?(?:page|site|website|article|video|tab|test|quiz)|(?:my )?(?:practice test|(?:\w+ )?dashboard|browser)", name, re.I):
+            app = "Safari"
         if not app and commands.simple_name(name) in commands.SITES or app and not have(app) and commands.simple_name(name) in commands.SITES:
             there = commands.would_do(f"go to {name}")
             app, first = "Safari", first + ([there] if there else [])
@@ -481,7 +514,7 @@ def beside(text, apps):
             return None
         places[where] = app
     if places["left"] == places["right"]:
-        return None
+        return "refuse", f"Both of those are in {places['left']}. Tell me another app to put next to it."
     pair = "side by side", (places["left"], places["right"])
     return ("steps", [*first, pair]) if first else pair
 
@@ -491,8 +524,17 @@ MAIL = r"(?:e-?mails?|gmail|inbox|mail|mailbox)"
 
 def in_your_mail(text):
     """"Search my email for the audit", "find the email from Keith about buffer ETFs": the search in Gmail. In Claude's window it's for Claude, who can read them."""
+    if full(r"(?:(?:can you |please )*(?:go to|open|pull up|get on)) (?:my )?(?:gmail|e-?mail) and (?:compose|write|start|draft|create|make|send)(?: me)?(?: a| an)?(?: new| blank)? (?:e-?mail|message|one)(?: please)?", text):
+        return "url", EMAIL
     if controls.CLAUDE_APP.search(controls.FRONT["app"]):
         return None
+    then = full(r"(?:(?:can you |could you |please )*(?:go to|open|pull up|get on|go (?:in|on)to|check)(?: up)?) (?:my )?(?:gmail|e-?mails?|inbox|mail) (?:and|then|and then) (?:find|look for|search for|show me|pull up|get|open)(?: me)? (?:the |any |all (?:the )?|that )?(?:ones?|e-?mails?|messages?) (?P<q>(?:from|about|regarding|with|that says|saying) .+)", text)
+    if then:
+        text = f"find the email {then['q']}"  # "open my email and find the one from Fidelity"
+    one = "mail.google.com" in controls.FRONT["page"] and full(r"(?:(?:and|now|ok|okay|can you|could you|please)[\s,]+)*(?:(?:find|look for|search for|pull up|show me|open|get|where(?:'s| is)) )?(?:the |any |all the )?ones? (?P<q>(?:from|about|regarding) .+)", text)
+    if one:  # "find the one from Fidelity", with your mail in front of you
+        who = re.sub(r"^from (?:the |my )?(?=\S+ \S)", "from ", one["q"], flags=re.I)
+        text = f"find the email {who}" if not re.match(r"from [a-z][\w'-]* \w", who) else f"search my email for from:({who[5:]})"
     looking = r"(?:(?:can you |could you |please )*(?:find|look for|search for|pull up|bring up|show me|open|get|where(?:'s| is)|look up)(?: me)?(?: up)?) "
     asked = full(rf"(?:do i have|have i got(?:ten)?|did i get|is there|are there|any)(?: any| an| a)?(?: new| recent)? ?e-?mails? (?:from|by) (?P<w>[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?)(?: (?:about|regarding|on) (?P<a>.+?))?(?: (?:today|yet|lately|recently|this week))*", text) or full(rf"(?:did|has) (?P<w>[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?) (?:e-?mail(?:ed)? me|send me an e-?mail|sent me an e-?mail)(?: (?:back|yet|today))*(?: (?:about|regarding) (?P<a>.+?))?", text) or full(
         rf"{looking}(?:the |that |an? )?e-?mail (?:that )?(?P<w>[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?) (?:sent|wrote)(?: me)?(?: (?:about|regarding|on|with) (?P<a>.+))?", text)
@@ -521,6 +563,16 @@ def small_things(text, apps):
         return "key", "stop recording"
     if full(r"paste (?:(?:it|this|that) )?(?:without (?:the )?(?:formatting|format|style|styles)|(?:as )?plain(?: text)?|as text(?: only)?|and match (?:the )?(?:style|formatting)|(?:the )?text only|unformatted)(?: (?:here|please))*", text):
         return "key", "paste plain"
+    if full(r"(?:(?:can you |could you |please )*(?:highlight (?:it|this|that) and )?copy) (?:it|this|that|the (?:text|selection|highlighted (?:text|part|words)|word|phrase|name)),? (?:and|then|and then) (?:then )?(?:google|search(?: up)?(?: for)?|look(?: up)?(?: for)?|search (?:google|the web|online)(?: for)?) (?:it|that|this)(?: up)?(?: (?:on|in) (?:google|safari|the web)| online)?(?: (?:for me|please))*", text):
+        return "steps", [("key", "copy"), ("copied", "search")]
+    several = full(r"(?:(?:can you |could you |please )*(?:open|pull up|give me|make|start)(?: up)?) (?:(?:two|three|2|3|a couple(?: of)?|a few|some|new|more) )+tabs?,? (?:one (?:for|with|of|on|to) )(?P<a>.+?),? (?:and )?(?:one|another(?: one)?|the other(?: one)?|the second(?: one)?) (?:for|with|of|on|to) (?P<b>.+?)(?:,? (?:and )?(?:one|another(?: one)?|the other(?: one)?|the (?:third|last)(?: one)?) (?:for|with|of|on|to) (?P<c>.+))?", text)
+    if several:  # "open two tabs, one for ESPN and one for Golf Digest"
+        import commands
+
+        pages = [commands.would_do(f"go to {one}") or commands.would_do(f"pull up {one}") for one in (several["a"], several["b"], several["c"]) if one]
+        if all(page and page[0] == "url" for page in pages):
+            return "urls", [page[1] for page in pages]
+        return None
     mail = in_your_mail(text)
     if mail:
         return mail
@@ -698,6 +750,29 @@ on run argv
     end tell
 end run
 """
+TAKE_BACK = """
+on run argv
+    set gone to {}
+    set AppleScript's text item delimiters to linefeed
+    tell application "Reminders"
+        repeat with i from 2 to count of argv
+            if item 1 of argv is "" then
+                set found to (every reminder of default list whose completed is false and name is (item i of argv))
+            else
+                set found to (every reminder of list (item 1 of argv) whose completed is false and name is (item i of argv))
+            end if
+            repeat with one in found
+                if (creation date of one) > (current date) - 300 then
+                    set completed of one to true
+                    set end of gone to (item i of argv)
+                    exit repeat
+                end if
+            end repeat
+        end repeat
+    end tell
+    return gone as text
+end run
+"""
 NO_LISTS = "I couldn't reach the Reminders app. In System Settings > Privacy & Security > Automation, let Terminal control Reminders."
 ALIKE = ({"grocer", "shopping", "food", "store"}, {"gift", "christmas", "present"}, {"movie", "watch"}, {"book", "reading"}, {"packing", "travel", "trip"}, {"errand", "chore"})
 
@@ -743,6 +818,11 @@ def reminders_list(what):
         worked, where, _ = mac.run(ADD, name, *things)
         tell(f"Added to {where.strip() or name or 'Reminders'}: {and_all(things)}" + ("  (a new list in Reminders)" if worked and new else "") if worked else NO_LISTS)
         return worked
+    if how == "undo":  # "cancel that", right after adding something: only the ones from just now, and they're checked off, not deleted
+        worked, gone, _ = mac.run(TAKE_BACK, name, *things)
+        gone = [line.strip() for line in gone.splitlines() if line.strip()]
+        tell(f"Okay, that's off {called}: {and_all(gone)}" if gone else f"I couldn't find that on {called}." if worked else NO_LISTS)
+        return bool(gone)
     if how == "read":
         if new:
             return mac.speak(f"You don't have a {said} list in Reminders yet. Say \u201cadd milk to my {said} list\u201d to start one.")

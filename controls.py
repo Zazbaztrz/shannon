@@ -248,6 +248,7 @@ def scrolling(text):
         match = full(r"(?:go|jump|move|get|take me|put the cursor)(?: (?:back|the cursor|me))*(?: (?:to|at))? (?:the )?(?P<w>end|start|beginning|top|bottom) of (?:the |this |my )?(?:document|doc|note|file|text|email|message)", text)
         if match:
             return "key", "text end" if match["w"].lower() in ("end", "bottom") else "text start"
+    text = re.sub(r"\btwice\b", "two times", re.sub(r"\ba (?:couple(?: of)?|few) (?=pages|times|screens)", lambda m: "two " if "couple" in m[0].lower() else "three ", text, flags=re.I), flags=re.I)
     match = full(rf"(?:keep |continue |start |just )?{SCROLL_WORD}(?: (?:{IT}|{THE}{PAGE}))?(?: (?:back|on))?(?P<rest>(?: (?:down|up|{LITTLE}|{LOTS}|more|further|farther|again|faster|slowly|a (?:page|screen)|half (?:a )?(?:page|screen)|one page|{MANY}|all the way(?: back)?|(?:the|this|that) {PAGE}|please|to the (?:very )?(?:top|bottom|end|beginning|start)(?: of (?:the|this|that) {PAGE})?|(?:down|up) to the (?:top|bottom)|on (?:this|the|that) {PAGE}|for me))*)", text)
     if match and (match["rest"].strip() or re.match(r"(?:keep |continue |start |just )?scroll", text, re.I)):
         rest = match["rest"].lower()
@@ -292,6 +293,9 @@ def browser(text):
         return "browser", "forward"
     if full(rf"(?:re-?open|we (?:re-?)?open(?:ed)?|bring back|get back|un-?close|undo closing|open back up)(?: (?:that|the|my|this))?(?: last| closed| old| previous)*(?: (?:tab|window|page))(?: (?:that )?(?:i|you|we) (?:just |accidentally )*(?:closed|had open))?|undo (?:that |the )?clos(?:e|ing)(?: tab)?|(?:oops|whoops)[\s,]+(?:bring|open) (?:that|it) back(?: up)?", text):
         return "browser", "reopen"
+    match = full(rf"zoom(?: (?:{THE}{PAGE}|{IT}))? (?P<z>in|out)(?: (?:a bit|a little|more))?{TIMES}", text)
+    if match and 1 < how_many(match) <= 8:
+        return "steps", [("browser", f"zoom {match['z'].lower()}")] * how_many(match)
     match = full(rf"zoom(?: (?:{THE}{PAGE}|{IT}))? (?P<z>in|out)(?: (?:{LITTLE}|{LOTS}|more|again|on (?:this|the|that)(?: {PAGE})?))*|make (?:the |this )?(?:text|words|font|page|website|site)(?: (?:on (?:the|this) page))? (?:{LITTLE} |{LOTS} )?(?P<b>bigger|larger|smaller)", text)
     if match:
         inward = (match["z"] or "").lower() == "in" or (match["b"] or "").lower() in ("bigger", "larger")
@@ -381,6 +385,13 @@ def windows(text, apps):
 
     if full(r"(?:quit|exit|close|close out(?: of)?|get out of|leave|shut) (?:this|the|that) (?:app|application|program)(?: down)?", text) and FRONT["app"] and not CLAUDE_APP.search(FRONT["app"]):
         return "quit", ""
+    each = full(rf"(?P<v>quit|exit|force quit|close out(?: of)?|shut down|close down|close|hide|minimi[sz]e) (?P<a>[\w .&',\-]+? and [\w .&'\-]+?)(?: apps)?", text)
+    names = [apps(re.sub(rf"^{THE}", "", name.strip(), flags=re.I)) for name in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", each["a"], flags=re.I)] if each else []
+    if len(names) > 1 and all(names) and len(set(names)) == len(names):  # "quit Spotify and Notes"
+        how = each["v"].lower()
+        return "steps", [("hide", name) if how == "hide" else ("window", ("minimize", name)) if how.startswith("mini") else ("close app" if how == "close" else "quit", name) for name in names]
+    if each and re.match(r"(?:quit|exit|force|shut)", text, re.I):
+        return None  # never just one of the two
     match = full(rf"(?:quit|quick|exit|(?:force|for|or|four|forced?) quit|kill|close out(?: of)?|get out of|get rid of|shut down|close down|turn off|shut off|end|stop running|close)(?: out of)? {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?", text)
     if match and not re.search(r"\b(?:tabs?|windows?|pages?|computer|mac|laptop|chart|popup|pop up|timer)\b", match["a"], re.I) and (re.match(r"(?:quit|quick|exit|close)\b(?! (?:out|down))", text, re.I) or not re.search(r"\b(?:the|my|this|that|these|those|all|old|some) (?:music|podcasts?|tv|phone|home|news|clock|weather|books?|photos?|messages?|calendar|notes?|reminders?|contacts?|maps?|numbers?|pages?|passwords?|stocks?|shortcuts?|preview|tips?)$", text, re.I)):
         name = apps(match["a"])
@@ -420,6 +431,10 @@ def windows(text, apps):
         return "window", (("top" if match["v"].lower() in ("top", "upper") else "bottom") + " " + match["w"].lower(), apps(match["a"]) if match["a"] and match["a"].lower() != "window" else None)
     if full(rf"(?:put|move|snap|stick|tuck|throw|send|slide)(?: (?:{IT}|{THE}window))(?: (?:over|down|up))? (?:in|into|to|on) (?:the|a) corner(?: of (?:the|my) screen)?", text):
         return "window", ("bottom right", None)
+    match = full(rf"(?:make|put|get|turn|open|pull up) {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?(?: (?:go|to be|be))?(?: (?:in|into|to|on|as))? full[\s\-]?screen(?: mode)?|full[\s\-]?screen {THE}(?P<b>[\w .&'\-]+?)(?: {WINDOW})?|make {THE}(?P<c>[\w .&'\-]+?)(?: {WINDOW})? (?:(?:{LITTLE}|{LOTS}) )?(?P<how>bigger|larger|smaller)", text)
+    name = match and (match["a"] or match["b"] or match["c"])
+    if name and name.lower() not in ("window", "it", "this", "that", "video", "player", "text", "font", "chart") and apps(name):  # "make Safari full screen"
+        return "window", ("smaller" if (match["how"] or "").lower() == "smaller" else "maximize", apps(name))
     match = full(rf"make (?:this|the|my) {WINDOW} (?:(?:{LITTLE}|{LOTS}) )?(?P<b>smaller|narrower|shorter)|(?:shrink|resize) (?:this|the|my) {WINDOW}(?: down)?(?: (?:{LITTLE}|{LOTS}))?", text)
     if match:
         return "window", ("smaller", None)
@@ -607,9 +622,13 @@ def practice(text):
 
 
 def screenshots(text):
+    opened = full(r"(?P<a>(?:(?:can|could) you |please )*(?:take|grab|get|snap)(?: me)?(?: a)? (?:screen ?shot|screen ?grab|picture of (?:my|the|this) screen).{0,30}?),? (?:and|then|and then) (?:then )?(?:open|show me|show|pull up|let me see|bring up)(?: up)? (?:it|that)(?: up)?(?: (?:for me|please))*", text)
+    taken = opened and screenshots(opened["a"])
+    if taken == ("screenshot", "file"):
+        return "steps", [taken, ("newest", "screenshot")]
     if full(r"(?:(?:take|grab|get)(?: me)?(?: a)? )?screen ?shot(?: (?:this|that|it|of (?:this|that|it|my screen)))? and copy(?: (?:it|that|this))?(?: (?:to (?:the|my) clipboard|for me))?", text):
         return "screenshot", "clipboard"
-    if full(r"(?:(?:take|grab|get|capture|snap|save|do|make)(?: me)?(?: a| another)? )?(?:screen ?shot|screen ?grab|screen capture|picture of (?:my|the|this) screen|snapshot of (?:my|the|this) screen)(?: (?:of|this|that|it|my|the|screen|page|everything|for me|please|and|save|to|on|desktop|a))*", text) and not re.search(r"\b(?:send|claude|tell|explain|what)\b", text, re.I):
+    if full(r"(?:(?:take|grab|get|capture|snap|save|do|make)(?: me)?(?: a| another)? )?(?:screen ?shot|screen ?grab|screen capture|picture of (?:my|the|this) screen|snapshot of (?:my|the|this) screen)(?: (?:of|this|that|it|my|the|screen|page|everything|for me|please|and|save|put|drop|leave|to|on|onto|desktop|a))*", text) and not re.search(r"\b(?:send|claude|tell|explain|what)\b", text, re.I):
         return "screenshot", "clipboard" if re.search(r"\b(?:clipboard|copy)\b", text, re.I) else "file"
     if full(r"(?:take|grab|get)(?: me)?(?: a)? screen ?shot(?: of .{1,20})? (?:and copy it|to (?:the|my) clipboard)|copy (?:my|the|this) screen", text):
         return "screenshot", "clipboard"
@@ -651,7 +670,7 @@ def files(text):
         return "newest", re.sub(r"\s", "", match["k"].lower())
     match = full(rf"(?P<v>find|locate|where(?:'s| is| are| did i (?:put|save))|search (?:my (?:computer|mac|files|laptop) )?for|look for|show|open|pull up|get)(?: me)? {THE}(?:a )?{FILE}s? (?:called? |named? |titled? |that says |about |for |with )?(?P<q>.+?)(?: (?:on|in) my (?:computer|mac|laptop|files|documents|downloads|desktop))?", text)
     if not match:
-        match = full(rf"(?P<v>find|locate|where(?:'s| is| are| did i (?:put|save))|search for|look for|open|pull up)(?: me)? {THE}(?P<q>.+?)(?: {FILE})? (?:on|in) my (?:computer|mac|laptop|files|documents|downloads)(?: folder)?", text)
+        match = full(rf"(?P<v>find|locate|where(?:'s| is| are| did i (?:put|save))|search for|look for|open|pull up)(?: me)? {THE}(?P<q>.+?)(?: {FILE})? (?:on|in) my (?:computer|mac|laptop|files|documents|downloads|desktop)(?: folder)?", text)
     if not match:
         match = full(r"(?P<v>find|locate|where(?:'s| is| are| did i (?:put|save))|show me|open|pull up|get|bring up)(?: me)? my (?P<q>.+?) (?:files?|documents?|docs?|pdf|folder|spreadsheet|presentation|powerpoint|word doc|excel file)", text)
     if match and re.search(r"\b(?:photo|picture|image|video)s?\b", text[: match.start("q")], re.I) and not re.search(r"\b(?:called|named|titled)\b|\bon my (?:computer|mac|laptop)\b|\bin my\b", text, re.I):
@@ -667,6 +686,7 @@ def spelled_right(words):
     return re.sub(rf"\b(is|are|was|be|'s) (?:too|to|do|dew|doo) (?=(?:on |by |at |in )?(?:{'|'.join(WEEKDAYS)}|tomorrow|tonight|today|next (?:week|month)|this (?:week|month))\b)", r"\1 due ", words, flags=re.I)
 
 
+A_THEN = re.compile(r"\b(?:and|then) (?:then |also )?(?:write|put|say|add|type|jot|open|tell|send|text|e-?mail|set|remind|read|go|pull|show|start|save|share)\b", re.I)
 A_CHAT = re.compile(r"mobilesms|messages|whatsapp|slack|discord|telegram|signal|teams|messenger|com\.apple\.mail|outlook|spark|superhuman", re.I)
 THIS_ONE = r"(?:this|that|it|what i(?:'ve| have)? (?:selected|highlighted|picked)|(?:this|the|that|my) (?:page|article|link|text|paragraph|sentence|quote|passage|section|selection|highlight(?:ed text|s)?|selected text|post|recipe|website|site|part|bit|story|listing))"
 
@@ -679,6 +699,10 @@ def notes(text):
             return "note", "<this>"
     if full(r"(?:(?:open|start|make|create|give me|take|add|begin|write)(?: me| up)? )?(?:a |an )?(?:new|blank|empty|fresh) (?:blank )?note(?: in (?:my )?notes| please)?|(?:take|make|start|jot(?: down)?|write(?: down)?|leave|i (?:want|need) to (?:take|make|write)|let me (?:take|make|write))(?: me)? (?:a|some|another) (?:quick )?notes?(?:[\s,]+(?:for me|please|real (?:quick|fast)|in notes|in my notes|now|right now|man|bro|dude|thanks?(?: you)?(?: man| bro| so much)?|if you can|when you (?:get|have) a (?:chance|sec|second|minute)))*", text):
         return "note", ""
+    titled = re.fullmatch(r"(?:(?:can you|could you|please) )*(?:make|create|start|open|take|add)(?: me)?(?: a| another)?(?: new| quick)* note (?:called|named|titled) (?P<n>\S.{0,60}?)(?:,? (?:and then|and|then) (?:write(?: down)?|put|say|add|type|jot(?: down)?|note)(?: (?:in it|in there|inside|that says|that|down))?:? (?P<b>\S.*))?", text.strip(" .?!"), re.I)
+    if titled and (titled["b"] or len(titled["n"].split()) <= 6 and not A_THEN.search(titled["n"])):  # "make a new note called golf and write down keep your head still"
+        parts = [spelled_right(part) for part in (titled["n"], titled["b"]) if part]
+        return "note", "\n".join(part[0].upper() + part[1:] for part in parts)
     match = re.match(
         r"^(?:(?:take|make|add|jot(?: down)?|start|create|leave)(?: me| myself)?(?: a| another)?(?: quick| new)? note(?: to (?:self|myself)| in (?:my )?notes| in the notes app)?(?:,? (?:that says|saying|that|about|to|called|titled|named|labeled))?|note to self|jot (?:this |that )?down|(?:write|take) (?:this |that )down(?: in (?:my )?notes)?|(?:add|put|write|save) (?:this |that )?(?:to|in|into|down in) my notes|write down(?=:| (?:that|to|buy|call|get|pick up|email|text|pay|send|return|book|schedule|ask|check|finish|submit|bring|meet|remember)\b)|write (?:me |down |myself )?a (?:quick )?note(?: (?:that says|saying|that))?(?! (?:of|for|about|from|to (?!buy|call|get|pick|email|text|pay|send|return|book|ask|check|finish|submit|bring|meet|remember)|on|in|explaining|thanking|as|with|and)\b)|new note)[\s:,\-]+(?P<t>\S.*)$", text, re.I)
     if re.search(r"\bnotes? (?:to|in|on|at|for|under|next to|beside) (?:the|this|that|our|his|her|their|my (?!self\b|notes\b))", text, re.I):
@@ -703,6 +727,8 @@ def timers(text):
     text = re.sub(rf"^.{{3,60}}?[,.;]\s+(?=(?:(?:set|start) (?:me )?an? )?timer for {LENGTH}$)", "", text, flags=re.I)  # "I'm boiling an egg, timer for 6 minutes"
 
     def one_of(match, how, *more):
+        if how == "cancel" and re.search(r"\b(?:that|this|last|latest|newest)\b", match.group(), re.I) and not match["n"] and re.fullmatch(r"(?:last|latest|newest|new)?", match["w"] or "", re.I):
+            return "timers", ("cancel", "<last>")  # the one you just set, not all of them
         name = re.sub(r"^(?:other|current|running|last|old|whole|entire|goddamn|damn)$", "", (match["w"] or match["n"] or "").strip(), flags=re.I)
         return "timers", (how, name, *more) if name or more else how
 
@@ -927,9 +953,10 @@ def reminders(text, now=None):
     if several:
         return several
     two = re.fullmatch(rf"(?:please |can you |could you )*remind me (?:to )?(?P<a>\S.*? (?:at|by|around) {AN_HOUR}(?: {A_DAY})?),? and (?:then )?(?:(?:also )?remind me )?(?:to )?(?P<b>[a-z]\S* .*?(?:at|by|around) {AN_HOUR}(?: {A_DAY})?)", text.strip(" ,.?!"), re.I)
-    two = two or re.fullmatch(rf"(?:please |can you |could you )*remind me (?P<t>(?:at|by|around) {AN_HOUR}(?: {A_DAY})?) (?P<a>to \S.+?),? and (?:then )?(?P<t2>(?:at|by|around) {AN_HOUR}(?: {A_DAY})?) (?P<b>to \S.+)", text.strip(" ,.?!"), re.I)
+    two = two or re.fullmatch(rf"(?:please |can you |could you )*remind me (?P<t>(?:{A_DAY} )?(?:at|by|around) {AN_HOUR}(?: {A_DAY})?) (?P<a>to \S.+?),? and (?:then )?(?P<t2>(?:{A_DAY} )?(?:at|by|around) {AN_HOUR}(?: {A_DAY})?) (?P<b>to \S.+)", text.strip(" ,.?!"), re.I)
     if two and "t" in two.groupdict():  # "remind me at 5 to call mom and at 6 to email Keith"
-        found = [reminders(f"remind me {two[when]} {two[side]}", now) for when, side in (("t", "a"), ("t2", "b"))]
+        same_day = re.search(A_DAY, two["t"], re.I) if not re.search(A_DAY, two["t2"], re.I) else None  # "...tomorrow at 9 ... and at noon"
+        found = [reminders(f"remind me {two[when]}{' ' + same_day[0] if same_day and when == 't2' else ''} {two[side]}", now) for when, side in (("t", "a"), ("t2", "b"))]
         if all(one and one[0] == "reminder" and one[1][1] for one in found):
             return "steps", found
     elif two and not re.search(r"\b(?:at|by|around) \d.*\b(?:at|by|around) \d", two["b"], re.I):  # "remind me to call mom at 5 and email Keith at 6"
@@ -1081,6 +1108,10 @@ def settings_page(text):
 
 
 def new_folder(text):
+    text = re.sub(r",? (?:and|then|and then) (?:then )?(?:open|show me|go (?:in)?to|pull up|take me to) (?:it|that|the folder)(?: up)?(?: for me| please)*$", "", text, flags=re.I)  # it's shown to you once it's made
+    apart = full(r"(?P<a>(?:make|create|add|start)(?: me)?(?: a)?(?: new)? folder(?: (?:on|in) (?:my |the )?(?:desktop|documents|downloads)(?: folder)?)?),? (?:and|then|and then)?,? ?(?:call|name|title) it (?P<n>.+)", text)
+    if apart:  # "make a new folder on my desktop and call it school"
+        text = f"{apart['a']} called {apart['n']}"
     match = full(r"(?:make|create|add|start)(?: me)?(?: a)?(?: new)? folder (?:(?:on|in) (?:my |the )?(?P<a>desktop|documents|downloads)(?: folder)? )?(?:called|named|titled) (?P<n>.+?)(?: (?:on|in) (?:my |the )?(?P<b>desktop|documents|downloads)(?: folder)?)?", text)
     if match and len(match["n"].split()) <= 8 and not re.search(r"\band (?:move|put|add|then|sort|organi[sz]e)\b", match["n"], re.I):
         return "new folder", (match["n"], (match["a"] or match["b"] or "desktop").capitalize())
@@ -1228,14 +1259,27 @@ def clock_for(place):
 
 
 MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
-HOLIDAYS = {  # (month, day), or (month, which one, weekday) where -1 is the last one and Monday is 0
+HOLIDAYS = {  # (month, day), or (month, which one, weekday) where -1 is the last one and Monday is 0, or (0, days from Easter)
     "christmas(?: day)?|xmas": (12, 25), "christmas eve": (12, 24), "new year'?s eve": (12, 31), "new year'?s?(?: day)?|the new year": (1, 1), "valentine'?s(?: day)?": (2, 14), "(?:st|saint)\\.? patrick'?s(?: day)?": (3, 17), "cinco de mayo": (5, 5), "juneteenth": (6, 19),
     "(?:the )?(?:4th|fourth) of july|july 4th|independence day": (7, 4), "halloween": (10, 31), "veterans day": (11, 11), "tax day": (4, 15), "thanksgiving(?: day)?": (11, 4, 3), "black friday": (11, 4, 4), "(?:mlk|martin luther king(?: jr\\.?)?) day": (1, 3, 0), "president'?s'? day": (2, 3, 0),
-    "mother'?s day": (5, 2, 6), "father'?s day": (6, 3, 6), "memorial day": (5, -1, 0), "labor day": (9, 1, 0),
+    "(?:the )?super ?bowl(?: sunday)?": (2, 2, 6), "(?:the )?kentucky derby": (5, 1, 5), "easter(?: sunday)?": (0, 0), "good friday": (0, -2), "palm sunday": (0, -7), "ash wednesday|(?:the (?:start|beginning|first day) of )?lent": (0, -46),
+    "(?:fat|shrove) tuesday|mardi gras": (0, -47), "easter monday": (0, 1), "(?:the )?masters": (4, 1, 6), "daylight savings?(?: time)?": (3, 2, 6), "groundhog day": (2, 2), "earth day": (4, 22), "indigenous peoples?'? day|columbus day": (10, 2, 0),
+    "mother'?s day": (5, 2, 6), "father'?s day": (6, 3, 6), "memorial day": (5, -1, 0), "labor day": (9, 1, 0), "(?:the )?(?:first day of |start of )?summer": (6, 21), "(?:the )?(?:first day of |start of )?spring": (3, 20), "(?:the )?(?:first day of |start of )?(?:fall|autumn)": (9, 22), "(?:the )?(?:first day of |start of )?winter": (12, 21),
 }
 
 
+def easter(year):
+    """The Sunday it falls on, by the usual rule for the Western churches."""
+    golden, century, rest = year % 19, year // 100, year % 100
+    moon = (19 * golden + century - century // 4 - (century - (century + 8) // 25 + 1) // 3 + 15) % 30
+    ahead = (32 + 2 * (century % 4) + 2 * (rest // 4) - moon - rest % 4) % 7
+    late = (golden + 11 * moon + 22 * ahead) // 451
+    return datetime(year, (moon + ahead - 7 * late + 114) // 31, (moon + ahead - 7 * late + 114) % 31 + 1)
+
+
 def on_the_calendar(year, month, which, weekday=None):
+    if month == 0:
+        return easter(year) + timedelta(days=which)
     if weekday is None:
         return datetime(year, month, which)
     if which < 0:
@@ -1243,6 +1287,8 @@ def on_the_calendar(year, month, which, weekday=None):
         return last - timedelta(days=(last.weekday() - weekday) % 7)
     first = datetime(year, month, 1)
     day = first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (which - 1))
+    if (month, which, weekday) == (4, 1, 6):  # the Masters: the Thursday of April's first full week
+        return day + timedelta(days=4)
     return on_the_calendar(year, 11, 4, 3) + timedelta(days=1) if (month, which, weekday) == (11, 4, 4) else day
 
 
@@ -1315,9 +1361,9 @@ def answers(text):
             return "answer", ("say", said(match))
     if full(r"(?:what(?:'s| is) (?:the )?(?:current )?time|what time (?:is it|do you have)|(?:tell|give) me the time|do you (?:have|know) the time|time check|current time)(?: (?:now|right now|here|currently))?", text):
         return "answer", ("time", "")
-    match = full(r"(?:what(?:'s| is)? (?:the )?time(?: is it)?|what time is it)(?: (?:now|right now))? in (?P<p>[a-z .']+?)(?: (?:right )?now)?", text)
+    match = full(r"(?:what(?:'s| is)? (?:the )?time(?: is it)?|what time is it)(?: (?:now|right now))? in (?P<p>[a-z ,.']+?)(?: (?:right )?now)?", text)
     if match:
-        return ("answer", ("time", match["p"])) if clock_for(match["p"]) else None
+        return ("answer", ("time", match["p"])) if clock_for(match["p"]) or all(clock_for(place) for place in re.split(r",? and (?:in )?|, (?:in )?", match["p"], flags=re.I)) else None
     if full(r"(?:what(?:'s| is)? (?:the |today's )?(?:date|day)(?: is it| today| is today)*|what day (?:of the week )?is (?:it|today)(?: today)?|what(?:'s| is) today(?:'s date)?|today's date|(?:tell|give) me the date)", text):
         return "answer", ("date", "")
     if full(r"(?:how(?:'s| is) (?:my |the )?battery(?: (?:doing|looking|life))?|what(?:'s| is) (?:my |the )?battery(?: (?:at|level|percentage|life|percent|status))*|(?:check )?(?:my |the )?battery(?: (?:level|percentage|life|percent|status|check))?|how much (?:battery|charge|power) (?:do i have|have i got|is)(?: left)?|am i (?:charging|plugged in)|do i need (?:to (?:charge|plug in|plug this in|charge (?:up|this|it|my \w+))|my charger|a charge)|is (?:my|the) (?:computer|mac|laptop) (?:charging|plugged in))", text):
@@ -1412,7 +1458,7 @@ ABOUT_PAGE = re.compile(r"\bthis (?:page|article|website|web ?page|site|post|thr
 
 def showing(text):
     """"Look at my screen and tell me..." goes to Claude with a picture."""
-    if full(r"(?:show|send|give) (?:claude|you) (?:my|the|this|what's on my|a (?:picture|screen ?shot|photo|shot) of (?:my|the|this))? ?(?:screen|screen ?shot|what i'm (?:looking at|seeing|doing))|(?:show|send) (?:my|the|this) screen to (?:claude|you)|(?:show|send|give) (?:claude|you) a screen ?shot", text):
+    if full(r"(?:show|send|give) (?:claude|you) (?:my|the|this|what's on my|a (?:picture|screen ?shot|photo|shot) of (?:my|the|this))? ?(?:screen|screen ?shot|what i'm (?:looking at|seeing|doing))|(?:show|send) (?:my|the|this) screen to (?:claude|you)|(?:show|send|give) (?:claude|you) a screen ?shot|show (?:this|that|it) to claude|(?:show|send) claude (?:this|that)|screen ?shot (?:this|that|it|my screen)?,? ?and (?:send|show|give) (?:it|that|this) to (?:claude|you)|screen ?shot (?:this|that|it|my screen)?,? ?and (?:send|show|give) (?:claude|you) (?:it|that|this)", text):
         return "look", "look at my screen"
     if LOOK.match(text) and len(text.split()) <= 60 and not re.search(r"\b(?:i|we|you)(?:'ve| have| just)? (?:sent|shared|gave|made|attached|uploaded|pasted|wrote|built|posted)\b|\battached\b", text, re.I):
         return "look", text
@@ -1420,7 +1466,7 @@ def showing(text):
 
 
 ABOUT_THIS = re.compile(
-    r"^(?:(?:can|could|would|will) you |please |hey |ok(?:ay)? |claude,? )*(?:explain|summari[sz]e|translate|rewrite|reword|rephrase|paraphrase|fix|correct|proofread|edit|shorten|simplify|expand|improve|define|fact[- ]?check|check|clean up|make|turn|reply to|respond to|answer|solve|"
+    r"^(?:(?:can|could|would|will) you |please |hey |ok(?:ay)? |claude,? )*(?:look(?: up| into)?|search(?: up)?(?: for)?|google|research|find|chart|pull up|show me|explain|summari[sz]e|translate|rewrite|reword|rephrase|paraphrase|fix|correct|proofread|edit|shorten|simplify|expand|improve|define|fact[- ]?check|check|clean up|make|turn|reply to|respond to|answer|solve|"
     r"tell me (?:about|what|if|whether|why|how)|what(?:'s| is| does| do| are)|who(?:'s| is)|how (?:do|does|would|should)|why|is|are|does|help me (?:with|understand|write|reply to|answer|solve)|look at|read|give me|write)\b"
     r".*?\b(?:this(?! (?:week|month|year|morning|afternoon|evening|time|summer|winter|fall|spring|weekend|semester|quarter|chat|conversation|app|project)\b)|these|the selection|(?:the )?(?:selected|highlighted) \w+|what i(?:'ve| have)? (?:selected|highlighted))\b", re.I)
 ABOUT_DOCUMENT = re.compile(r"\bthis (?:document|doc|file|pdf|e-?mail|note|letter|paper|essay|spreadsheet|sheet|slide|deck|presentation|message|contract|resume|résumé|assignment|worksheet|problem|question|memo|draft|report)\b|\bthe (?:document|doc|file|pdf|e-?mail|note|paper|essay|spreadsheet|deck|presentation|memo|report) (?:i'm|i am|i have|that i have|that's|that is) (?:on|open|reading|looking at|working on|up)\b", re.I)
@@ -1756,6 +1802,8 @@ def again(text, last):
     text = text.strip(" ,.?!")
     if last and opposite(last) == ("bring back", None) and full(r"(?:(?:no|wait|ok|okay|actually|now|oops)[\s,]+)*(?:(?:bring|put|get) (?:it|that|them|everything)(?: right)? back(?: up)?|(?:bring|put) (?:it|that|them) up again|(?:show|open) (?:me )?(?:it|that|them) again|undo(?: (?:it|that))?|come back|i (?:need|want) (?:it|that|them) back)", text):
         return "bring back", None
+    if last and last[0] == "tab" and last[1][0] in ("next", "previous") and full(r"(?:(?:ok|okay|and|now)[\s,]+)*(?:(?:the )?next one|(?:one|another) (?:more|one)|again|keep going|one more)(?: (?:time|over|please))*", text):
+        return last
     if not last or last[0] not in REPEATS:
         return None
     kind, value = last
@@ -1768,6 +1816,8 @@ def again(text, last):
     if far and kind in ("volume", "scroll", "brightness"):
         up = (far["w"] or "").lower() == "up" if far["w"] else value[0] == "up" if kind == "scroll" else (value if kind == "brightness" else value[1]) > 0
         return kind, ("up" if up else "down", "end") if kind == "scroll" else (16 if up else -14) if kind == "brightness" else ("set", 100 if up else 0)
+    if kind == "volume" and value[0] == "set" and 0 < value[1] < 100 and full(r"(?:(?:ok|okay|and|now|just|maybe)[\s,]+)*(?:(?:a )?(?:little|bit|little bit|tad|touch|hair) (?:more|louder|higher|up|less|quieter|lower|down)|(?:more|louder|higher|less|quieter|lower))", text):
+        return "volume", ("by", (7 if re.search(r"little|bit|tad|touch|hair", text, re.I) else 15) * (-1 if re.search(r"less|quieter|lower|down", text, re.I) else 1))  # "a bit more", after "volume 50"
     if AGAIN.match(text):
         if kind == "browser" and not str(value).startswith("zoom") or kind == "volume" and value[0] != "by" or kind == "video" and value[0] not in ("skip", "speed") or kind == "media" and value not in ("next", "previous"):
             return None

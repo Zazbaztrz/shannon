@@ -15,7 +15,7 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Pull up pictures of dogs", "search Safari for buffer ETFs"
 - "Go to Target and look for lamps" ... then "what about Costco?", "in black", "under 50 dollars"
 - "Find me a flight to Denver on Friday", "I'm hungry for pizza", "book a table for four at a steakhouse in Savannah" opens the page, and the booking is yours to make
-- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "show me Napa on the map", "find parking near the aquarium"
+- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium"
 - "What are the movie times nearby?", "is Wicked still in theaters?", "what's playing at Regal?", "where can I watch The Bear?", "get me the trailer for Top Gun"
 - "Find me the book called Project Hail Mary", "look up the song Tennessee Whiskey", "find the TV show The Bear"
 - "Play Drake on Apple Music", "use Spotify to play some jazz", "let me hear some Drake". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too, and without a name it's YouTube
@@ -23,9 +23,11 @@ Anything Shannon doesn't recognize goes to Claude.
 - Addresses said out loud: "go to github.com slash anthropics", "pull up the golf subreddit", "open localhost 3000"
 - "Open Spotify", "pull up my email", "open my downloads", "open sound settings", "make a new Google Doc", "new email"
 - "Pull up Nasdaq futures", "how are futures looking?", "how's the market doing?" shows every S&P 500 stock, green and red
+- Two or three things at once: "set a timer for 25 minutes and open my practice test", "mute it and minimize this", "close this and open a new tab". If it can't do every part, it does none, and Claude gets the whole thing
 - "Open TradingView, Gmail and Notes" opens all of them. "Pull up Apple and Nvidia" is two charts, "open Gmail and MNQ" one of each
 - "How's the traffic?", "is there traffic on the Golden Gate Bridge?", "how's traffic to work?"
 - "Search for golf balls" searches the site you're looking at, like YouTube or Amazon. "Search this site for buffer ETFs" works anywhere
+- "Put on some Morgan Wallen", "find me a tee time at Bethpage", "go to YouTube for golf tips", "open two tabs, one for ESPN and one for CNBC"
 - "Go to my charts", "put on some lofi", "turn on CNBC", "log into Schwab" (your password stays yours to type)
 
 ## Stocks and charts
@@ -35,16 +37,37 @@ Anything Shannon doesn't recognize goes to Claude.
 - About the one in front of you, or any other by name: "show me the options chain", "what's the P/E on this?", "pull up Nvidia's balance sheet", "who are the top holders?", "are insiders selling?", "what does this company do?", "when do they report?", "pull up the 10-K", "what's in SCHD?"
 - "Look this up on Finviz", "pull this up on StockTwits", "what does Reddit say about this?"
 - Buffer funds: "pull up the January power buffer", "First Trust's March fund", "what's the cap on PJAN?", "how much buffer does FJAN have left?", "pull this up on Innovator", "pull up the rate sheet"
+- "Let me know when MNQ hits 22,000", "alert me if Nvidia drops below 180", "tell me when it moves 50 points", "let me know if Tesla is up 5 percent". Said short works too: "when it hits nine fifty".
+  Shannon reads the price in the name of that chart's tab, so keep the chart open and your Mac awake. It's as fresh as TradingView's price is for you, and it's a heads-up, not a stop
+- "What alerts do I have?", "cancel the alert on Nvidia", "cancel my price alerts"
 - "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
 - "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
 - "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean
-- Change the ticker on TradingView yourself, and Shannon goes by what's on the chart now. It never presses anything there, so indicators, lines and alerts are yours to add
+- Change the ticker on TradingView yourself, and Shannon goes by what's on the chart now. It never presses anything there, so indicators, lines and TradingView's own alerts are yours to add
 
 ## Fix it when it's wrong
 - "No, I meant Alex Warren", "I said the hourly", "I meant Walmart"
 - "No, the second one", "wrong one", "go back", "too far", "a little more"
 - Change your mind halfway: "a chart of Nvidia, I mean Tesla", "set a timer for five minutes, no, ten", "go to Target instead of Amazon"
 - "Don't close that" leaves it alone, and right after it happened it undoes it. "I didn't say Amazon" goes back
+- "Cancel that", right after a timer, a reminder, a price alert or something you put on a list, takes it back. A reminder gets checked off, not deleted
+
+## Build on the last thing you said
+Say only the part that's different. It works for about two minutes after Shannon does something (45 seconds with Claude in front):
+- "What time is it in Tokyo?" ... "What about London?" ... "And New York?"
+- "What's the weather?" ... "What about tomorrow?" ... "And in Denver?"
+- "Is the market open tomorrow?" ... "And Friday?"
+- "Remind me at 5 to call mom" ... "Make that 6" moves it. "And dad at 6" is one more
+- "Set a timer for 5 minutes" ... "Make it 10"
+- "What's 20 points on MNQ?" ... "And 50 points?" ... "What about on ES?"
+- "How far is Savannah?" ... "What about Charlotte?" ... "And walking?" ... "Get me directions there"
+- "Find me a flight to Denver on Friday" ... "Coming back Monday" ... "Nonstop"
+- "Who won the Panthers game?" ... "When do they play next?"
+- "Two bedroom apartments in Denver" ... "What about one bedroom?" ... "Under 1800" ... "And Capitol Hill?" ... "Pet friendly"
+- "Search YouTube for golf tips" ... "What about putting?"
+- "Find me golf shoes on Amazon" ... "What about on Dick's?" ... "And FootJoy ones"
+- With a stock's chart in front of you: "What about earnings?", "and the options", "and the news on it"
+- "Add milk to my grocery list" ... "And eggs"
 
 ## Move around
 - "Click the first video", "click the second one", "click on Alex Warren Ordinary", "open the first link in a new tab"
@@ -58,6 +81,8 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Scroll down", "scroll to the bottom", "scroll to the reviews"
 - "Scroll slowly" keeps going by itself while you read. Tap the key or move the mouse to stop
 - "Zoom in", "refresh", "find gamma on this page", "copy the link", "bookmark this", "show my bookmarks", "open my history", "reader mode"
+- Highlight something, then "look this up", "Google that", "find this on Amazon", "look it up on YouTube", "pull up a chart of this", "what does this word mean?" or "open that link".
+  Nothing highlighted? Then "find this on Amazon" goes by the page you're on, and "look that up on Target" by the last thing you searched for
 - "Open the link I copied", "Google what I copied". "Share this page" copies its link
 - "Send this to Katie", "text mom this article" gets a text ready with the link. "Email this to Keith" opens a new Gmail message with the link in it. Send is yours either way
 
@@ -106,10 +131,10 @@ Anything Shannon doesn't recognize goes to Claude.
 
 ## Remember things
 - "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)
-- "Remind me 5 minutes before the close to check my position", "set a timer for the close"
+- "Remind me 5 minutes before the close to check my position", "set a timer for the close", "let me know when the market opens"
 - "Wake me up at 6:30 tomorrow", "set an alarm for 6 and another for 6:30", "remind me to call mom at 5 and email Keith at 6"
 - "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer", "set a timer for 5 minutes and another for 10", "start a pomodoro", "snooze"
-- "Take a note that the audit is due Friday", "new note". "Save this to my notes" keeps what you have selected, with the page it came from
+- "Take a note that the audit is due Friday", "new note", "make a note called golf and write down keep your head still". "Save this to my notes" keeps what you have selected, with the page it came from
 - "Make a list called road trip", "add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk". These are lists in Reminders, so they're on your phone too
 - "Put lunch with Katie on my calendar tomorrow at noon", "schedule a 30 minute call with Keith Thursday at 2" fill in Google Calendar's form. You press Save
 - "Email Katie" starts a new Gmail message to them, with the address from your Contacts. "Write an email to Katie about Friday" is for Claude
@@ -120,11 +145,11 @@ Anything Shannon doesn't recognize goes to Claude.
 - "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?"
 - Futures: "how much is 20 points on MNQ?", "what's a tick worth on ES?", "what's my risk on 3 MNQ with a 15 point stop?", "how many can I trade risking 200 dollars with a 20 point stop?" (say which contract), "if I buy 2 MNQ at 21,500 and sell at 21,550". It's only the arithmetic, and nothing gets traded
 - Money: "percent change from 187 to 203", "85 basis points on 2 million", "10,000 at 7 percent for 30 years", "500 a month at 7 percent for 30 years", "how long to double at 8 percent?", "the payment on a 300,000 dollar loan at 6.5 percent for 30 years", "tax equivalent yield of 4 percent in the 24 percent bracket"
-- "How many days until Christmas?", "what day is January 5th?", "how long until 3?", "what time will it be in 45 minutes?"
+- "How many days until Christmas?", "when is the Masters?", "how long until the Super Bowl?", "when is Easter?", "what day is January 5th?", "how long until 3?", "what time will it be in 45 minutes?"
 - "What's the weather?", "will it rain tomorrow?", "how cold will it get tonight?", "will there be a storm this weekend?", "what's the weather in Denver on Friday?", "what time is sunset?", "when's high tide?", "how's the surf?"
 - "What's Nvidia trading at?", "how's gold doing?", "is the S&P up today?" bring up the chart. "When does Micron report?", "when is CPI?", "who's reporting this week?"
 - "Is the market open?", "what time does it close on Thursday?", "how long until the market opens?", "are futures open?" Holidays and half days are included
-- "Who won the Panthers game?", "when does Clemson play next?", "what NFL games are on tonight?", "PGA leaderboard"
+- "Who won the Panthers game?", "when does Clemson play next?", "what NFL games are on Christmas?", "is there a game on tonight?", "PGA leaderboard"
 - "How do you say thank you in Spanish?", "define contango", "how do you spell entrepreneur?"
 - "What's the ticker for Taco Bell?", "who makes Ozempic?", "what company is CALY?", "is Chick-fil-A publicly traded?"
 - "Flip a coin", "roll two dice", "pick a number between 1 and 20"
@@ -151,14 +176,14 @@ With a practice test in front of you in Safari:
   "find the cheapest flight on this page and open it", "read through these reviews and tell me the complaints". Say "stop" to end it
 
 ## It learns as you use it
-- When Claude does something for you that Shannon didn't know, Shannon remembers how. Say "throw on some Morgan Wallen" once, and the next time
-  it does that by itself, right away. "Throw on some Zach Bryan" works too
+- When Claude does something for you that Shannon didn't know, Shannon remembers how. Say "slap on some Morgan Wallen" once, and the next time
+  it does that by itself, right away. "Slap on some Zach Bryan" works too
 - It only learns by itself when doing something was all you asked for. "Learn that" makes it learn the last thing Claude did anyway
 - "Shannon, test my voice" gives you 20 things to read out loud, keeps score, and remembers how you say the names it gets wrong. "Skip" and "stop" work, and nothing opens
 - "Shannon, learn my voice" goes through the hardest things to say, one line at a time. "Again" redoes one, and "stop" takes a break: it picks up where you left off. Recordings of these stay on your Mac
 - Correct a name it misheard ("no, I meant MCL") or just say it again, and it knows what you mean from then on
 - It leans towards the charts you use most when a name isn't clear
-- "What have you learned?", "forget throw on some Morgan Wallen", "forget everything you learned", "stop learning"
+- "What have you learned?", "forget slap on some Morgan Wallen", "forget everything you learned", "stop learning"
 - Say "no" right after it does something it learned, and it forgets that one and asks Claude instead
 
 ## Several things at once
