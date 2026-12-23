@@ -2,13 +2,15 @@
 
 Hold a key, talk, let go. Shannon does it on your Mac, or sends it to Claude.
 
+![Hold right Option and talk. Your Mac turns your voice into text. If Shannon knows how, it happens right away. Anything else, Claude answers on your screen.](docs/how-it-works.svg)
+
 It's named after Claude Shannon, who worked out how to measure information.
 
-> "Search YouTube for golf tips and play the first one"
-> "Pull up a five minute chart of Nvidia and tell me what you think"
-> "Put Safari on the left and Notes on the right"
-> "Remind me at 5 to call Katie"
-> "No, I meant the hourly"
+- "Search YouTube for golf tips and play the first one"
+- "Pull up a five minute chart of Nvidia and tell me what you think"
+- "Put Safari on the left and Notes on the right"
+- "Remind me at 5 to call Katie"
+- "No, I meant the hourly"
 
 Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
 Things Shannon knows how to do happen right away. It starts working out what you said while you're still holding the key, so there's less to wait for
