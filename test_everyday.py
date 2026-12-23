@@ -119,6 +119,9 @@ for text in ("Pause for a second", "Pause it for a minute", "Mute for a sec"):
 fresh()
 kind, (when, words) = commands.parse("Pause the music in 10 minutes")
 check("the whole way through", (kind, 590 < when - datetime.now().timestamp() < 610, words), ("later", True, "Pause the music"))
+for text, wanted in {"Remind me at 9:25 to check MNQ": "23 09:25", "Remind me at nine twenty five to look at the futures": "23 09:25", "Remind me at 9:25 tonight to check MNQ": "22 21:25", "Remind me at 9:25 to take the trash out": "22 21:25", "Remind me tomorrow at 9:25 to check MNQ": "23 09:25"}.items():
+    got = everyday.reminder_for_the_open(controls.reminders(text, NOW), text, NOW)
+    check(text, got and f"{got[1][1]:%d %H:%M}", wanted)
 check("closed for Christmas and then the weekend", everyday.bell(False, datetime(2026, 12, 24, 14, 0)), datetime(2026, 12, 28, 9, 30))
 check("closes early on Christmas Eve", everyday.bell(True, datetime(2026, 12, 24, 9, 0)), datetime(2026, 12, 24, 13, 0))
 right_now.new_york = lambda: datetime.now().replace(microsecond=0) + timedelta(hours=3)

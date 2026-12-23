@@ -119,9 +119,36 @@ class PretendMac:
         self.tabs.append(["1", str(len(self.tabs) + 1), True, page, page])
         self.page = page
 
+    def shut(self, gone):
+        """Safari shows the tab to the right of one that closes, and the numbers move up."""
+        spot = next((i for i, tab in enumerate(self.tabs) if tab[2]), 0)
+        was = self.tabs[spot : spot + 1]
+        after = [tab for tab in self.tabs[spot:] if tab not in gone] + [tab for tab in self.tabs[:spot][::-1] if tab not in gone]
+        self.tabs = [tab for tab in self.tabs if tab not in gone]
+        if was and was[0] in gone and after:
+            after[0][2], self.page = True, after[0][3]
+        for number, tab in enumerate(self.tabs, 1):
+            tab[1] = str(number)
+
     def script(self, code, words):
         if self.blocked:
             return "", "execution error: Not authorized to send Apple events to System Events. (-1743)"
+        if "set needle to item 1" in code:
+            gone = [tab for tab in self.tabs if (words[0].lower() in tab[3].lower() or words[2] and words[2].lower() in tab[4].lower()) if words[0]] if words[0] else [tab for tab in self.tabs if tab[2]]
+            if words[0] and (not gone or int(words[1]) and len(gone) > int(words[1])):
+                return f"found {len(gone)}", ""
+            self.shut(gone)
+            return f"closed {len(gone)}", ""
+        if "to total by 3" in code:
+            wanted = [tuple(words[i : i + 3]) for i in range(0, len(words), 3)]
+            gone = [tab for tab in self.tabs if (tab[0], tab[1], tab[3]) in wanted]
+            self.shut(gone)
+            return f"closed {len(gone)}", ""
+        if "set keep to index of current tab" in code:
+            gone = [tab for tab in self.tabs if not tab[2]]
+            self.shut(gone)
+            self.did.append(("script", "closed the other tabs"))
+            return str(len(gone)), ""
         if "theNumber to unix id" in code:
             browsing = self.app in ("Safari", "Google Chrome")
             title = next((tab[4] for tab in self.tabs if tab[2] and tab[3] == self.page), "") if browsing else ""
@@ -345,6 +372,32 @@ check("mute", do("volume", ("mute", True)) and "muted true" in str(MAC.did))
 MAC.volume = "missing value"
 check("a speaker with its own volume", not do("volume", ("by", 15)) and "sets its own volume" in said())
 
+# keys more than once, and only where you write
+MAC.reset(app="Notes", page="")
+MAC.program.focus = Node("AXTextArea", "Note")
+check("enter twice", do("key", ("enter", 2)) and MAC.keys() == [("return", "x2")] or MAC.keys() == [(36, "x2")], MAC.keys())
+MAC.did.clear()
+check("undo three times", do("key", ("undo", 3)) and MAC.keys() == [("z", "command", "x3")] or MAC.keys() == [("z", "x3", "command")], MAC.keys())
+MAC.did.clear()
+check("backspace while you write", do("key", ("delete letter", 2)) and len(MAC.keys()) == 1, MAC.keys())
+MAC.program.focus = Node("AXTable", "Notes")
+MAC.did.clear()
+check("no Delete in a list of notes", not do("key", ("delete letter", 1)) and not MAC.keys() and "Click where you're writing" in said(), (MAC.did, said()))
+MAC.program.focus = None
+
+# putting windows away and back
+MAC.reset(page="https://www.nytimes.com/")
+mac.controls.FRONT.update(app="com.apple.Safari")
+check("hide this", do("hide", None) and MAC.keys() == [("h", "command")] and mac.PUT_AWAY == ["com.apple.Safari"], mac.PUT_AWAY)
+MAC.did.clear()
+check("and bring it back", do("bring back", None) and MAC.did[0] == ("open", "-b", "com.apple.Safari") and not mac.PUT_AWAY, MAC.did)
+MAC.did.clear()
+check("minimize Notes", do("window", ("minimize", "Notes")) and mac.PUT_AWAY == ["Notes"], mac.PUT_AWAY)
+mac.PUT_AWAY[:] = ["Safari", "Notes"]
+MAC.did.clear()
+check("bring everything back", do("bring back", None) and MAC.did[-1][-2:] == ("Safari", "Notes") and not mac.PUT_AWAY, MAC.did)
+mac.controls.FRONT.update(app="")
+
 # video and music
 MAC.reset(page="https://www.youtube.com/watch?v=abc")
 check("pause on YouTube", do("media", "pause") and MAC.keys() == [("k",)])
@@ -353,6 +406,18 @@ check("skip ahead 30 seconds", do("video", ("skip", 30)) and MAC.keys() == [("l"
 check("back 15 seconds", do("video", ("skip", -15)) and MAC.keys() == [("j",), (123,)])
 check("full screen", do("video", ("full screen", True)) and MAC.keys() == [("f",)])
 check("captions", do("video", ("captions", None)) and MAC.keys() == [("c",)])
+for called, asked, keys in (("Pause keyboard shortcut k", "pause", [("k",)]), ("Pause keyboard shortcut k", "play", []), ("Play (k)", "play", [("k",)]), ("Play (k)", "pause", []), ("Replay", "play", [("k",)]), ("Play all", "play", [("k",)]), ("Play all", "pause", [("k",)])):
+    MAC.reset(page="https://www.youtube.com/watch?v=abc", program=Program(Node("AXWindow", "YouTube", (0, 25, 1400, 800), [Node("AXLink", "Pause"), Node("AXGroup", inside=[Node("AXButton", about=called)])])))
+    mac.HELD_AT = mac.time.time() - 60  # it paused one a minute ago, so it has a look first
+    check(f"{asked} when its button says {called!r}", do("media", asked) and MAC.keys() == keys, MAC.keys())
+for role, on, asked, keys in (("AXCheckBox", 1, True, []), ("AXCheckBox", 1, False, [("c",)]), ("AXCheckBox", 0, True, [("c",)]), ("AXCheckBox", 0, False, []), ("AXCheckBox", 1, None, [("c",)]), ("AXButton", None, False, [("c",)]), ("AXButton", None, True, [("c",)])):
+    MAC.reset(page="https://www.youtube.com/watch?v=abc", program=Program(Node("AXWindow", "YouTube", (0, 25, 1400, 800), [Node(role, about="Subtitles/closed captions keyboard shortcut c", value=on)])))
+    check(f"captions {asked} when the button is {role} {on}", do("video", ("captions", asked)) and MAC.keys() == keys, MAC.keys())
+MAC.reset(page="https://www.youtube.com/watch?v=abc", program=Program(Node("AXWindow", "YouTube", (0, 25, 1400, 800), [Node("AXButton", about="Play (k)")])))
+mac.HELD_AT = 0.0
+check("the first pause doesn't stop to look", do("media", "pause") and MAC.keys() == [("k",)] and mac.HELD_AT, MAC.keys())
+check("the second one does", do("media", "pause") and not MAC.keys() and "already paused" in said(), (MAC.keys(), said()))
+MAC.reset(page="https://www.youtube.com/watch?v=abc")
 MAC.program.focus = Node("AXTextField", "Search")
 check("cursor in the search box: use the media key", do("media", "pause") and MAC.did[-1] == ("media key", "play") and not MAC.keys())
 MAC.reset(page="https://www.tradingview.com/chart/")
@@ -444,6 +509,41 @@ check("nothing like that is open, so it's for Claude", MAC.tabs == TESTS and ("p
 MAC.reset(page="https://www.cnbc.com/")
 MAC.tabs = [list(tab) for tab in TESTS] + [["1", "4", False, "https://www.example.edu/chem", "Chemistry homework 4"]]
 check("a page, when there's no file called that", do("file", ("chemistry homework", "open")) and MAC.tabs[3][2], (MAC.tabs, said()))
+
+# tabs, by their place, by what's in them, and all but some
+ROW = {
+    "IonQ": ["https://www.tradingview.com/chart/?symbol=IONQ", "IONQ 48.10 \u25b2 +2.1% Unnamed"], "YouTube": ["https://www.youtube.com/watch?v=x", "MrBeast - I Survived 100 Days - YouTube"],
+    "Fed": ["https://www.nytimes.com/2026/12/23/business/fed.html", "Fed Holds Rates - The New York Times"], "test": ["https://www.example.org/s65", "Free NASAA Series 65 Practice Test, 50 Questions"], "TVs": ["https://www.amazon.com/s?k=tvs", "Amazon.com : tvs"],
+}
+
+
+def with_tabs(words):
+    """(the tabs that went, the one you're on now), starting from the third of five."""
+    MAC.reset(page=ROW["Fed"][0])
+    MAC.tabs = [["1", str(i), name == "Fed", *tab] for i, (name, tab) in enumerate(ROW.items(), 1)]
+    for kept in (commands.DID, commands.LAST, commands.OPENED):
+        kept.clear()
+    tell_shannon(words)
+    left = {tab[3]: tab[2] for tab in MAC.tabs}
+    return " ".join(name for name, tab in ROW.items() if tab[0] not in left), next((name for name, tab in ROW.items() if left.get(tab[0])), ""), any(did[0] == "pasted" for did in MAC.did)
+
+
+for closes, stays_on, phrases in (
+    ("Fed", "test", "Close this tab|Close it|Close the article|Close the news article|Close the third tab|I'm done with this page"), ("test", "Fed", "Close the next tab|Close the tab next to this one|Close the tab to the right|Close my practice test|Close the fourth tab"),
+    ("YouTube", "Fed", "Close the previous tab|Close the tab before this one|Close the tab to the left|Close tab two|Close the YouTube tab|Close the video|Close the YouTube video|Close the MrBeast video|Close YouTube"),
+    ("IonQ", "Fed", "Close the first tab|Close the leftmost tab|Close the chart|Close my chart|Close the IonQ chart|Close all the charts|Close TradingView"), ("TVs", "Fed", "Close the last tab|Close the rightmost tab|Close the tab on the far right|Close the TVs|Close my Amazon tab"),
+    ("IonQ YouTube", "Fed", "Close the first two tabs|Close the tabs to the left|Close all the tabs on the left|Close the first tab and the second tab|Close the chart and the YouTube tab"), ("test TVs", "Fed", "Close the last two tabs|Close everything to the right|Close the tabs to the right of this one"),
+    ("YouTube TVs", "Fed", "Close YouTube and Amazon|Close the Amazon and YouTube tabs"), ("YouTube test", "Fed", "Close tabs two and four"), ("IonQ YouTube test TVs", "Fed", "Close the other tabs|Close everything except this"),
+    ("IonQ Fed test TVs", "YouTube", "Close all tabs but YouTube|Close everything except the YouTube tab"), ("Fed test TVs", "IonQ", "Close everything except my chart and YouTube"), ("IonQ", "YouTube", "Close the IonQ chart and go to YouTube"), ("Fed", "IonQ", "Close this and go back to my chart"),
+    ("", "test", "Next tab|Tab over to the right|The tab next to this one|Go back to my practice test|Bring my practice test back up|Go to the Series 65 tab|Go to the fourth tab"), ("", "YouTube", "Previous tab|Go one tab to the left|Go back to YouTube|Switch to YouTube|Go to the MrBeast video|Bring the MrBeast video back up|Go back to MrBeast|Show me the YouTube one|Go to the YouTube video|Go to tab two"),
+    ("", "IonQ", "Go to the first tab|Go back to IonQ|Go back to my chart|Pull my chart back up|Pull the chart back up|Go back two tabs|Go back to TradingView|Go to the leftmost tab"), ("", "TVs", "Go two tabs over|Move over two tabs|Go to the tab on the far right|Go to the rightmost tab|Go back to Amazon"),
+    ("", "Fed", "Close the first nine tabs|Close tab eight|Close all tabs but Netflix|Close all the tabs|Close the Nvidia chart")):
+    for words in phrases.split("|"):
+        got = with_tabs(words)
+        check(f"{words} (five tabs open)", got == (closes, stays_on, False), got)
+for words in ("Close the deal", "Close the gap", "Get rid of the first bullet", "Drop the last two sentences", "Lose the second paragraph", "Clear the cache", "Close the first position", "Shut the front door", "Go back to sleep"):
+    got = with_tabs(words)
+    check(f"{words}: that's not about tabs", got == ("", "Fed", True), got)
 
 # apps and windows
 MAC.reset()
@@ -953,6 +1053,9 @@ MAC.did.clear()
 check("thanks gets a word back when there's nothing to put away, and stays out of Claude", tell_shannon("Thanks") and ("pasted", "Thanks") not in MAC.did and MAC.app == "Safari", (MAC.did, MAC.app))
 MAC.reset(app="Claude", page="")
 check("said in Claude's window, it's for Claude", tell_shannon("Thanks") and ("pasted", "Thanks") in MAC.did, MAC.did)
+for where, focus, first in (("the box", Node("AXTextArea", "Message"), ("key", "v", "command")), ("nothing", None, ("open", "-a", "Claude")), ("the search field", Node("AXTextField", "Search"), ("open", "-a", "Claude"))):
+    MAC.reset(app="Claude", page="", program=Program(Node("AXWindow", "Claude", (0, 25, 1400, 800), [Node("AXTextArea", "Message")]), focus=focus))
+    check(f"in Claude with the cursor in {where}", tell_shannon("What do you make of the last Fed meeting") and MAC.did[0] == first and ("pasted", "What do you make of the last Fed meeting") in MAC.did, MAC.did)
 for answer, most, start, rest in (("Yes.", 40, "Yes.", ""), ("One. Two. Three is a longer one.", 12, "One. Two.", "Three is a longer one."), ("One long sentence with no end in sight at all", 20, "One long sentence…", "with no end in sight at all"), ("First line\nSecond line", 14, "First line", "Second line")):
     check(f"cut at {most}: {answer}", replies.part_of(answer, most) == (start, rest), replies.part_of(answer, most))
 for answer, filler in (("Let me look that up.", True), ("Sure! I'll check the latest numbers.", True), ("Checking the news now…", True), ("Sure, it's Jensen Huang.", False), ("Yes.", False), ("Let me know if you want more.", True)):

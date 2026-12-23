@@ -269,7 +269,26 @@ def volume(what):
     return script(f"set volume output volume {int(amount)}\nset volume output muted false")[0]
 
 
+HELD_AT = 0.0  # when Shannon last paused a video, or 0 after playing one
+
+
+def already(place, what):
+    """True when YouTube is already doing that, going by the player's own buttons. The keys only flip things, so "pause" twice would play it again. False too when Shannon can't tell."""
+    if "youtube.com/watch" not in place["page"] or not place["pid"] or not buttons.allowed():
+        return False
+    try:
+        found = buttons.in_the_player(buttons.program(place["pid"], place["name"]), buttons.PLAYS if what in ("pause", "play") else buttons.CAPTIONS)
+    except Exception:
+        return False
+    if not found:
+        return False
+    if what in ("pause", "play"):  # the button says what it would do
+        return (found[0][1].lower() == "pause") == (what == "play")
+    return found[1] is not None and found[1] == what
+
+
 def media(what):
+    global HELD_AT
     place = front()
     page = place["page"]
     if place["name"] == "Safari" and (VIDEO_SITES.search(page) or controls.SHORTS.search(page)) and typing_in(place)[0] not in buttons.FIELDS:
@@ -282,6 +301,10 @@ def media(what):
         if controls.SHORTS.search(page) and what in ("next", "skip", "previous"):
             return press("up" if what == "previous" else "down")
         if what in ("pause", "play"):
+            again, HELD_AT = what == "pause" and time.time() - HELD_AT < 1800, time.time() if what == "pause" else 0.0
+            if (again or what == "play") and already(place, what):  # looking takes a moment, and a pause should be instant
+                tell("It's already paused." if what == "pause" else "It's already playing.")
+                return True
             return press("k" if "youtube.com/watch" in page else "space")
         if "youtube.com" in page:
             return press("P" if what == "previous" else "N", "shift")
@@ -318,6 +341,9 @@ def video(what):
         return press(">" if amount > 0 else "<", times=abs(amount)) if youtube else False
     if how == "rate":  # down to the slowest, then up a quarter at a time
         return press("<", times=7) and press(">", times=round((amount - 0.25) * 4)) if youtube else False
+    if how == "captions" and amount is not None and already(place, amount):
+        tell(f"Captions are already {'on' if amount else 'off'}.")
+        return True
     return press({"captions": "c", "theater": "t"}[how])
 
 
@@ -464,7 +490,7 @@ def find(words):
 
 def key(name):
     place = front()
-    if not safe_to_type(place, pressing_enter=name == "enter"):
+    if not safe_to_type(place, pressing_enter=name == "enter" or name[0] == "enter"):
         return False
     if name in ("enter", "escape", "tab", "space", "down", "up"):
         return press(name)
@@ -473,6 +499,13 @@ def key(name):
         return press("enter", *(["shift"] if chatting else []), times=1 if name == "new line" else 2)
     if isinstance(name, tuple):  # ("delete word", 3)
         name, many = name
+        if name == "delete letter" and "docs.google.com" not in place["page"] and typing_in(place)[0] not in buttons.FIELDS:  # in a list of messages or files, Delete would delete one
+            tell("Click where you're writing first, and I'll do that.")
+            return False
+        if name in CODES:  # "press down three times"
+            return press(name, times=many)
+        if name in ("undo", "redo"):
+            return press("z", *(("command",) if name == "undo" else ("command", "shift")), times=many)
         way = {"select word": ("left", "option", "shift"), "delete word": ("delete", "option"), "select letter": ("left", "shift"), "delete letter": ("delete",)}[name]
         return press(*way, times=many)
     moves = {
@@ -480,6 +513,7 @@ def key(name):
         "select line": [("left", "command"), ("right", "command", "shift")], "delete line": [("right", "command"), ("delete", "command")], "select paragraph": [("up", "option"), ("down", "option", "shift")], "delete paragraph": [("up", "option"), ("down", "option", "shift"), ("delete",)],
         "record screen": [("5", "command", "shift")], "stop recording": [("escape", "command", "control")], "paste plain": [("v", "command", "option", "shift")],
         "italic": [("i", "command")], "underline": [("u", "command")],
+        "docs bullets": [("8", "command", "shift")], "docs numbers": [("7", "command", "shift")], "docs checklist": [("9", "command", "shift")], "docs heading": [("1", "command", "option")], "docs subheading": [("2", "command", "option")], "docs normal": [("0", "command", "option")], "docs center": [("e", "command", "shift")],
     }
     if name in moves:
         return all([press(*way) for way in moves[name]])
@@ -528,7 +562,46 @@ def quit_app(name):
     return script('on run argv\nset n to item 1 of argv\nif application n is running then tell application n to quit\nend run', name)[0]
 
 
+PUT_AWAY = []  # what "hide everything", "hide this" or "minimize this" put away, so "bring it back" knows
+SHOW_AGAIN = """
+on run argv
+    tell application "System Events"
+        repeat with oneName in argv
+            try
+                set visible of process (oneName as text) to true
+            end try
+        end repeat
+    end tell
+end run
+"""
+UN_MINIMIZE = """
+tell application "System Events" to tell (first process whose frontmost is true)
+    repeat with oneWindow in windows
+        if value of attribute "AXMinimized" of oneWindow is true then
+            set value of attribute "AXMinimized" of oneWindow to false
+            exit repeat
+        end if
+    end repeat
+end tell
+"""
+
+
+def bring_back(_):
+    """Shows what Shannon last put out of the way."""
+    away, PUT_AWAY[:] = PUT_AWAY[:], []
+    if not away:
+        return last_app(None)
+    if len(away) > 1:
+        return script(SHOW_AGAIN, *away)[0]
+    worked = any(subprocess.run(["open", flag, away[0]], capture_output=True).returncode == 0 for flag in ("-b", "-a"))
+    if worked:
+        time.sleep(0.3)
+        run(UN_MINIMIZE)  # opening an app leaves a minimized window where it is when another one is showing
+    return worked
+
+
 def hide(name):
+    PUT_AWAY[:] = [name or controls.FRONT["app"]] if name or controls.FRONT["app"] else []
     if not name:
         return press("h", "command")
     return script('on run argv\ntell application "System Events" to set visible of process (item 1 of argv) to false\nend run', name)[0]
@@ -606,6 +679,7 @@ def window(what):
         tell(f"I couldn't open {name}.")
         return False
     if how == "minimize":
+        PUT_AWAY[:] = [name or controls.FRONT["app"]] if name or controls.FRONT["app"] else []
         return press("m", "command")
     if how == "other screen":
         return next_screen()
@@ -638,8 +712,24 @@ def side_by_side(pair):
     return window(("right", pair[1])) and window(("left", here))
 
 
+ALL_AWAY = """
+set shown to {}
+tell application "System Events"
+    try
+        set shown to name of every process whose visible is true and name is not "Finder"
+    end try
+    set visible of (every process whose visible is true and name is not "Finder") to false
+end tell
+set AppleScript's text item delimiters to linefeed
+return shown as text
+"""
+
+
 def desktop(_):
-    return script('tell application "System Events" to set visible of (every process whose visible is true and name is not "Finder") to false')[0]
+    worked, shown = script(ALL_AWAY)
+    if worked and shown.strip():
+        PUT_AWAY[:] = shown.strip().splitlines()
+    return worked
 
 
 def space(way):
@@ -1253,6 +1343,31 @@ end run
 """
 
 
+MINE = """
+on run argv
+    set wanted to item 1 of argv
+    tell application "Contacts"
+        set mine to my card
+        if wanted is "email" then return value of email 1 of mine
+        if wanted is "phone" then return value of phone 1 of mine
+        if wanted is "address" then return formatted address of address 1 of mine
+        return name of mine
+    end tell
+end run
+"""
+
+
+def type_mine(what):
+    """"Type my email address": yours, from your own card in Contacts."""
+    if not safe_to_type(front()):
+        return False
+    worked, said, _ = run(MINE, what)
+    if not worked or not said.strip() or said.strip() == "missing value":
+        tell(f"Your own card in Contacts doesn't have your {what}. You can teach me instead: \u201cwhen I say my {what}, type\u201d and then what it is.", 9)
+        return False
+    return type_words(said.strip())
+
+
 EVERYONE = """
 set AppleScript's text item delimiters to linefeed
 tell application "Contacts" to return (name of every person) as text
@@ -1411,8 +1526,8 @@ def show_help(_):
 
 
 DOES = {
-    "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
-    "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app,
+    "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
+    "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
     "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "newest": newest, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder,
     "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,
 }

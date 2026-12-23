@@ -380,7 +380,8 @@ def deliver(text, to_claude, send, extra="", picture=False):
     if picture and not screen.look(text):
         mac.put_back(kept)
         return False
-    if to_claude and not focus_claude():
+    here_already = bool(IS_MAC and came_from and controls.CLAUDE_APP.search(came_from)) and not picture and replies.ready()
+    if to_claude and not here_already and not focus_claude():
         # Never paste into the wrong app: that could run your words in Terminal.
         paste = "Cmd+V" if IS_MAC else "Ctrl+V"
         pyperclip.copy(text)
@@ -412,7 +413,7 @@ def deliver(text, to_claude, send, extra="", picture=False):
         mac.put_back(kept)
     else:
         pyperclip.copy(kept or "")
-    if came_from and not stay:
+    if came_from and not stay and not here_already:
         subprocess.run(["open", "-b", came_from])
     if to_claude and IS_MAC:
         replies.sent(text)
@@ -523,6 +524,10 @@ def respond(text, args, send):
     ME["did"] = action[0] if action else "claude"
     if action and action[0] != "look" and (IS_MAC or action[0] in ("url", "urls", "leave it")):
         learned = lessons.just_used() and lessons.USED["text"] == text and dict(lessons.USED)
+        already_open = IS_MAC and commands.one_thing(text, action)
+        if already_open and safari.open_if_there(already_open, elsewhere=True):  # "go to the MrBeast video"
+            ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", already_open, None)))
+            return True
         worked = run_command(*action)
         if not worked:
             note_miss(text, f"{action[0]} didn't work")
@@ -541,6 +546,11 @@ def respond(text, args, send):
     if looking_for and safari.open_if_there(looking_for):  # "go back to my practice test"
         ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", looking_for, None)))
         return True
+    closing = None if action or args.here or not IS_MAC or mac.DICTATING else commands.maybe_close(text)
+    closed = safari.close_if_there(closing) if closing else None
+    if closed is not None:  # "close my practice test"
+        ME["did"], ME["before"], ME["action"] = "close", (time.time(), text), None
+        return closed
     if IS_MAC and not action and not args.here and 2 <= len(text.split()) <= 6 and not text.endswith("?") and screen.menu_named(text):
         return True  # "New Private Window": a command in the menus of the app you're in
     if not action and len(text.split()) <= 10 and LIKE_A_COMMAND.match(text):

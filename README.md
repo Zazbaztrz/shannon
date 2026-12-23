@@ -102,7 +102,7 @@ See how it does with yours: say "Shannon, test my voice". It puts 20 things on t
 the names it gets wrong. Nothing opens while it's going on.
 
 "Shannon, learn my voice" is the long one: about a hundred of the hardest things to say ([hard_list.txt](hard_list.txt)), as many as you feel like at a time.
-Put your own people and places in `my_voice_list.txt`, one on each line.
+Put your own people and places in `my_voice_list.txt`, one on each line. From then on, a name that sounds like one of them is spelled your way.
 
 ## How it works
 

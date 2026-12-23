@@ -66,6 +66,16 @@ def message_box():
     return (boxes[-1] if boxes else None), False
 
 
+def ready():
+    """True if the cursor is in Claude's message box already, so your words can go straight in."""
+    try:
+        app = running()
+        here = app is not None and buttons.ask(app, "AXFocusedUIElement")[0]
+        return bool(here) and buttons.Facts(here).role == "AXTextArea"
+    except Exception:
+        return False
+
+
 def aim():
     """Puts the cursor in Claude's message box, in case it was somewhere else in the window, so your words can't land in the wrong place."""
     try:

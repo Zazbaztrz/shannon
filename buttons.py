@@ -187,6 +187,20 @@ def things(app, everything=False):
     return found
 
 
+PLAYS = re.compile(r"(play|pause|replay)(?: keyboard shortcut k| \(k\))$", re.I)
+CAPTIONS = re.compile(r"subtitles/closed captions(?: keyboard shortcut c| \(c\))?$", re.I)
+
+
+def in_the_player(app, called, seconds=0.35):
+    """A button in YouTube's player: (what it's called, True or False for on or off, None if it isn't that kind). None if it doesn't turn up that quickly."""
+    main, room = window(app)
+    for facts in walk(main, room, most=3000, seconds=seconds) if main else ():
+        match = called.match(facts.name(0)) if facts.role in ("AXButton", "AXCheckBox") else None
+        if match:
+            return match, facts.value in (1, True, "1") if facts.role == "AXCheckBox" else None
+    return None
+
+
 def links_in_view(app):
     """[(what it says, its address, True for a headline)] for every link you can see right now, in reading order."""
     main, room = window(app)

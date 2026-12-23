@@ -46,7 +46,8 @@ Anything Shannon doesn't recognize goes to Claude.
 
 ## Move around
 - "Click the first video", "click the second one", "click on Alex Warren Ordinary", "open the first link in a new tab"
-- "Go back to the YouTube tab", "next tab", "close the two YouTube tabs", "close the other tabs", "reopen that tab", "duplicate this tab"
+- "Go back to the YouTube tab", "next tab", "go two tabs over", "the tab on the far right", "reopen that tab", "duplicate this tab"
+- "Close this tab", "close the two YouTube tabs", "close the first two tabs", "close the tabs to the right", "close all the tabs but YouTube", "close my practice test", "close the chart"
 - "Find the tab with the practice test", "which tab has my email", "where's my IonQ tab"
 - "Go back to my practice test", "open that article about Nvidia I was reading": if you have it open, that's where you go. If you don't, it's a question for Claude
 - "Go to the scores", "open the markets page", "pull up the leaderboard": a part of the site you're on
@@ -67,7 +68,7 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Pause", "play", "skip 30 seconds", "go back 10 seconds", "skip the ad", "start it over"
 - On YouTube: "go to my subscriptions", "my watch later", "jump to ten thirty", "go to the comments", "play the one by Rick Shiels", "go to this guy's channel", "play his latest video", "play it again", "turn off autoplay", "run that back"
 - "Next video", "previous video", "next song". On Shorts, Reels and TikTok, "next" and "go back to the last one"
-- "Full screen", "turn on captions", "play it at one and a half speed", "like this video"
+- "Full screen", "turn on captions", "no more captions", "play it at one and a half speed", "like this video"
 - "Turn it down", "volume 40", "mute", "what song is this?"
 - Whatever is playing goes quiet while you hold the key, so Shannon can hear you. "Don't mute my music when I talk" turns that off
 
@@ -75,12 +76,13 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Type I'm running late", "press enter", "new line", "scratch that"
 - "Start dictation" types everything you say until "stop dictation"
 - "Copy that", "paste it into Notes", "undo", "select all", "what's on my clipboard?"
-- "Go to the end of the line", "select this paragraph", "delete the last three words"
+- "Go to the end of the line", "select this paragraph", "delete the last three words", "undo the last three things", "go down two lines", "hit enter twice", "copy everything"
+- "Add a comma", "type today's date", "type my email address" (from your own card in Contacts), "make a bulleted list", "make this a heading", "make it all caps"
 
 ## Apps, windows and files
 - "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop"
-- "Make this full screen", "minimize it", "show my desktop", "switch apps", "quit Spotify", "quit this app"
-- "Lock my screen", "put my computer to sleep", "dark mode", "turn the brightness down"
+- "Make this full screen", "minimize it", "bring it back", "hide everything", "bring everything back", "show my desktop", "switch apps", "quit Spotify", "quit this app"
+- "Lock my screen", "put my computer to sleep", "dark mode", "do not disturb", "turn the brightness down"
 - "Keep my Mac awake", "don't let my computer sleep for 3 hours", "keep it awake until 8 AM", then "let it sleep". The lid has to stay open
 - "Take a screenshot", "open my last screenshot", "find the file called Series 65", "make a folder called Taxes"
 - "Open the spreadsheet I was working on yesterday", "pull up the PDF from this morning", "open my recent files", "open this in Chrome"

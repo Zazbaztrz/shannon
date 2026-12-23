@@ -75,6 +75,106 @@ def close_tabs(needle, limit, name):
     return False
 
 
+CLOSE_THESE = """
+on run argv
+    set howMany to 0
+    set total to count of argv
+    repeat with k from 1 to total by 3
+        set theWindow to (item k of argv) as integer
+        set theTab to (item (k + 1) of argv) as integer
+        set expected to item (k + 2) of argv
+        tell application "Safari"
+            try
+                set pageAddress to URL of tab theTab of window id theWindow
+                if pageAddress is missing value then set pageAddress to ""
+                if pageAddress is expected then
+                    close tab theTab of window id theWindow
+                    set howMany to howMany + 1
+                end if
+            end try
+        end tell
+    end repeat
+    return "closed " & howMany
+end run
+"""  # the ones furthest right go first, so the numbers of the others stay the same
+
+
+def close_these(tabs):
+    """Closes exactly these tabs, and only if they still show what they did."""
+    tabs = sorted(tabs, key=lambda tab: (tab["window"], -int(tab["index"])))
+    worked, said, complaint = mac.run(CLOSE_THESE, *(part for tab in tabs for part in (tab["window"], tab["index"], tab["address"])))
+    done = int(said.strip().rpartition(" ")[2] or 0) if worked and said.strip().startswith("closed") else 0
+    if not worked:
+        tell(f"I couldn't close it. If your Mac asks, let Terminal control Safari. ({complaint})")
+    elif done == 1 and len(tabs) == 1:
+        tell(f"Closed {(tabs[0]['title'] or without_www(tabs[0]['address']) or 'a blank tab')[:60]}")
+    elif done:
+        tell(f"Closed {done} tabs.")
+    return done > 0
+
+
+def shows(tab, looks):
+    return any(look.lower() in tab["address"].lower() or re.search(rf"(?<!\w){re.escape(look)}(?!\w)", tab["title"], re.I) for look in looks)
+
+
+def close_some(how, what):
+    """Closes tabs by their place ("first", "last", "numbers", "right", "left"), by what's in them ("each"), or all "but" some."""
+    tabs = read_tabs()
+    current = next((tab for tab in tabs or [] if tab["current"]), None)
+    if not current:
+        if tabs is not None:
+            tell("I don't see any tabs open.")
+        return False
+    row = [tab for tab in tabs if tab["window"] == current["window"]]
+    spot = row.index(current)
+    if how in ("first", "last"):
+        found = row[:what] if how == "first" else row[-what:]
+        if len(found) < what or len(found) == len(row) > 1:
+            tell(f"You have {len(row)} tab{'' if len(row) == 1 else 's'} open, so I left them.")
+            return False
+    elif how == "numbers":
+        found = [row[number - 1] for number in what if 0 < number <= len(row)]
+        if len(found) < len(what):
+            tell(f"You have {len(row)} tab{'' if len(row) == 1 else 's'} open, so I left them.")
+            return False
+    elif how in ("right", "left"):
+        side = row[spot + 1 :] if how == "right" else row[:spot][::-1]
+        found = side[:1] if what else side
+    elif how == "but":
+        keep = [tab for tab in row if shows(tab, what)]
+        if not keep:
+            tell("I don't see the one to keep, so I didn't close anything.")
+            return False
+        found = [tab for tab in row if tab not in keep]
+        if found and current in found:
+            go_to(keep[0])
+    else:  # one for each thing you named
+        found = []
+        for looks in what:
+            these = [tab for tab in tabs if shows(tab, looks)]
+            these = [current] if current in these else these
+            if len(these) > 1:
+                tell(f"Found {len(these)} of those, so I didn't close any. Say which one, like \u201cclose the first one\u201d, or go to it and say \u201cclose this tab\u201d.")
+                return False
+            found += [tab for tab in these if tab not in found]
+    if not found:
+        tell("I don't see that one open." if how == "each" else "There's nothing there to close.")
+        return False
+    return close_these(found)
+
+
+def close_if_there(words):
+    """Closes the tab with all of these words in its name. None, without saying anything, when there isn't one."""
+    found = [tab for tab in read_tabs() or [] if has_words(tab, words)]
+    current = next((tab for tab in found if tab["current"]), None)
+    if not found:
+        return None
+    if len(found) > 1 and not current:
+        tell(f"Found {len(found)} of those, so I didn't close any. Go to the one you mean and say \u201cclose this tab\u201d.")
+        return False
+    return close_these([current or found[0]])
+
+
 LIST_TABS = """
 on run
     set sep to character id 9
@@ -364,6 +464,10 @@ def pick_tab(how, looks, tabs, visited):
         return row[(spot + (1 if how == "next" else -1)) % len(row)] if len(row) > 1 else None
     if how.isdigit():
         return row[int(how) - 1] if int(how) <= len(row) else None
+    if how == "end":
+        return row[-1]
+    if how.startswith("over:"):  # "go two tabs over"
+        return row[max(0, min(len(row) - 1, spot + int(how[5:])))]
     others = [t for t in tabs if t is not current]
     if how == "back":
         for address in reversed(visited):
@@ -389,15 +493,15 @@ def pick_tab(how, looks, tabs, visited):
     return found
 
 
-def open_if_there(words):
-    """Goes to the tab with all of these words in its name. False, without saying anything, when there isn't one."""
-    tabs = read_tabs() or []
+def has_words(tab, words):
+    names = commands.norm(tab["title"]).split() + re.split(r"[^a-z0-9]+", without_www(tab["address"]).lower())
+    return all(any(word == name or len(word) > 4 and len(name) > 3 and (name.startswith(word.rstrip("s")) or SequenceMatcher(None, word, name).ratio() >= 0.88) for name in names) for word in words)
 
-    def has(tab):
-        names = commands.norm(tab["title"]).split() + re.split(r"[^a-z0-9]+", without_www(tab["address"]).lower())
-        return all(any(word == name or len(word) > 4 and len(name) > 3 and (name.startswith(word.rstrip("s")) or SequenceMatcher(None, word, name).ratio() >= 0.88) for name in names) for word in words)
 
-    found = next((tab for tab in sorted(tabs, key=lambda one: one["current"]) if has(tab)), None)
+def open_if_there(words, elsewhere=False):
+    """Goes to the tab with all of these words in its name. False, without saying anything, when there isn't one. elsewhere: the one you're on doesn't count."""
+    tabs = [tab for tab in read_tabs() or [] if not (elsewhere and tab["current"])]
+    found = next((tab for tab in sorted(tabs, key=lambda one: one["current"]) if has_words(tab, words)), None)
     if not found or not go_to(found):
         return False
     tell(f"Switched to {found['title'] or found['address']}")
@@ -485,5 +589,5 @@ def wait_for_page(address, before, limit=9.0):
 
 
 DOES = {
-    "url": open_page, "urls": open_pages, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "click": lambda what: click(*what),
+    "url": open_page, "urls": open_pages, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "close tabs": lambda what: close_some(*what), "click": lambda what: click(*what),
 }

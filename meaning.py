@@ -108,11 +108,48 @@ MUST_SAY = {  # a word that has to be in there somewhere, so "what is it?" is ne
     "set a timer for 10 minutes": r"timer|time me|\btime\b|clock|count|let me know|remind|alarm|tell me|buzz|ping|beep|wake|notify|alert", "cancel the timer": r"timer|alarm|count", "dark mode": r"dark|night|black", "light mode": r"light|dark|day|white|bright|normal",
     "take a screenshot": r"screen|shot|snap|snip|pic|photo|captur|grab", "start dictation": r"dictat|typ|writ|\bsay|transcrib|talk|voice", "stop dictation": r"dictat|typ|writ|transcrib", "copy the link": r"link|url|address", "show numbers": r"number|label|tag", "hide numbers": r"number|label|tag",
     "turn on captions": r"caption|subtitle|\bcc\b", "skip the ad": r"\bads?\b|commercial|advert|sponsor", "skip the intro": r"intro", "bookmark this page": r"bookmark|favou?rite|save|keep", "open a new tab": r"tab|page", "read me the headlines": r"headline|result|title|list|link|option|choice|stor|video|article|came up|find|item|name|page|here",
-    "open my last screenshot": r"screen ?shot|picture|screen", "open my last download": r"download", "lock my screen": r"lock|secure", "show my desktop": r"desktop|window|screen|everything|app|stuff|all", "look at my screen": r"screen|chart|graph|candle|setup|looking|seeing|see|have|got",
+    "open my last screenshot": r"screen ?shot|picture|screen", "open my last download": r"download", "lock my screen": r"lock|secure", "show my desktop": r"desktop|window|screen|everything|\bapps?\b|stuff|all (?:my|the|of (?:my|the|them|these|those))\b", "look at my screen": r"screen|chart|graph|candle|setup|looking|seeing|see|have|got",
 }
 CHOOSING = re.compile(r"\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th)|about|called|named|titled)\b(?! (?:how|what) time)", re.I)
 SOME_OTHER_TIME = re.compile(r"\b(?:does|did|will|start\w*|opens?|close[sd]?|playing|movie|show|game|flight|meeting|class|exam|appointment|market|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|yesterday|in|at|for|zone|until|till|since|sunset|sunrise|next|last|be|when)\b", re.I)
 TRADES = re.compile(r"\b(?:trades?|trading|positions?|orders?|shares?|contracts?|calls?|puts?|stocks?|futures|long|short|buy|sell|account|subscription|membership|plan|file|slides?|deck|spreadsheet)\b", re.I)
+
+
+OFF = r"(?:off(?: of)?|out of|no more|kill|quit|exit|leave|disable|stop|end|undo|rid of|without|hate|(?:don't|do not) (?:want|like|need)|enough(?: of| with)?)"
+EITHER = [(one, other, re.compile(rf"\b(?:{says_one})\b", re.I), re.compile(rf"\b(?:{says_other})\b", re.I), off and re.compile(rf"\b{OFF}\b.{{0,24}}\b(?:{off})\b|\b(?:{off})\b(?: mode| theme)?.{{0,6}}\b(?:off|away|gone)\b", re.I)) for one, other, says_one, says_other, off in (
+    # two meanings that are each other's opposite, and the words that settle which one it is: "give me dark mode" is never light mode
+    ("dark mode", "light mode", "dark(?:er)?|night|black", "light(?:er)?|day|white|bright(?:er)?", "dark(?:er)?|night|black|light(?:er)?|day|white|bright(?:er)?"),
+    ("mute", "unmute", "(?<!un )(?<!un-)mute|silence", "un[ -]?mute", "(?<!un )(?<!un-)mute"),
+    ("turn it up", "turn it down", "up|louder|raise|increase|higher|boost|more (?:volume|sound|audio)", "down|quieter|softer|lower|decrease|reduce|less", ""),
+    ("brightness up", "brightness down", "up|brighter|brighten|raise|increase|higher|boost|more (?:brightness|light)", "down|dim|dimmer|darker|lower|decrease|reduce|less", ""),
+    ("scroll up", "scroll down", "up|upwards?|higher", "down|downwards?|lower", ""),
+    ("scroll to the top", "scroll to the bottom", "top|beginning|start|up", "bottom|end|down", ""),
+    ("zoom in", "zoom out", "in|bigger|larger|closer|enlarge", "out|smaller|tinier|shrink", ""),
+    ("next song", "previous song", "next|skip|forward|after", "previous|last|before|back", ""),
+    ("skip ahead 10 seconds", "go back 10 seconds", "ahead|forward|skip", "back|backwards?|rewind", ""),
+    ("go forward a page", "go back", "forward|next", "back|backwards?|previous", ""),
+    ("go to the next tab", "go to the previous tab", "next|right|forward", "previous|left|back|before", ""),
+    ("show numbers", "hide numbers", "show|on|put|give", "hide|off|away|remove|gone|rid|clear|lose", ""),
+    ("speed up the video", "slow down the video", "fast(?:er)?|quick(?:er)?|speed", "slow(?:er)?", ""),
+    ("put it on the left", "put it on the right", "left", "right", ""),
+    ("put appname on the left", "put appname on the right", "left", "right", ""),
+    ("start dictation", "stop dictation", "start|begin|on", "stop|end|off|quit|done", ""),
+    ("undo", "redo", "undo", "redo", ""),
+)]
+
+
+def the_right_way(text, phrase):
+    """The opposite of that meaning, when the words say so plainly."""
+    if re.search(r"\b(?:too|so|can't|cannot|barely|not) \w+", text, re.I):
+        return phrase  # "it's too dim" asks for more light
+    for one, other, says_one, says_other, off in EITHER:
+        if phrase in (one, other):
+            this, that = bool(says_one.search(text)), bool(says_other.search(text))
+            if this == that:
+                return phrase  # it says both, or neither
+            wanted, instead = (one, other) if this else (other, one)
+            return instead if off and off.search(text) else wanted
+    return phrase
 
 
 def meant(text, front, by_name=False, least=None, timing=False):
@@ -120,6 +157,13 @@ def meant(text, front, by_name=False, least=None, timing=False):
     if not 1 <= len(text.split()) <= 16:
         return None
     phrase, sure, unfamiliar = closest(text)
+    phrase = the_right_way(text, phrase)
+    if re.search(r"\bbrightness\b", text, re.I) and phrase not in ("brightness up", "brightness down") or re.search(r"\bvolume\b", text, re.I) and phrase not in ("turn it up", "turn it down", "mute", "unmute"):
+        return None
+    if re.match(r"(?:please |can you |could you |just )*(?:close|shut|kill|get rid of|x out|exit|quit)\b", text, re.I) and re.match(r"go |open |reopen|show |play$|next|previous|scroll|zoom|bookmark|copy|save|put |maximize|center|like |turn it up|look at", phrase):
+        return None  # closing something is never the same as opening or going to it
+    if phrase in ("dark mode", "light mode") and re.search(r"\b(?:charts?|graphs?|candles?)\b", text, re.I):
+        return None  # TradingView's colors, or a chart you're building
     if not phrase or NOT_YET.search(text) or phrase in TAKES_AWAY and sure < 0.6:
         return None  # "lock it when I leave" isn't now, and closing or quitting something takes more than a hunch
     talking = bool(re.search(r"claude", front["app"], re.I))  # Claude's chat is in front, so it's probably a message
@@ -168,4 +212,8 @@ def meant(text, front, by_name=False, least=None, timing=False):
         return None
     if phrase == "lock my screen" and re.search(r"\b(?:in|down|rate|price|gains?|profit|date|spot)\b", text, re.I):
         return None
+    if phrase in ("copy that", "press enter", "undo", "redo") and re.search(r"\b(?:everything|all|sentences?|words?|lines?|paragraphs?|twice|\w+ times|last \w+ \w+s)\b", text, re.I):
+        return None  # it says how much, and the plain key doesn't
+    if phrase == "turn on captions" and re.search(r"\b(?:off|hide|disable|remove|rid|no|lose|kill|stop|without|away|(?:don't|do not) (?:want|need|like))\b", text, re.I):
+        phrase = "turn off captions"
     return phrase, sure

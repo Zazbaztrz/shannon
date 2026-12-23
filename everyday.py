@@ -30,8 +30,8 @@ ITS_OWN_TIME = re.compile(  # here the time belongs to the thing, not to when to
     r"\b(?:remind\w*|timers?|alarms?|countdowns?|wake (?:me|us)|texts?|messages?|i?messages?|e-?mails?|notes?|types?|dictat\w+|write|weather|forecast|temperature|traffic|scores?|games?|matchup|meetings?|appointments?|reservations?|tables?|tickets?|flights?|trains?|tee ?times?|dinner|lunch|breakfast|class(?:es)?|movies?|showtimes?|calendar|schedule|agenda|events?|parking|haircut|directions|routes?)\b", re.I)
 DOING = re.compile(r"^(?:(?:please|can you|could you|and|then|just|go ahead and|hey|shannon)[\s,]+)*(?:pull (?:me )?up|bring up|open|launch|start|play|put|pause|stop|resume|unpause|turn|shut|close|quit|exit|lock|mute|unmute|switch|change|go|take me|set|hide|run|let|dim|reload|refresh|get|throw|crank|lower|raise|skip|make|sleep|scroll|click|press|(?:ask|tell|have) claude)\b", re.I)
 SEARCHING = re.compile(r"^(?:(?:please|can you|could you|just|shannon)[\s,]+)*(?:search|look|find|google|get me|go to the|directions?)\b", re.I)
-CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows"}
-ONLY_NOW = {"close", "click", "press", "press any", "part", "press number", "key", "scroll", "find", "menu", "quiz", "reveal"}  # these go by what's on the screen
+CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "bring back", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows"}
+ONLY_NOW = {"close", "close tabs", "click", "press", "press any", "part", "press number", "key", "scroll", "find", "menu", "quiz", "reveal"}  # these go by what's on the screen
 TO_CLAUDE = re.compile(r"^(?:(?:please|can you|could you|and|then|just)[\s,]+)*(?:ask|tell|have) claude\b.{3,}", re.I)
 AT_MOST = 36 * 3600  # "when the market opens" can be a weekend away. Anything else that far off is one for Claude
 
@@ -50,6 +50,22 @@ def bell(closing, now):
         if when > there:
             return when + ahead
         day = right_now.next_open(day + timedelta(days=1))
+
+
+ABOUT_THE_MARKET = re.compile(r"\b(?:market|opening bell|the open|pre-?market|futures|charts?|stocks?|options|positions?|stops?|trades?|entry|entries|levels?|gap|watch ?list|(?-i:MNQ|NQ|ES|MES|YM|MYM|RTY|M2K|CL|MCL|GC|MGC|SPY|QQQ|SPX|VIX|TSLA|NVDA)|nasdaq|s&p|dow)\b", re.I)
+
+
+def before_the_open(when, now):
+    """"At 9:25", when it's about the market: the morning, just before it opens, rather than tonight."""
+    opening = bell(False, now)
+    return opening.replace(minute=when.minute) if opening and opening.hour == 9 and opening.replace(minute=when.minute) > now else when
+
+
+def reminder_for_the_open(action, text, now=None):
+    """"Remind me at 9:25 to check MNQ"."""
+    if action and action[0] == "reminder" and action[1][1] and action[1][1].hour == 21 and ABOUT_THE_MARKET.search(action[1][0]) and not re.search(r"\b(?:[ap]\.?\s?m|tonight|today|evening|night|21)\b", text, re.I):
+        return "reminder", (action[1][0], before_the_open(action[1][1], now or datetime.now().replace(microsecond=0)))
+    return action
 
 
 def split_time(text):
@@ -172,8 +188,7 @@ def later(text, now=None):
     if not ring and not sure_time and done[0] in ("volume", "brightness", "browser"):
         return None  # "set the volume at 10"
     if not ring and when.hour == 21 and not {"ap", "p1", "p2", "today", "len", "named"} & times.keys() and any("tradingview.com/chart" in str(what) for _, what in steps):
-        opening = bell(False, now)  # "at 9:25 pull up MNQ" is about the open, not tonight
-        when = opening.replace(minute=when.minute) if opening and opening.hour == 9 and opening.replace(minute=when.minute) > now else when
+        when = before_the_open(when, now)
     if done[0] in ("url", "urls") and not first and (SEARCHING.match(rest) or re.search(r"[?&/](?:q|query|search_query|search|k)[=/]", str(done[1])) and not re.match(r"(?:(?:please|can you|could you|just)[\s,]+)*(?:play|put on|start)\b", rest, re.I)):
         return None  # "search for restaurants open at 9"
     return "later", (when.timestamp(), said)
@@ -410,7 +425,7 @@ def by_name(text):
     match = full(rf"(?:(?:can|could) you |please )*(?:open|pull up|bring up|find|show me|get|go to)(?: me)?(?: up)? my (?!(?:(?:most )?recent|last|latest|newest)\b)(?P<q>(?:(?!(?:google|gmail|word|excel|files?|documents?|docs?|pdfs?|folders?|apps?|named|called|titled)\b)[\w&'.\-]+ ){{0,4}}{PAPERS})(?: (?:file|document|doc|pdf))?(?: (?:for me|please|again))*", text)
     if match:
         return "file", (match["q"], "open")
-    match = full(r"(?:(?:can|could) you |please )*(?:open|pull up|bring up|find|show me|get|go to|look for|where(?:'s| is| are))(?: me)?(?: up)? (?:my |the )?(?:(?P<q>[\w&'.\- ]{2,50}?) notes?|notes? (?:on|about|for|from|called|named|titled|that says|with) (?P<q2>[\w&'.\- ]{2,60}?))(?: (?:in|from) (?:my |the )?notes(?: app)?)?(?: (?:for me|please|again))*", text)
+    match = full(r"(?:(?:can|could) you |please )*(?:open|pull up|bring up|find|show me|get|go to|look for|where(?:'s| is| are))(?: me)?(?: up)? (?!(?:rid|out) of\b)(?:my |the )?(?:(?P<q>[\w&'.\- ]{2,50}?) notes?|notes? (?:on|about|for|from|called|named|titled|that says|with) (?P<q2>[\w&'.\- ]{2,60}?))(?: (?:in|from) (?:my |the )?notes(?: app)?)?(?: (?:for me|please|again))*", text)
     if full(r"(?:open|pull up|show me|go to|bring up)(?: up)? (?:my |the )?(?:last|latest|most recent|newest) note(?: (?:i (?:made|wrote|took)|again|please))*", text):
         return "find note", ""
     lost = full(rf"where(?:'s| is| are| did i put) my (?P<q>(?:[\w&'.\-]+ ){{0,4}}{PAPERS})", text)
@@ -542,7 +557,7 @@ def small_things(text, apps):
     match = full(r"(?:type|put|enter|write)(?: in)? (?P<q>.{1,80}?) (?:in|into|on|in to) (?:the |that |this )?(?P<b>search (?:bar|box|field)|address bar|text (?:box|field)|box|message box|comment box)", text)
     if match and controls.FRONT["page"].startswith("http") and not match["b"].lower().startswith("address"):
         return "steps", [("press", (re.sub(r" (?:bar|box|field)$", "", match["b"], flags=re.I), "field")), ("type", match["q"])]
-    if not controls.CLAUDE_APP.search(controls.FRONT["app"]) and full(r"(?:let's )?(?:start|begin|kick off) (?:my|the) (?:day|morning|workday|trading day|session)|get (?:me|us|everything) (?:ready|set up|going)(?: (?:for|to) (?:the open|the market|work|school|trade|trading|class|the day|study(?:ing)?|the market open))?|(?:open|pull|bring|set)(?: up)? (?:up )?(?:my |all my )?(?:trading|work|school|study|morning|market) (?:stuff|setup|set up|workspace|things|apps|tabs|pages|screens?)|(?:my )?(?:morning|trading|work|study|evening|night|bedtime) (?:routine|mode)|(?:trading|work|study|focus) time", text):
+    if not controls.CLAUDE_APP.search(controls.FRONT["app"]) and full(r"(?:let's )?(?:start|begin|kick off) (?:my|the) (?:day|morning|workday|trading day|session)|get (?:me|us|everything) (?:ready|set up|going)(?: (?:for|to) (?:the open|the market|work|school|trade|trading|class|the day|study(?:ing)?|the market open))?|(?:open|pull|bring|set)(?: up)? (?:up )?(?:my |all my )?(?:trading|work|school|study|morning|market) (?:stuff|setup|set up|workspace|things|apps|tabs|pages|screens?)|(?:my )?(?:(?:morning|trading|work|study|evening|bedtime) (?:routine|mode)|night routine)|(?:trading|work|study|focus) time", text):
         return "teach me", re.sub(r"^(?:let's )", "", text.lower())
     if controls.TIMING and full(r"(?:what(?:'s| is|s| are)|(?:do|did) (?:i|you|we) have anything|is there anything|(?:show|tell|remind) me what(?:'s| is)?|what (?:did i|do i|do you|have i|have you)(?: (?:ask|tell|have|got))*)(?: (?:you|i|to do|going to do|planning to do|set|got|me))* ?(?:coming up|scheduled|planned|set up|waiting|(?:for |to do )?later|next|lined up)(?: (?:for (?:me|later|today)|today|later))*", text):
         return "timers", "left"

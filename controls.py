@@ -110,9 +110,9 @@ def full(pattern, text):
 def sound(text):
     if full(rf"(?:hit|press|tap) (?:the )?mute(?: (?:button|key))?|(?:mute|silence)(?: (?:{IT}|{THE}{SOUND}))?|(?:turn|shut|switch|cut) (?:off {THE}(?:sound|volume|audio)|{THE}(?:sound|volume|audio) (?:all the way )?off)|(?:no|no more|kill the|cut the) (?:sound|audio|noise|volume)", text):
         return "volume", ("mute", True)
-    if full(rf"(?:un[\s\-]?mute)(?: (?:{IT}|{THE}{SOUND}))?|(?:turn|switch|put) (?:(?:back )?on {THE}(?:sound|volume|audio)|{THE}(?:sound|volume|audio) (?:back )?on)", text):
+    if full(rf"(?:un[\s\-]?mute)(?: (?:{IT}|{THE}{SOUND}))?|turn (?:the )?mute off|turn off (?:the )?mute|mute off|no more mute|stop muting(?: (?:{IT}|{THE}{SOUND}))?|(?:take|get|bring) (?:{IT}|{THE}(?:{SOUND}|video|mac|computer|laptop)) off (?:of )?mute|(?:bring|get|give me) (?:back )?{THE}(?:sound|volume|audio)(?: back)?(?: on)?|(?:turn|switch|put) (?:(?:back )?on {THE}(?:sound|volume|audio)|{THE}(?:sound|volume|audio) (?:back )?on)", text):
         return "volume", ("mute", False)
-    if full(rf"(?:(?:turn|crank|put|bring|make|set) )?(?:{IT}|{THE}{SOUND})?\s*(?:all the way up|(?:up )?to (?:the )?(?:max(?:imum)?|full)(?: volume)?|as loud as (?:it goes|possible))|(?:max(?:imum)?|full) volume", text):
+    if full(rf"(?:(?:turn|crank|put|bring|make|set) )?(?:{IT}|{THE}{SOUND})?\s*(?:all the way up|(?:up )?to (?:the )?(?:max(?:imum)?|full)(?: volume)?|as loud as (?:it goes|possible))|(?:max(?:imum)?|full) volume", text) and not full(r"all the way up", text):
         return "volume", ("set", 100)
     if full(rf"(?:(?:turn|crank|put|bring|make|set|take|get) )?(?:{IT}|{THE}{SOUND})?\s*(?:(?:all the way|completely|totally) (?:down|off|quiet)|down (?:all the way|completely|to (?:nothing|zero|the bottom))|(?:down )?to (?:nothing|zero|the lowest)|as (?:low|quiet) as (?:it goes|possible|it can go))(?: please)?", text) and not re.match(r"(?:all the way|completely|down|to|make)\b", text, re.I) and not full(rf"(?:turn|crank|put|bring|make|set|take|get)? ?{THE}(?:computer|mac|laptop|tv) .*off", text):
         return "volume", ("set", 0)
@@ -138,7 +138,8 @@ def sound(text):
         or full(rf"(?:{THE})?(?:volume|sound|audio|music|speakers?) (?P<d>up|down)(?: (?:{LITTLE}|{LOTS}|more))*", text)
         or full(rf"(?:(?:make|get|turn) (?:{IT}|{THE}{SOUND}) )?(?:(?:{LITTLE}|{LOTS}) )?(?P<d>louder|quieter|softer|lower|quiet down)(?: (?:{LITTLE}|{LOTS}))?", text)
         or full(rf"(?P<d>raise|increase|boost|lower|decrease|reduce|drop) (?:{THE}(?:volume|sound|audio|music)|{THE}volume level)(?: (?:{LITTLE}|{LOTS}|more))*", text)
-        or full(rf"(?:it's|that's|this is|it is|that is|{THE}{SOUND} is) (?:(?:way|a (?:little|bit)|much|really|so|super|very|pretty|kind of|kinda|just) )*(?:too |so )?(?P<d>loud|quiet|low|soft)(?: for me)?", text)
+        or full(rf"(?:it's|that's|this is|it is|that is|{THE}{SOUND}(?:'s| is)) (?:(?:way|a (?:little|bit)|much|really|so|super|very|pretty|kind of|kinda|just|still) )*(?:too |so )?(?P<d>loud|quiet|low|soft)(?: (?:for me|in here|right now|now))*", text)
+        or full(rf"{THE}(?:volume|sound|audio)(?:'s| is) (?:(?:way|a (?:little|bit)|much|really|still|just) )*(?:too |up too |up so )(?P<d>high|much)(?: (?:for me|in here|right now|now))*", text)
         or full(rf"(?:i can(?:'t|not) hear (?:{IT}|{THE}{SOUND}|anything|a thing)(?: (?:very )?well)?)(?P<d>)", text)
     )
     if up_down and not full(r"(?:make it )?(?:lower|softer)", text):
@@ -152,8 +153,18 @@ SHORTS = re.compile(r"youtube\.com/shorts|tiktok\.com|(?:instagram|facebook)\.co
 VIDEO_PAGE = re.compile(r"(?:youtube|netflix|hulu|disneyplus|vimeo|twitch|max|primevideo|peacocktv|paramountplus|tiktok)\.(?:com|tv)|(?:instagram|facebook)\.com/reel")
 
 
+PLAYER = re.compile(r"spotify|com\.apple\.(?:music|podcasts|tv)\b|^(?:music|podcasts|tv)$|\bvlc\b|\biina\b|pandora|tidal|deezer", re.I)  # apps that play things
+
+
 def playing(text):
     watching = "youtube.com" in FRONT["page"]
+    if PLAYER.search(FRONT["app"]) and full(r"stop|next|skip|previous|back|go back", text):
+        return "media", {"stop": "pause", "next": "next", "skip": "next"}.get(text.lower(), "previous")
+    tune = r"(?:(?:music|songs?|tracks?|tunes?|podcasts?|audio ?book|videos?|movie|clip|playlist|album|beat|jams?)(?: (?:playing|that's (?:playing|on)))?)"
+    if full(rf"(?:kill|cut|end|shut off|turn off|shut down|cut off|silence) (?:the|this|that|my) {tune}|(?:shut|turn|cut) (?:the|this|that|my) {tune} off|shut (?:it|that|this|him|her|them) up", text):
+        return "media", "pause"
+    if watching and full(r"(?:(?:play|make|run)(?: (?:it|this|that|the video))? )?(?:(?:twice|two times|2 times|2x) as fast|double time|(?P<h>half as fast|half time))", text):
+        return "video", ("rate", 0.5 if re.search(r"\bhalf\b", text, re.I) else 2)
     if VIDEO_PAGE.search(FRONT["page"]):
         if full(r"stop", text):
             return "media", "pause"
@@ -171,7 +182,7 @@ def playing(text):
         return "media", "play"
     if full(r"(?:play|put on|go to|skip to) (?:the )?next(?: one)?|(?:(?:play |go to |skip to )?(?:the )?next (?:song|track)|skip (?:{0}|(?:this|that|the) (?:song|track|one)|song|track|to the next (?:song|track|one))|skip|change (?:the|this) (?:song|track)|next song|(?:play|give|put on)(?: me)? (?:something (?:else|different|new)|(?:another|a different|a new) (?:one|song|track)))".format(IT), text):
         return "media", "next"
-    if full(r"(?:(?:play |go (?:back )?to )?(?:the )?(?:previous|last) (?:song|track)(?: again)?|go back (?:a|one) (?:song|track)|(?:put|play|throw|run|bring) (?:the |that )?(?:last|previous) (?:song|track)(?: (?:back|on|back on|again))+|play that (?:song|track)(?: again)?|replay (?:that|this|the) (?:song|track))", text):
+    if full(r"(?:(?:play |go (?:back )?to )?(?:the )?(?:previous|last) (?:song|track)(?: again)?|go back (?:a|one) (?:song|track)|(?:put|play|throw|run|bring) (?:the |that )?(?:last|previous) (?:song|track)(?: (?:back|on|back on|again))+|play that (?:song|track)(?: again)?|replay (?:that|this|the) (?:song|track)|(?:play |go (?:back )?to |put on )?(?:the )?(?:song|track|one) (?:right )?before (?:this|that)(?: (?:one|song|track))?)", text):
         return "media", "previous"
     # moving around inside a video
     if watching and full(r"(?:start(?:ed)?|stop|stopped|play|run|take)(?: it| this| the video)?(?: all)? over(?: again)?|(?:start|play)(?: it| this| the video)? from the (?:start|top|beginning)|(?:take (?:it|this) )?from the (?:top|beginning|start)|(?:back )?to the (?:beginning|start)", text):
@@ -201,7 +212,7 @@ def playing(text):
         return "video", ("full screen", False)
     captions = r"(?:closed )?(?:captions?|captioning|subtitles?|cc)"
     if full(rf"(?:turn|switch) (?:on|off) {THE}{captions}|(?:turn|switch) {THE}{captions} (?:on|off)|(?:show|hide|enable|disable|add|remove|put on|give me|get rid of)(?: me)? {THE}{captions}|{captions}(?: (?:on|off))?", text):
-        return "video", ("captions", None)
+        return "video", ("captions", None if full(captions, text) else not re.search(r"\b(?:off|hide|disable|remove|rid)\b", text, re.I))
     if full(rf"(?:turn on |go (?:in)?to |switch to |use )?(?:theater|theatre|cinema) mode|(?:exit|leave|turn off) (?:theater|theatre|cinema) mode", text):
         return "video", ("theater", None)
     faster = full(rf"(?:speed (?:{IT}|{THE}{PLAYING}) up|speed up {THE}{PLAYING}|play (?:it|this|{THE}{PLAYING}) (?:(?:{LITTLE}|{LOTS}) )?faster)(?: (?:{LITTLE}|{LOTS}))?", text)
@@ -241,13 +252,16 @@ def scrolling(text):
     if match:
         return "scroll", ("up" if match["e"].lower() == "top" else "down", "end")
     match = full(rf"(?:bring|move|take|pull|slide|roll) (?:the|this|that) {PAGE}(?: back)? (?P<d>down|up)(?: (?:{LITTLE}|{LOTS}|more))?", text)
-    if match:
+    if match and not re.search(r"\b(?:chart|video)s? back up", text, re.I):
         return "scroll", (match["d"].lower(), {"lot": 3, "little": 0.4}.get(size_of(text), 1))
     match = full(rf"(?:go|move|slide)(?: (?:back|on))? (?P<d>down|up)(?: (?:{LITTLE}|{LOTS}|more|further|farther))?|show me more of (?:the|this) {PAGE}", text)
     if match:
         return "scroll", ((match["d"] or "down").lower(), {"lot": 3, "little": 0.4}.get(size_of(re.sub(r"some more|more", "", text)), 1))
     if full(r"(?:(?:take me|go|get me|bring me|jump|get) )?(?:all the way )?(?:back )?(?:up top|up to the top|to the top)(?: again| please)?|back up top", text):
         return "scroll", ("up", "end")
+    match = full(r"(?:back )?all the way (?:back )?(?P<d>up|down)", text)
+    if match and FRONT["page"].startswith("http"):
+        return "scroll", (match["d"].lower(), "end")
     match = full(r"page (?P<d>down|up)(?: (?P<n>\d|two|three|four|five) times)?", text)
     if match:
         return "scroll", (match["d"].lower(), number(match["n"]) if match["n"] else 1)
@@ -255,6 +269,8 @@ def scrolling(text):
 
 
 def browser(text):
+    if full(r"(?:(?:oops|whoops|wait|no|shoot|crap|damn)[\s,]+)*(?:i )?(?:didn't mean to close (?:that|this|it)(?: (?:tab|page|one))?|(?:accidentally )?closed (?:that|it|the wrong (?:tab|one|page))(?: tab| page)?(?: (?:by (?:accident|mistake)|on accident|accidentally)))", text) or full(r"(?:(?:oops|whoops|wait|no|shoot|crap|damn)[\s,]+)*(?:i )?(?:accidentally )?closed the wrong (?:tab|page)", text):
+        return "browser", "reopen"
     if full(rf"(?:hit |do a |give (?:it|the page) a )?(?:refresh|reload)(?: (?:{IT}|{THE}{PAGE}|{THE}(?:browser|safari)|tradingview|youtube))?(?: (?:again|for me))?", text):
         return "browser", "reload"
     if full(r"(?:(?:go|take me|get|bring me|send me) )?back(?: up)? (?:a|one) page|go back (?:to|on) (?:the )?(?:last|previous) page|(?:the )?previous page|back up|(?:hit|press|click)(?: on)? (?:the )?back(?: button| arrow)?|use the back button|back button", text):
@@ -308,7 +324,7 @@ def keys(text):
         return None
     simple = {
         "copy": rf"copy(?: (?:{IT}|{THE}(?:text|selection)|all of (?:it|this|that)))?", "cut": rf"cut(?: (?:{IT}|{THE}(?:text|selection)))?(?: out)?", "paste": rf"paste(?: (?:{IT}|here|{IT} (?:here|in|there)|{THE}text))?",
-        "undo": rf"undo(?: (?:{IT}|the last (?:thing|one|change|step)))?|take (?:that|it) back", "redo": rf"redo(?: (?:{IT}|the last (?:thing|one)))?|undo the undo", "select all": rf"(?:select|highlight) (?:all|everything|all of (?:it|this)|{THE}(?:whole|entire) (?:thing|page)|all (?:the |of the )?text)",
+        "undo": rf"undo(?: (?:{IT}|the last (?:thing|one|change|step)))?|take (?:that|it) back|(?:(?:press|hit|do(?: a)?) )?(?:command|cmd|control|ctrl)[ \-]?z", "redo": rf"redo(?: (?:{IT}|the last (?:thing|one)))?|undo the undo|(?:(?:press|hit|do(?: a)?) )?(?:(?:command|cmd|control|ctrl) shift|shift (?:command|cmd|control|ctrl)) z", "select all": rf"(?:select|highlight) (?:all|everything|all of (?:it|this)|{THE}(?:whole|entire) (?:thing|page)|all (?:the |of the )?text)",
         "save": rf"save(?: (?:{IT}|{THE}(?:file|document|doc|page)))?|(?:hit|press) save", "enter": r"(?:press|hit|push|tap|click)(?: on)? (?:the )?(?:enter|return)(?: (?:key|button))?|enter key", "escape": r"(?:press|hit|push|tap) (?:the )?(?:escape|esc)(?: key)?|escape key|escape",
         "tab": r"(?:press|hit|push|tap) (?:the )?tab(?: key)?|tab key", "space": r"(?:press|hit|push|tap) (?:the )?space(?: ?bar)?", "new line": r"new line|next line|(?:press|hit|add|start) (?:a )?(?:new|next) line", "new paragraph": r"new paragraph|next paragraph",
         "print": rf"print(?: (?:{IT}|{THE}{PAGE}|{THE}(?:file|email)))?(?: out)?",
@@ -332,6 +348,9 @@ def typing(text):
     if not match:
         return None
     words = match["t"] or match["h"]
+    mine = full(r"my (?:(?P<email>e-?mail(?: address)?)|(?P<phone>(?:phone|cell|cell ?phone|mobile)?(?: ?number)?(?<!my ))|(?P<address>(?:home |mailing |street )?address)|(?P<name>(?:full )?name))(?: (?:here|in|please|for me))*", words)
+    if mine:
+        return "type mine", next(name for name, found in mine.groupdict().items() if found)
     if re.match(r"what (?:i|we|you)\b", words, re.I) and match["h"]:  # "put what I copied here" is a paste
         return None
     if re.match(r"(?:in|into|to|on|onto|at|code|something|anything)\b", words, re.I) or re.search(r"\b(?:claude|the chat|chat ?box|search (?:bar|box|field)|address bar|url bar)\b", words, re.I) or re.match(r"(?:me |up )?(?:an?|the|some) (?:[\w'\-]+ ){0,3}(?:e-?mails?|letters?|lists?|essays?|reports?|summar(?:y|ies)|paragraphs?|sentences?|messages?|stor(?:y|ies)|poems?|tables?|code|scripts?|responses?|repl(?:y|ies)|words?|phrases?|notes?|documents?|memo)\b", words, re.I) or re.fullmatch(r"(?:it|that|this|them|these|those|up)(?: (?:all|up|out|in|down|again|here|there|for me|over|neatly|properly))*", words, re.I) or re.match(r"(?:of|the following|[a-d]|one|two|1|2|error|safe|safety|hints?|annotations?|system|check\w*)\b", words, re.I):
@@ -341,10 +360,15 @@ def typing(text):
 
 def windows(text, apps):
     """apps(name) turns "chrome" into "Google Chrome", or None if you don't have it."""
+    known = apps
+
+    def apps(name):
+        return "Safari" if full(r"(?:the |my )?(?:web |internet )?browser", name) else known(name)
+
     if full(r"(?:quit|exit|close|close out(?: of)?|get out of|leave|shut) (?:this|the|that) (?:app|application|program)(?: down)?", text) and FRONT["app"] and not CLAUDE_APP.search(FRONT["app"]):
         return "quit", ""
-    match = full(rf"(?:quit|quick|exit|(?:force|for|or|four|forced?) quit|kill|close out(?: of)?|get out of|shut down|turn off|shut off|end|stop running|close)(?: out of)? {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?", text)
-    if match and not re.search(r"\b(?:tabs?|windows?|pages?|computer|mac|laptop|chart|popup|pop up|timer)\b", match["a"], re.I):
+    match = full(rf"(?:quit|quick|exit|(?:force|for|or|four|forced?) quit|kill|close out(?: of)?|get out of|get rid of|shut down|close down|turn off|shut off|end|stop running|close)(?: out of)? {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?", text)
+    if match and not re.search(r"\b(?:tabs?|windows?|pages?|computer|mac|laptop|chart|popup|pop up|timer)\b", match["a"], re.I) and (re.match(r"(?:quit|quick|exit|close)\b(?! (?:out|down))", text, re.I) or not re.search(r"\b(?:the|my|this|that|these|those|all|old|some) (?:music|podcasts?|tv|phone|home|news|clock|weather|books?|photos?|messages?|calendar|notes?|reminders?|contacts?|maps?|numbers?|pages?|passwords?|stocks?|shortcuts?|preview|tips?)$", text, re.I)):
         name = apps(match["a"])
         if name and not re.match(r"close\b(?! out)", text, re.I):
             return "quit", name
@@ -352,6 +376,8 @@ def windows(text, apps):
             return "close app", name
     if full(r"(?:hide|minimi[sz]e|clear|close) (?:everything|all (?:of )?(?:the |my )?(?:open )?windows|all my apps)|(?:show|go to|take me to|let me see|see|get to)(?: me)? (?:the |my )?desktop|clear (?:the|my) screen", text):
         return "desktop", None
+    if full(r"(?:bring|put|get) (?:everything|all of (?:it|them)|(?:all )?(?:my|the) (?:windows|apps|stuff))(?: (?:right )?back)(?: up)?|(?:bring|put) back (?:everything|(?:all )?(?:my|the) (?:windows|apps|stuff))|(?:unhide|un-hide|show) (?:everything|all of (?:it|them)|(?:all )?(?:my|the) (?:windows|apps))(?: again)|(?:unhide|un-hide) (?:everything|all of (?:it|them)|(?:all )?(?:my|the) (?:windows|apps)|it|that|this)|show me (?:my|the) (?:windows|apps) again|(?:un-?minimi[sz]e|un minimi[sz]e)(?: (?:it|that|this|(?:the|that|this|my) window))?|(?:bring|get|put) (?:the|that|my) window back(?: up)?|bring back (?:the|that) window", text):
+        return "bring back", None
     match = full(rf"hide {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?", text)
     if match and (match["a"].lower() in ("it", "this", "that", "window", "app") or apps(match["a"])):
         return "hide", apps(match["a"]) if match["a"].lower() not in ("it", "this", "that", "window", "app") else None
@@ -409,6 +435,15 @@ def system(text):
         return "system", "dark on"
     if full(r"(?:turn off|switch off|disable|exit|leave|get out of) (?:the )?(?:dark|night) mode|(?:turn |switch )?(?:the )?(?:dark|night) mode off|(?:(?:turn on|switch (?:back )?to|go (?:back )?to|enable|use) )?(?:light|day) mode(?: on)?|make (?:everything|it|the screen|my mac) light", text):
         return "system", "dark off"
+    looks = full(r"(?:make|turn|switch|put|set|change|flip|get|throw|bring)(?: (?:back|over))? (?:it|this|that|everything|(?:the |my |this )?(?:whole )?(?:screen|display|mac|macbook|computer|laptop|system|page|background|site|website|browser|safari))(?: (?:back|over))?(?: (?:to|in|into|on))?(?: the)? (?P<w>dark|night|black|light|day|white|bright)(?P<m> mode| theme| colou?rs)?(?: (?:on|again|please|now|for me))*", text) or full(r"(?:give me|i want|i'd like|i need|can (?:i|we) (?:get|have|do|use)|let's (?:go|do|use|try)|go(?: (?:in|back))?(?: to)?|try|do|use|switch (?:over |back )?to|back to|show me|put on|turn on)(?: (?:the|a|some))? (?P<w>dark|night|light|day)(?P<m> mode| theme)?(?: (?:on|again|please|now|for me|back))*", text)
+    if looks and (looks["m"] or looks["w"].lower() in ("dark", "light") and not re.match(r"(?:give|i |show|use|do|try|can)", text, re.I)):
+        return "system", "dark on" if looks["w"].lower() in ("dark", "night", "black") else "dark off"
+    gone = full(r"(?:(?:please |just )*(?:turn|switch|shut) off|disable|exit|leave|kill|quit|stop(?: using)?|end|undo|lose|get (?:me |it |this |my mac |everything )?(?:out|rid) of|take (?:me |it |this |my mac |everything )?(?:out of|off(?: of)?)|no more|enough (?:of |with )?|i (?:don't|do not) (?:want|like|need)|i hate)(?: (?:the|this|that))? (?P<w>dark|night|light|day) (?:mode|theme)(?: (?:anymore|please|now|on|for me))*|(?:turn |switch |shut )?(?:the )?(?P<w2>dark|night|light|day) (?:mode|theme) (?:off|away)(?: (?:please|now|for me))*", text)
+    if gone:
+        return "system", "dark off" if (gone["w"] or gone["w2"]).lower() in ("dark", "night") else "dark on"
+    glare = full(r"(?:(?:the |my |this )?(?:screen|display|monitor)(?:'s| is|s)?|(?:it|this|that)(?:'s| is)) (?:(?:way|a (?:little|bit)|much|really|so|super|very|pretty|kind of|kinda|just|still) )*(?:too |so |hurting my eyes it's so )?(?P<d>bright|dark|dim)(?P<h> on (?:here|this (?:screen|thing|computer|laptop))| in here| for me| (?:right )?now| tonight)*", text)
+    if glare and (re.search(r"\b(?:screen|display|monitor)", text, re.I) or glare["h"] and " on " in glare["h"] + " "):
+        return "brightness", -3 if glare["d"].lower() == "bright" else 3
     match = full(rf"(?:turn|bring|crank|put) (?:{THE}(?:brightness|screen|display) (?P<a>up|down)|(?P<b>up|down) {THE}(?:brightness|screen|display))(?: (?:{LITTLE}|{LOTS}|more|brightness))*|(?:{THE})?brightness (?P<c>up|down)(?: (?:{LITTLE}|{LOTS}|more))*|(?:make|get) {THE}(?:screen|display) (?:(?:{LITTLE}|{LOTS}) )?(?P<d>brighter|dimmer|darker)|(?P<e>raise|increase|lower|decrease|reduce|dim) {THE}(?:brightness|screen|display)(?: down)?(?: (?:{LITTLE}|{LOTS}|more|some))*|(?P<g>dim) (?:{IT}|{THE}(?:screen|display|lights?)) down(?: (?:{LITTLE}|{LOTS}|more|some))*|(?:(?:{LITTLE}|{LOTS}) )?(?P<f>brighter|dimmer)", text)
     if match:
         up = next(v.lower() for v in match.groupdict().values() if v) in ("up", "brighter", "raise", "increase")
@@ -901,7 +936,13 @@ PANES = {
 
 def settings_page(text):
     match = full(rf"(?:open|show|go to|pull up|take me to|bring up|get to|check)(?: me)?(?: up)? (?:the |my )?(?P<p>{'|'.join(PANES)}) (?:settings?|preferences?|prefs)(?: (?:on|for) (?:my |this |the )?(?:mac|computer|laptop))?", text)
-    match = match or full(r"(?:(?:turn|switch) (?:on|off|back on) (?:my |the )?(?P<p>wi-?fi|bluetooth|do not disturb|focus|notifications?)(?: mode)?|(?:turn|switch) (?:my |the )?(?P<p2>wi-?fi|bluetooth|do not disturb|focus|notifications?)(?: mode)? (?:back )?(?:on|off)|(?:connect|disconnect)(?: me)?(?: to| from)? (?:the |my )?(?P<p3>wi-?fi|bluetooth)|(?:go on |enable |disable )?(?P<p4>do not disturb)(?: mode)?(?: on| off)?)", text)
+    if full(r"(?:(?:turn|switch|shut|bring|make|light|get|raise|lower|dim|brighten|increase|decrease)(?: (?:on|off|up|down))? )?(?:the |my )?(?:keyboard|keys)(?:'s)? ?(?:back ?light(?:s|ing)?|lights?|lighting|brightness|glow)(?: (?:on|off|up|down|brighter|dimmer|back on))*|(?:light|brighten|dim) (?:up )?(?:the |my )?(?:keyboard|keys)(?: (?:up|down))?|make (?:the |my )?(?:keyboard|keys) (?:light up|glow|brighter|dimmer|darker)", text):
+        return "settings", "com.apple.Keyboard-Settings.extension"
+    if full(r"(?:(?:turn|put|switch|go|get|take|set)(?: (?:me|my (?:mac|computer|laptop)|it))?(?: (?:on|off|in|into|to|on to|off of|out of))? |enable |disable |activate |deactivate |start |stop |leave |exit |end )?(?:the |my )?(?:do not disturb|d ?n ?d|focus mode)(?: mode)?(?: (?:on|off|back on|back off))?(?: (?:please|now|for .{2,20}|until .{2,20}))*|(?:turn|switch|put|go|take|get)(?: (?:on|off|in))+ (?:my |the )?focus(?: (?:please|now))*|(?:no|block|pause|silence|mute|stop|hide|kill)(?: all)?(?: (?:my|the|these|those|any|more))* notifications?(?: (?:please|now|for .{2,20}|until .{2,20}))*|(?:turn|switch|shut) off(?: all)? (?:my |the )?notifications?|(?:turn|switch|shut)(?: all)? (?:my |the )?notifications? off", text):
+        return "settings", "com.apple.Focus-Settings.extension"
+    if full(r"(?:unmute|show|allow|let|turn (?:back )?on|get|bring back)(?: me)?(?: all)?(?: (?:my|the|these|those))* notifications?(?: (?:through|again|back|back on|on|please|now))*", text):
+        return "settings", "com.apple.Notifications-Settings.extension"
+    match = match or full(r"(?:(?:turn|switch|shut|put|kill|enable|disable|activate|deactivate|toggle|reset|restart)(?: (?:on|off|back on|back off))? (?:my |the )?(?P<p>wi-?fi|bluetooth|do not disturb|focus|notifications?)(?: mode)?|(?:turn|switch) (?:my |the )?(?P<p2>wi-?fi|bluetooth|do not disturb|focus|notifications?)(?: mode)? (?:back )?(?:on|off)|(?:connect|disconnect)(?: me)?(?: to| from)? (?:the |my )?(?P<p3>wi-?fi|bluetooth)|(?:go on |enable |disable )?(?P<p4>do not disturb)(?: mode)?(?: on| off)?)", text)
     if not match:
         return None
     pane = next(name for name in match.groupdict().values() if name)
@@ -1196,9 +1237,9 @@ def while_talking(text):
 
 
 def aloud(text):
-    if full(rf"(?:(?:always|start|keep|please) )*(?:read(?:ing)?|speak(?:ing)?|say(?:ing)?)(?: me| out)? (?:me )?(?:all (?:of )?)?(?:claude's|your|the) (?:answers|responses|replies|messages)(?: (?:to me|out loud|aloud|out|from now on|automatically|every time))*|(?:talk|speak|answer) (?:back )?(?:to me )?out loud|talk back(?: to me)?|read everything (?:claude|you) says?(?: out loud| to me)*", text) and not full(r"read (?:me )?the (?:messages|replies|answers|responses)", text):
+    if full(rf"(?:(?:always|start|keep|please) )*(?:read(?:ing)?|speak(?:ing)?|say(?:ing)?)(?: me| out)? (?:me )?(?:all (?:of )?)?(?:claude's|your|the) (?:answers|responses|replies|messages)(?: (?:to me|out loud|aloud|out|from now on|automatically|every time))*|(?:talk|speak|answer) (?:back )?(?:to me )?out loud|talk back(?: to me)?|(?:turn|switch) on (?:the )?(?:read(?:ing)?|speak(?:ing)?|talk(?:ing)?) (?:answers )?(?:out loud|aloud|back)|(?:start )?reading (?:answers|replies) (?:out loud|aloud|to me)|read everything (?:claude|you) says?(?: out loud| to me)*", text) and not full(r"read (?:me )?the (?:messages|replies|answers|responses)", text):
         return "read answers", True
-    if full(r"(?:stop|quit|don't|do not|no more) (?:reading|read|speaking|speak|saying) (?:me )?(?:claude's |your |the |any |all (?:of )?(?:the |your )?)?(?:answers|responses|replies|messages)(?: .{0,20})?|(?:stop talking|don't talk|quit talking) back(?: to me)?", text):
+    if full(r"(?:stop|quit|don't|do not|no more) (?:reading|read|speaking|speak|saying) (?:me )?(?:claude's |your |the |any |all (?:of )?(?:the |your )?)?(?:answers|responses|replies|messages)(?: .{0,20})?|(?:stop talking|don't talk|quit talking) back(?: to me)?|(?:turn|switch) off (?:the )?(?:read(?:ing)?|speak(?:ing)?|talk(?:ing)?) (?:answers )?(?:out loud|aloud|back)", text):
         return "read answers", False
     if full(rf"(?:read|say|speak)(?: me)?(?: out loud| out| back)? (?!(?:the|that|his|its) (?:messages?|replies)\b){CLAUDES} {ANSWER}(?: (?:to me|out loud|aloud|for me|back|back to me|out))*|(?:read|tell)(?: me)? what (?:claude|you) (?:just )?(?:said|says|wrote|answered)(?: (?:to me|out loud|aloud|for me))*|what(?:'d| did|'s| does| is)? claude (?:just )?(?:say|said|saying|answer|write|think)(?: back)?|what was (?:claude's|the) (?:answer|response|reply)|(?:did|has) claude (?:answer(?:ed)?|respond(?:ed)?|reply|replied|finish(?:ed)?)(?: yet)?|is claude (?:done|finished)(?: yet)?", text):
         return "read", "claude"
@@ -1346,6 +1387,87 @@ def more_of_your_mac(text):
     return None
 
 
+WRITES = re.compile(r"\bnotes\b|textedit|pages|\bword\b|obsidian|\bmail\b|outlook|mobilesms|messages|stickies|reminders|keynote|numbers|excel|powerpoint|discord|slack|notion|\bbear\b|craft|ulysses|scrivener|drafts", re.I)  # apps you write in
+WRITES_ONLINE = re.compile(r"^https?://(?:docs\.google\.com/(?:document|presentation|spreadsheets)|(?:www\.)?notion\.so|[\w.-]*(?:office|sharepoint|live)\.com/.*(?:doc|word|edit)|mail\.google\.com/.*compose)", re.I)
+TIMES = rf"(?: (?P<n>{NUMBER}|a couple(?: of)?|a few|couple|few) (?:more )?times| (?P<twice>once|twice|thrice))"
+MARKS = {"period": ".", "full stop": ".", "dot": ".", "comma": ",", "question mark": "?", "exclamation point": "!", "exclamation mark": "!", "colon": ":", "semicolon": ";", "semi colon": ";", "dash": " - ", "hyphen": "-", "space": " ", "apostrophe": "'", "quote": '"', "quotation mark": '"', "slash": "/", "percent sign": "%", "dollar sign": "$", "ampersand": "&", "asterisk": "*", "hashtag": "#", "at sign": "@", "open parenthesis": "(", "close parenthesis": ")", "bullet": "\u2022 "}
+LAYOUTS = (  # how it looks: (what you'd call it, the command in Notes' and Pages' menus, the key in Google Docs)
+    (r"(?:a )?(?:bullet(?:ed)?|bullet[ -]?point(?:ed)?)(?: list)?|bullets|bullet points|(?:a )?list of bullets", "bulleted list", "docs bullets"), (r"(?:a )?number(?:ed)? list|numbers|numbered", "numbered list", "docs numbers"), (r"(?:a )?check ?list|checkboxes|check boxes|(?:a )?to-?do list", "checklist", "docs checklist"),
+    (r"(?:a |the )?title", "title", ""), (r"(?:a )?(?:head(?:ing|er|line)|section title)", "heading", "docs heading"), (r"(?:a )?(?:sub ?head(?:ing|er)|sub ?title)", "subheading", "docs subheading"), (r"(?:normal|regular|body|plain)(?: text)?", "body", "docs normal"),
+    (r"all caps|(?:all )?(?:upper ?case|capitals|capital letters|caps)", "make upper case", ""), (r"(?:all )?(?:lower ?case|small letters)", "make lower case", ""), (r"title case|capitalized", "capitalize", ""), (r"centered|in the (?:center|middle)", "center", "docs center"),
+)
+
+
+def how_many(match):
+    said = (match["n"] or match["twice"] or "one").lower()
+    return {"once": 1, "twice": 2, "thrice": 3, "a couple": 2, "a couple of": 2, "couple": 2, "a few": 3, "few": 3}.get(said) or int(number(said) or 1)
+
+
+def writing(text):
+    """Editing where you write: keys pressed more than once, moving line by line, copying part of it, marks, dates and how it looks."""
+    if not FRONT["app"] or CLAUDE_APP.search(FRONT["app"]):
+        return None
+    online = bool(WRITES_ONLINE.search(FRONT["page"]))
+    here = online or not FRONT["page"].startswith("http") and bool(WRITES.search(FRONT["app"]))
+    match = full(rf"(?:press|hit|push|tap|do) (?:the )?(?P<k>enter|return|tab|space ?bar|space|escape|esc|(?:down|up|left|right)(?: arrow)?|backspace|delete)(?: (?:key|button))?{TIMES}", text) or here and full(rf"(?P<k>backspace|undo|redo)(?: (?:it|that))?{TIMES}", text) or here and full(rf"(?:press |hit |push |tap )?(?:the )?(?P<k>backspace|delete)(?: (?:key|button))?(?P<n>)(?P<twice>)", text)
+    if match and 1 <= how_many(match) <= 40:
+        key = match["k"].lower().split()[0]
+        key = {"return": "enter", "spacebar": "space", "esc": "escape", "backspace": "delete letter", "delete": "delete letter"}.get(key, key)
+        if key != "delete letter" or here:
+            return "key", (key, how_many(match)) if how_many(match) > 1 or key == "delete letter" else key
+    match = full(rf"(?P<k>undo|redo) (?:the |my )?last (?:{COUNT} )?(?:things?|changes?|steps?|edits?|ones?)(?: i did)?", text)
+    if match:
+        many = {"couple": 2, "couple of": 2, "few": 3}.get((match["n"] or "").lower()) or int(number(match["n"] or "one") or 1)
+        return "key", (match["k"].lower(), min(many, 40)) if many > 1 else match["k"].lower()
+    if not here:
+        return ("steps", [("key", "select all"), ("key", "copy")]) if full(r"copy (?:everything|all of (?:it|this)|the whole (?:page|thing|article)|all the text)(?: on (?:this|the) page)?", text) else None
+    match = full(rf"(?:go|move|jump|get|take me)(?: (?:back|the cursor|me))* (?P<w>up|down|left|right)(?: (?:{COUNT}|a|one) (?P<t>lines?|rows?|spaces?|characters?|letters?))", text) or full(rf"(?:go|move|jump) (?:to the )?(?P<w>next|previous) (?P<t>line)(?P<n>)", text)
+    if match:
+        many = {"couple": 2, "couple of": 2, "few": 3}.get((match["n"] or "").lower()) or int(number(match["n"] or "one") or 1)
+        way = {"next": "down", "previous": "up"}.get(match["w"].lower(), match["w"].lower())
+        if (way in ("up", "down")) == match["t"].lower().startswith(("line", "row")):
+            return "key", (way, min(many, 60)) if many > 1 else way
+    match = full(r"(?:go|jump|move|get|take me|put the cursor|move the cursor)(?: (?:all the way|back|me|right))*(?: (?:to|at))? (?:the )?(?:very )?(?P<w>end|start|beginning|top|bottom)", text)
+    if match:
+        return "key", "text end" if match["w"].lower() in ("end", "bottom") else "text start"
+    if full(r"(?:delete|erase|remove|get rid of|take out) (?:the |that |my )?last line", text):
+        return "key", "delete line"
+    if full(r"(?:take out|get rid of|lose|drop|remove) (?:the |that |my )?last word", text):
+        return "key", "delete word"
+    match = full(r"(?P<v>copy|cut) (?:(?P<all>everything|all of (?:it|this|that)|the whole thing|it all|all the text|the whole (?:note|page|document|doc|thing))|(?:the |this |that |my )?(?:whole |entire |current |last )?(?P<t>line|paragraph|word))", text)
+    if match:
+        part = ("key", "select all") if match["all"] else ("key", ("select word", 1)) if match["t"].lower() == "word" else ("key", f"select {match['t'].lower()}")
+        return "steps", [part, ("key", match["v"].lower())]
+    if full(r"(?:clear|delete|erase|wipe|remove)(?: out)? (?:it all|all of (?:it|this)|everything|the whole (?:thing|note|document|doc|page)|all the text)", text):
+        return "refuse", "That's everything you've written here, so it's yours to do: say \u201cselect all\u201d, then press Delete."
+    match = full(rf"(?:add|put|type|insert)(?: in)? (?:an? |another |the )?(?P<m>{'|'.join(MARKS)})(?: (?:here|there|at the end|in there|after that|after it))?", text)
+    if match:
+        return "type", MARKS[match["m"].lower()]
+    match = full(rf"(?:make|turn|format|change|set|start|add|insert|create|put|use)(?: (?:{IT}|{THE}(?:text|selection|line|paragraph|list)|all of (?:it|this)))?(?: (?:a|an|in|into|to|as|with))*(?: new)? ?(?P<l>{'|'.join(ask for ask, _, _ in LAYOUTS)})(?: (?:please|here|for me|with (?:it|this|that)))*", text) or full(rf"(?P<c>capitali[sz]e|cent(?:er|re)|uppercase|lowercase) (?:{IT}|{THE}(?:text|selection|line|title|word)|all of (?:it|this))(?P<l>)", text)
+    if match:
+        said = {"cap": "capitalized", "cen": "centered", "upp": "uppercase", "low": "lowercase"}[match["c"].lower()[:3]] if match.groupdict().get("c") else match["l"]
+        _, name, key = next(one for one in LAYOUTS if full(one[0], said))
+        if online and "docs.google.com/document" in FRONT["page"]:
+            return ("key", key) if key else None
+        return ("menu", ("", name)) if not online else None
+    return None
+
+
+NOW = re.compile(r"(?:type|insert|put|write|enter|add)(?: in| down)? (?:the |today's |current |in the |in today's )*(?P<w>date|time)(?: and (?:the )?(?P<w2>date|time))?(?: (?:here|there|right here|in here|in there|for me|now|at the (?:top|end)))*", re.I)
+
+
+def the_date(text):
+    """"Type today's date" types it out, wherever the cursor is."""
+    match = NOW.fullmatch(text) if FRONT["app"] else None
+    if not match:
+        return None
+    now = datetime.now()
+    each = {"date": f"{now:%B} {now.day}, {now.year}", "time": f"{now.hour % 12 or 12}:{now:%M} {'AM' if now.hour < 12 else 'PM'}"}
+    words = "type", " ".join(each[part.lower()] for part in (match["w"], match["w2"]) if part)
+    place = re.search(r"at the (top|end)\b", text, re.I)
+    return ("steps", [("key", "text start" if place[1].lower() == "top" else "text end"), words]) if place and not CLAUDE_APP.search(FRONT["app"]) else words
+
+
 def moving_the_cursor(text):
     """"Go to the end of the line", "delete the last three words". Only where you can type."""
     if not FRONT["app"] or CLAUDE_APP.search(FRONT["app"]):
@@ -1444,7 +1566,7 @@ def control(text, apps=lambda name: None, by_name=False):
         return look
     import everyday  # it needs this file too
 
-    for part in (practice, staying_awake, while_talking, answers_shown, more_of_your_mac, sound, playing, scrolling, browser, aloud, screenshots, timers, reminders, lambda text: everyday.wants(text, apps), system, settings_page, notes, new_folder, files, answers, typing, moving_the_cursor, keys, pressing):
+    for part in (practice, staying_awake, while_talking, answers_shown, more_of_your_mac, the_date, writing, sound, playing, scrolling, browser, aloud, screenshots, timers, reminders, lambda text: everyday.wants(text, apps), system, settings_page, notes, new_folder, files, answers, typing, moving_the_cursor, keys, pressing):
         found = part(text)
         if found:
             return found
@@ -1456,7 +1578,7 @@ OTHER_WAY = re.compile(r"^(?:(?:ok|okay|no|whoa|oops)[\s,]+)*(?:too much|too far
 # With Claude's chat in front, "make it bigger" and "put it on the left" are about what the two of you are working on, unless you name something on your Mac.
 ON_YOUR_MAC = re.compile(
     r"\b(?:volume|sound|audio|music|songs?|tracks?|videos?|movie|show|podcast|playlist|windows?|(?<!full )screen|display|desktop|brightness|mac|macbook|computer|laptop|tabs?|page|website|safari|browser|youtube|spotify|netflix|apps?|captions|subtitles|speed|mode on|turn on|switch to|seconds?|minutes?|scroll|"
-    r"numbers|screenshot|battery|timer|alarm|link|url|louder|quieter|reading|reload|refresh the|bookmark|caffein\w+)\b", re.I)
+    r"(?:bright|dark|dim) on (?:here|this)|disturb|notifications?|focus mode|numbers|screenshot|battery|timer|alarm|link|url|louder|quieter|reading|reload|refresh the|bookmark|caffein\w+)\b", re.I)
 
 
 def about_the_chat(text, found):
@@ -1471,15 +1593,21 @@ REPEATS = {"scroll", "volume", "video", "brightness", "browser", "media"}
 
 def again(text, last):
     """"More", "again", "too far": the last thing you did, once more or a bit the other way."""
+    text = text.strip(" ,.?!")
+    if last and opposite(last) == ("bring back", None) and full(r"(?:(?:no|wait|ok|okay|actually|now|oops)[\s,]+)*(?:(?:bring|put|get) (?:it|that|them|everything)(?: right)? back(?: up)?|(?:bring|put) (?:it|that|them) up again|(?:show|open) (?:me )?(?:it|that|them) again|undo(?: (?:it|that))?|come back|i (?:need|want) (?:it|that|them) back)", text):
+        return "bring back", None
     if not last or last[0] not in REPEATS:
         return None
     kind, value = last
-    text = text.strip(" ,.?!")
     if kind == "scroll" and value[1] in ("slowly", "faster", "slower"):
         pace = full(r"(?:(?:go|scroll|make it|a (?:little|bit)|a little bit|even|way|that's too|too|much) )*(?P<p>faster|slower|slow|fast)(?: please)?|(?:speed|slow) (?:it )?(?:up|down)", text)
         if pace:
             quicker = re.search(r"\bfaster\b|\btoo slow\b|speed", text, re.I)
             return "scroll", (value[0], "faster" if quicker else "slower")
+    far = full(r"(?:(?:no|ok|okay|and|now|keep going)[\s,]+)*(?:all the way|as (?:far|high|low|loud|quiet) as it goes)(?: (?P<w>up|down))?", text)
+    if far and kind in ("volume", "scroll", "brightness"):
+        up = (far["w"] or "").lower() == "up" if far["w"] else value[0] == "up" if kind == "scroll" else (value if kind == "brightness" else value[1]) > 0
+        return kind, ("up" if up else "down", "end") if kind == "scroll" else (16 if up else -14) if kind == "brightness" else ("set", 100 if up else 0)
     if AGAIN.match(text):
         if kind == "browser" and not str(value).startswith("zoom") or kind == "volume" and value[0] != "by" or kind == "video" and value[0] not in ("skip", "speed") or kind == "media" and value not in ("next", "previous"):
             return None
@@ -1494,6 +1622,8 @@ def again(text, last):
 
 def opposite(action):
     kind, value = action
+    if kind in ("hide", "desktop") or kind == "window" and value[0] == "minimize":
+        return "bring back", None
     if kind == "scroll":
         return kind, ("up" if value[0] == "down" else "down", value[1])
     if kind == "volume" and value[0] == "by" or kind == "video" and value[0] in ("skip", "speed"):

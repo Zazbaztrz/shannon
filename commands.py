@@ -279,6 +279,16 @@ def one_company(plain):
     return companies.BY_STOCK.get(plain) or companies.BY_THEME.get(plain) or companies.BY_FUND.get(plain)
 
 
+LETTERS_AND = re.compile(r"(?<![\w&'])((?:[A-Z][\s,.\-]{0,2}){1,3}(?:and |& ?)[A-Z])(?![\w&'])")
+
+
+def with_an_and(letters):
+    """The company for "P, J, and E" or "A, T and T": letters with an "and" in them are one name, not three charts."""
+    heard = aloud(re.sub(r"[,.\-]", " ", letters.replace("&", " and ")))
+    away, name = min((min(sounds.distance(a, b, 99) / max(len(a), len(b), 1) for a in heard for b in aloud(said)), name) for name, said in SAID_ALOUD.items() if " and " in said)
+    return one_market(name) if away <= 0.25 else None
+
+
 def read_chart(text, guess=True):
     """Returns (symbols, timeframe, the words we don't recognize)."""
     if re.search(r"\bzoom (?:in|out)\b", text, re.I):
@@ -312,6 +322,11 @@ def read_chart(text, guess=True):
                     plain = plain.replace(f" {name} ", " | ")
         if found:
             break
+    letters = None if found else LETTERS_AND.search(text)
+    if letters:
+        named = with_an_and(letters[1])
+        if named or len(re.findall(r"[A-Z]", letters[1])) > 2:
+            return [named] if named else [], frame and interval(frame), [] if named else norm(letters[1]).split()
     if not found:
         found = [(text.index(t), TICKERS.get(t, t)) for t in re.findall(r"\b[A-Z]{1,5}\b", text) if t not in NOT_TICKERS and (t in TICKERS or t not in companies.ACRONYMS)]
         plain = " ".join(w for w in plain.split() if w.upper() not in {t for t in re.findall(r"\b[A-Z]{1,5}\b", text)} or w.upper() in NOT_TICKERS)
@@ -762,7 +777,14 @@ def next_chart(text, now=False):
             return None
         if age > 15 * 60 and not match["chart"]:  # "make it gold" could be about anything
             return None
-        symbols, frame, extra = read_chart(match["rest"], guess=bool(match["chart"]))
+        symbols, frame, extra = read_chart(match["rest"], guess=False)
+        whole = match["chart"] and re.search(r"\b(?:to|into|say|show|show me) (?P<n>.+)$", text[match.end("chart"):], re.I) or match["chart"] and match
+        if whole and (extra or not symbols and not frame or re.match(r"on ", whole.groupdict().get("n") or "", re.I)):  # "switch the chart to Duolingo", "... to ON Semiconductor"
+            known = company_chart(whole.groupdict().get("n") or match["rest"], strict=True, usual=LAST.get("frame") if age < 15 * 60 else None)
+            if known:
+                return known
+        if match["chart"] and (extra or not symbols and not frame):
+            symbols, frame, extra = read_chart(match["rest"], guess=True)
     elif len(text.split()) <= 6 and (age < 60 or on_charts()):  # just a name: "MCL", or "now IonQ"
         guess = now or (age < 60 and LAST.get("symbol") is None)
         name = re.sub(r"^(?:of|for|the|a)\s+", "", text, flags=re.I)
@@ -793,6 +815,9 @@ def joined(text):
         if len(both) >= 6 and first.isalpha() and second.isalpha() and both in companies.BY_STOCK and companies.BY_STOCK[both] in companies.WELL_KNOWN and norm(f"{first} {second}") not in SYMBOLS and norm(f"{first} {second}") not in companies.BY_STOCK:
             return " ".join([*words[:i], first + second, *words[i + 2:]])
     return text
+
+
+HOW_IT_LOOKS = re.compile(r"\b(?:dark|light|black|white|red|green|blue|grey|gray|big(?:ger)?|small(?:er)?|wider?|tall(?:er)?|short(?:er)?|clean(?:er)?|simpler?|better|nicer|prettier|clearer|readable|interactive)\W*$", re.I)  # "make the chart bigger" is about a chart that's there already
 
 
 def chart(rest, asked):
@@ -840,7 +865,7 @@ def chart(rest, asked):
         return close
     if asked and symbols and all(len(w) <= 3 for w in extra) and len(extra) <= 2:
         return open_charts(symbols, frame)  # "the hourly yon gold futures chart"
-    if not symbols and len(extra) <= 1 and (asked or named) and not PERSONAL.search(rest) and not re.search(r"\b(?:in|to|into|on|for) (?:the|this|that|our|a) (?!tradingview|chart|screen)\w+$", rest, re.I):
+    if not symbols and len(extra) <= 1 and (asked or named) and not HOW_IT_LOOKS.search(rest) and not PERSONAL.search(rest) and not re.search(r"\b(?:in|to|into|on|for) (?:the|this|that|our|a) (?!tradingview|chart|screen)\w+$", rest, re.I):
         # Just "pull up a chart", or a name it didn't catch: open TradingView, then say the name.
         return open_charts([], frame)  # just "pull up a chart"
     if named and symbols:
@@ -956,9 +981,101 @@ TAB_ABOUT = re.compile(
 DESCRIBED = r"(?:'s)?(?: (?:youtube|profile|channel|search|google|main|home|pictures?|photos?|pics?|page|videos?|results?|website|site|on it|open|up))+$|'s$"
 
 
+SHUT = r"(?:close(?:d)?|shut|exit|get rid of|x out|kill|clear|lose|drop)(?: out)?(?: of)?"
+A_TAB = r"(?:tabs?|pages?|windows?|ones?)"
+OF_THIS = r"(?: (?:of|from) (?:this|it|me|here|this (?:one|tab|page)|the (?:current|one i'm on)(?: (?:one|tab|page))?))?"
+WHICH_TO_CLOSE = {name: re.compile(ask, re.I) for name, ask in {
+    "ends": rf"{SHUT} (?:the |my )?(?P<end>first|last|left ?most|right ?most) (?P<many>\d+|two|three|four|five|six|seven|eight|nine|ten|couple(?: of)?|few) (?:open )?{A_TAB}",
+    "number": rf"{SHUT} (?:(?:the |my |that )?(?P<nth>first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|1st|2nd|3rd|\dth) {A_TAB}|(?:the )?tabs? (?:number )?(?P<num>\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?: and (?:tab )?(?P<num2>\d+|two|three|four|five|six|seven|eight|nine|ten))?)",
+    "edge": rf"{SHUT} (?:the |my )?(?P<end>right ?most|left ?most|furthest right|furthest left|(?:very )?last|very first) {A_TAB}",
+    "some": rf"{SHUT} (?:the |my )?(?P<one>first|second|third|fourth|fifth|sixth)(?: {A_TAB})?,? and (?:the |my )?(?P<two>second|third|fourth|fifth|sixth|seventh)(?: {A_TAB})?",
+    "far": rf"{SHUT} (?:the |my )?{A_TAB} (?:(?:that's|that is|which is|all the way|way) )*(?:on|to|at) (?:the )?(?P<end>(?:far |very )?(?:right|left)|(?:very )?(?:end|beginning|start))(?: (?:hand )?(?:side|end))?",
+    "side": rf"{SHUT} (?:(?:all|every(?:thing)?|any(?:thing)?)(?: of)? ?)?(?:the |my |other )*(?P<t>{A_TAB})? ?(?:(?:that's|that are|that is|which are) )?(?:to|on) (?:the |my )?(?P<side>right|left)(?: (?:hand )?side)?{OF_THIS}",
+    "beside": rf"{SHUT} (?:the )?(?:(?P<w>next|previous|prior|following) {A_TAB}(?: over)?|{A_TAB} (?P<w2>next to|beside|after|before|right after|right before) (?:this|it)(?: (?:one|tab|page))?)",
+    "but": rf"{SHUT} (?:all|every(?:thing| ?(?:one|tab|page))?)(?: (?:of |the |my |other |open |safari )*(?:{A_TAB}|others?))?(?: (?:that are|that aren't|which are))? (?:but|except(?: for)?|besides|other than|apart from|aside from|that (?:isn't|aren't|is not|are not)) (?:for )?(?:the |my )?(?P<keep>.+?)",
+    "both": rf"{SHUT} (?:both )?(?:the |my )?(?P<a>.+?)(?: {A_TAB})? and (?:the |my )?(?P<b>.+?)(?P<t> {A_TAB})?",
+    "chart": rf"{SHUT} (?:the |my |this |that )(?:(?:trading ?view|stock) )?chart(?: {A_TAB})?",
+    "charts": rf"{SHUT} (?:all |both )?(?:of )?(?:the |my |these |those )?(?:(?:trading ?view|stock) )?charts",
+    "mail": rf"{SHUT} (?:the |my )?(?:e-?mails?|inbox)(?: {A_TAB})?",
+    "results": rf"{SHUT} (?:the |my |this |that |these )?(?:google |youtube )?search(?: (?:results?|page))*(?: {A_TAB})?",
+    "a chart": rf"{SHUT} (?:the |my |this |that )?(?P<s>.+?)(?:'s)? chart(?: {A_TAB})?",
+    "article": rf"{SHUT} (?:the|this|that) (?:news |blog )?(?:article|story|post|site|website|web ?page|web ?site)",
+    "video": rf"{SHUT} (?:the |my |this |that )?(?:youtube )?video(?: {A_TAB})?",
+}.items()}
+
+
+def tab_names(name):
+    """What to look for in a tab's title or address, for a name you said: "YouTube" -> ["youtube.com"]."""
+    if norm(re.sub(rf" {A_TAB}$", "", name, flags=re.I)) in ("", "this", "it", "current", "the current", "one i'm on", "the one i'm on"):
+        return None
+    found = switch_tab(f"go to the {re.sub(rf' {A_TAB}$', '', name.strip(), flags=re.I)} tab")
+    return found[1][1] if found and found[0] == "tab" and found[1][0] == "find" and found[1][1] else None
+
+
+def tabs_to_close(text):
+    """Which tabs you mean by their place, by what's in them, or by what to keep: "close the first two tabs", "close all the tabs but YouTube"."""
+    said = tidy(own_words(text))
+    found = {name: match for name, match in ((name, ask.fullmatch(said)) for name, ask in WHICH_TO_CLOSE.items()) if match}
+    count = {**NUMBERS, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "couple": 2, "couple of": 2, "few": 3}
+
+    def number(word):
+        word = word.lower()
+        return ORDINALS.get(word) or count.get(word) or int(re.sub(r"\D", "", word) or 0)
+
+    if "ends" in found:
+        return "close tabs", ("first" if re.match(r"first|left", found["ends"]["end"], re.I) else "last", number(found["ends"]["many"]))
+    if "edge" in found:
+        end = found["edge"]["end"].lower()
+        if end == "last" and OPENED and time.time() - OPENED[-1][0] < 5 * 60:
+            return None  # the one that was just opened
+        return "close tabs", ("first" if "left" in end or "first" in end else "last", 1)
+    if "some" in found:
+        return "close tabs", ("numbers", (number(found["some"]["one"]), number(found["some"]["two"])))
+    if "number" in found:
+        match = found["number"]
+        return "close tabs", ("numbers", tuple(number(match[part]) for part in ("nth", "num", "num2") if match[part]))
+    if "far" in found and not re.fullmatch(r"right|left", found["far"]["end"], re.I):
+        return "close tabs", ("first" if re.search(r"left|beginning|start", found["far"]["end"], re.I) else "last", 1)
+    if "side" in found:
+        match = found["side"]
+        return "close tabs", (match["side"].lower(), 1 if re.fullmatch(r"tab|page|window|one", match["t"] or "", re.I) else 0)
+    if "beside" in found:
+        return "close tabs", ("right" if re.search(r"next|following|beside|after", found["beside"]["w"] or found["beside"]["w2"], re.I) else "left", 1)
+    if "but" in found:
+        keep = [tab_names(each) for each in re.split(r",? and (?:the |my )?|, ", found["but"]["keep"])]
+        return ("close tabs", ("but", tuple(look for looks in keep for look in looks))) if all(keep) else None
+    if "both" in found:
+        one, other = found["both"]["a"], found["both"]["b"]
+        if all(app_named(each) or simple_name(each) in SITES for each in (one, other)) and any(app_named(each) for each in (one, other)):  # "close Spotify and YouTube"
+            each = [one_of_them for one_of_them in (globals()["one"](f"close {name}") for name in (one, other)) if one_of_them]
+            return ("steps", each) if len(each) == 2 else None
+        sites = all(simple_name(each) in SITES for each in (one, other))
+        looks = [tab_names(each) for each in (one, other)] if sites or found["both"]["t"] and max(len(one.split()), len(other.split())) <= 5 and not re.search(rf"\b(?:{NEXT_STEP}|then|open|go|pull)\b", other, re.I) else [None]
+        return ("close tabs", ("each", tuple(tuple(each) for each in looks))) if all(looks) and not (app_named(one) or app_named(other)) else None
+    if "chart" in found:
+        return "close tabs", ("each", (("tradingview.com",),))
+    if "charts" in found:
+        return "close", ("tradingview.com", 0, "tradingview")
+    if "mail" in found:
+        return "close tabs", ("each", (("mail.google.com", "outlook.live.com", "outlook.office"),))
+    if "results" in found:
+        return "close tabs", ("each", (("google.com/search", "youtube.com/results"),))
+    if "a chart" in found:
+        looks = one_market(found["a chart"]["s"]) and tab_names(f"{found['a chart']['s']} chart")
+        return ("close tabs", ("each", (tuple(looks),))) if looks else None
+    if "article" in found and controls.FRONT["page"].startswith("http"):
+        return "close", ("", 1, "current")
+    if "video" in found and not re.search(r"\bwindow", said, re.I):
+        return "close tabs", ("each", (("youtube.com/watch", "youtube.com/shorts", "netflix.com/watch", "vimeo.com", "twitch.tv"),))
+    return None
+
+
 def close_tabs(text):
     """"Close the two YouTube tabs" -> (what to look for, how many at most or 0 for all, name)."""
     text = re.sub(r"\s+(?:in|on) (?:safari|(?:the|my) browser)\b", "", text, flags=re.I)
+    placed = tabs_to_close(text) if CAN_CLOSE and re.match(SHUT, own_words(text), re.I) else None
+    if placed:
+        return placed
     about = TAB_ABOUT.match(text)
     if about and not re.match(r"(?:i|we|you)\b", about["s"], re.I):  # "the tab on MrBeast's profile picture"
         subject = re.sub(DESCRIBED, "", tidy(JUST_OPENED.sub("", about["s"])), flags=re.I)
@@ -1215,13 +1332,68 @@ def in_browser(rest):
 # ---------------------------------------------------------------- putting it together
 
 
+YOUR_LINES = Path(__file__).resolve().parent / "my_voice_list.txt"
+MY_VOICE = re.compile(  # "Chandler in my voice", "Shannon learned my voice": the name and the word after it ran together
+    r"^\W*(?:(?:hey|hi|ok|okay|yo)[\s,]+)?(?:sh?[aeo]nn?[aoei]?n?|ch?ann?[aeo]n|chan[dn]?ler|chanel+e?|channel|channing|sean|shawn|shane|sharon|jann?[aio]?n?|jenin|cannon|shaman|shining|shannon'?s)[\s,]+"
+    r"(?:(?P<test>(?:and )?(?:test|tests|tested|text|check|checked|taste))|(?:and |in |on )?(?:learn|learns|learned|learning|learnt|lend|loan|lorn|lauren|earn|burn|turn|in|and|on|let|line|run))[\s,]+my (?:voice|voices|boys?|choice)\W*$", re.I)
+
+
+@lru_cache(maxsize=2)
+def names_of_yours(changed):
+    """[(the name, the ways it sounds)] from my_voice_list.txt: "Pinehurst", "Marblehead"."""
+    found = []
+    for line in YOUR_LINES.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        for match in re.finditer(r"(?<=\S )(?-i:[A-Z][\w'&-]*(?: [A-Z][\w'&-]*)*)|^(?!(?:where|what|how|who|when|go|find|open|text|email|call|pull|show|put|look|search|book|play|ask|directions?)\b)(?-i:[A-Z][\w'&-]*(?: [A-Z][\w'&-]*)+)$", line.strip(" .?!"), re.I):
+            name = match.group()
+            if (len(name.split()) > 1 or len(name) >= 6 and not real_words(name)) and not re.search(r"\d", name) and norm(name) not in SYMBOLS and norm(name) not in SITES and norm(name) not in APPS:
+                found.append((name, aloud(name)))
+    return list(dict.fromkeys(found))
+
+
+def spelled_your_way(text):
+    """"Directions to stone of fairy" -> "Directions to Pebble Beach": a name from my_voice_list.txt, when something sounds just like it."""
+    try:
+        names = names_of_yours(YOUR_LINES.stat().st_mtime_ns)
+    except OSError:
+        return text
+    words = list(re.finditer(r"[\w'&-]+", text))
+    if not names or not 2 <= len(words) <= 40:
+        return text
+    for name, ways in names:
+        if name.lower() in text.lower():
+            continue
+        size, best = len(name.split()), None
+        for count in range(max(1, size - 1), size + 3):
+            for i in range(len(words) - count + 1):
+                start, end = words[i].start(), words[i + count - 1].end()
+                said = text[start:end]
+                if len(said) < 5 or re.search(r"\d|[.?!,]", said) or re.match(r"(?:the|a|an|to|in|on|at|of|for|is|it|near|by|and)\b", said, re.I):
+                    continue
+                away = min(sounds.distance(a, b, 0.2 * max(len(a), len(b), 1)) / max(len(a), len(b), 1) for a in aloud(said) for b in ways)
+                odd = any(not real_words(word) and word.lower().strip("'s") not in vocab.FIRST_NAMES for word in said.split())
+                if (away <= 0.1 or away <= 0.17 and odd) and not shopping.a_real_place(said) and not re.fullmatch(outings.CITIES, said, re.I) and (best is None or (away, -len(said)) < best[:2]):
+                    best = away, -len(said), start, end
+        if best:
+            text = text[: best[2]] + name + text[best[3] :]
+            words = list(re.finditer(r"[\w'&-]+", text))
+    return text
+
+
 def fix_words(text):
+    ran_together = MY_VOICE.match(text)
+    if ran_together:
+        return f"Shannon, {'test' if ran_together['test'] else 'learn'} my voice"
+    text = re.sub(r"\b(e)-(mail)", r"\1\2", text, flags=re.I)
+    text = re.sub(r"^((?:hey |okay |ok )?(?:shannon[\s,]+)?)do not disturb(?: mode)?(?: (on|off))?(?=[\s.!,]*(?:please)?[\s.!]*$)", lambda match: f"{match[1]}turn {(match[2] or 'on').lower()} do not disturb", text, flags=re.I)  # "do not" usually means don't
     text = re.sub(r"^Open(?=[A-Z][a-z])(?!Table|Sea|Door|Office|Source|Weather|Claw|Secrets|Evidence)", "Open ", text)  # "OpenGmail"
     text = re.sub(r"^show media (?=\S)", "Show me the ", text, flags=re.I)
+    text = re.sub(r"\b((?:show|give|get) me|pull up|bring up|open(?: up)?|let me see) (?:your|yet|you're|her) (chart|graph) (of|for)\b", r"\1 a \2 \3", text, flags=re.I)  # "a" is a short word
     text = re.sub(r"\bC ?(?:&|and|N) ?B[.,]? see\b", "CNBC", text, flags=re.I)
     for heard, meant in FIXES:
         text = heard.sub(meant, text)
-    return lessons.put_right(text)
+    return lessons.put_right(spelled_your_way(text))
 
 
 SCRATCH = re.compile(
@@ -1332,11 +1504,32 @@ WHICH_TAB = [re.compile(ask, re.I) for ask in (  # "find that tab with the Serie
 )]
 
 
+def back_to_it(text):
+    """"Bring the MrBeast video back up" and "show me the YouTube one" -> "go back to ..."."""
+    text = re.sub(r"^((?:please |can you |could you )*)(?:bring|pull|get|put|throw) (?P<x>(?:the|my|that|our) (?!(?:tab|page|window|one|thing|last|closed|volume|sound|audio|brightness|music|windows)\b)\S.*?) back(?: up)?(?: (?:again|please|for me))*$", r"\1go back to \g<x>", text, flags=re.I)
+    one = re.match(rf"^{SWITCH} (?:the |my |that )(?P<s>{ANY_SITE}|tradingview) one$", text, re.I)
+    return f"go back to the {one['s']} tab" if one else text
+
+
 def switch_tab(text):
     """"Go back to the YouTube tab" -> ("find", what to look for, page to open if it's not there)."""
+    if re.search(r"\b(?:charts?|graphs?) (?:of|for) (?:the )?(?:pages?|tabs?|windows?)\W*$", text, re.I):
+        return None  # Paychex, heard as "a chart of pages"
     if not CAN_SWITCH:
         return None
-    text = tidy(re.sub(r"\s+(?:in|on) (?:safari|(?:the|my) browser)\b", "", text, flags=re.I))
+    text = back_to_it(tidy(re.sub(r"\s+(?:in|on) (?:safari|(?:the|my) browser)\b", "", text, flags=re.I)))
+    over = re.fullmatch(rf"(?:{SWITCH}|scoot|tab)(?: over)? (?P<n>\d|two|three|four|five|six|a couple(?: of)?) {TAB}(?: (?:over|down|up))?(?: to the)?(?: (?P<w>left|right|back|forward|ahead))?|(?:{SWITCH}|scoot|tab)(?: over)? (?:to the )?(?P<w2>left|right) (?P<n2>\d|two|three|four|five|six|a couple(?: of)?) {TAB}", text, re.I)
+    if over:
+        many = {**NUMBERS, "a couple": 2, "a couple of": 2}.get((over["n"] or over["n2"]).lower()) or int(re.sub(r"\D", "", over["n"] or over["n2"]) or 0)
+        return "tab", (f"over:{-many if (over['w'] or over['w2'] or '').lower() in ('left', 'back') or re.search(r'^go back|^back', text, re.I) else many}", [], None)
+    near = re.fullmatch(rf"(?:{SWITCH} )?(?:the )?(?:tab|one|page) (?:(?:that's|that is|which is|right|just) )*(?P<w>next to|beside|after|before|to the (?:left|right) of|left of|right of) (?:this|it|me)(?: (?:one|tab|page))?", text, re.I)
+    if near and re.search(r"\btab\b", text, re.I):
+        return "tab", ("previous" if re.search(r"left|before", near["w"], re.I) else "next", [], None)
+    if re.fullmatch(r"(?:(?:go|switch|flip|jump|hop|head|take me|bring me|get me)(?: right)?(?: back)?(?: over)? to|back to|return to) (?:the |my |that )(?:youtube )?video(?: (?:i was watching|we were watching|again|please))*", text, re.I):
+        return "tab", ("find", ["youtube.com/watch", "youtube.com/shorts"], SITES["youtube"])
+    end = re.fullmatch(rf"(?:{SWITCH} )?(?:the )?(?:(?P<w>right ?most|left ?most|furthest right|furthest left|very last|very first) {TAB}|{TAB} (?:(?:that's|that is|all the way|way) )*(?:on|to|at) (?:the )?(?P<w2>(?:far |very )(?:right|left|end|beginning)|end|beginning|(?<=all the way to the )(?:right|left))(?: (?:side|end))?)", text, re.I)
+    if end:
+        return "tab", ("1" if re.search(r"left|first|beginning", end["w"] or end["w2"], re.I) else "end", [], None)
     looking_for = next((match for match in (pattern.fullmatch(text) for pattern in WHICH_TAB) if match), None)
     if looking_for:
         text = f"go to the {re.sub(r' (?:thing|stuff|one|page|site|website)$', '', looking_for['s'], flags=re.I)} tab"
@@ -1388,7 +1581,9 @@ def switch_tab(text):
     if not match:  # "go back to YouTube": no "tab", but "back" says it's already open
         match = re.match(rf"^(?:(?:go|switch|flip|jump|hop|head|take me|bring me|get me)(?: right)? back(?: over)? (?:on ?to|to|on)|back to|return to) (?:the |my )?(?P<s>.+)$", text, re.I)
         if match and simple_name(match["s"]) not in SITES and not re.fullmatch(r"(?:tradingview )?charts?", match["s"], re.I):
-            return None
+            again = one_market(match["s"]) if len(match["s"].split()) <= 3 and re.match(r"[A-Z]", match["s"]) and norm(match["s"]) not in EVERYDAY else None  # "go back to IonQ"
+            if not again:
+                return None
     if not match:
         return None
     if len(match["s"].split()) > 7 and not re.search(r"\b(?:tab|window)\b", text, re.I) or re.match(r"give (?!me\b)", text, re.I):  # "give five tips for an effective landing page"
@@ -1634,7 +1829,7 @@ def do_on_mac(text, by_name):
         home = urlparse(controls.FRONT["page"]).netloc.replace("www.", "")
         site = next((s for s, base in SITE_SEARCH.items() if urlparse(base).netloc.replace("www.", "") == home and "site%3A" not in base), None)
         return "url", search_site(site, on_this_site["q"]) if site else google(f"site:{home} {on_this_site['q']}")
-    found = controls.again(text, recent) or controls.control(text, app_named, by_name) or understood(text, by_name, 0.9)
+    found = controls.again(text, recent) or everyday.reminder_for_the_open(controls.control(text, app_named, by_name), text) or understood(text, by_name, 0.9)
     if found and not by_name and controls.about_the_chat(text, found):
         return None
     if found and found[0] == "type":  # "type candles into Chewy" is a search there, and "type in Netflix" opens it
@@ -2188,6 +2383,9 @@ def exactly(text):
     action = told_not_to(text)
     if action is not False:
         return action, True
+    placed = CAN_CONTROL and CAN_CLOSE and tabs_to_close(text)
+    if placed:
+        return placed, False
     return CAN_CONTROL and (corrected(text) or everyday.later(text) or several(text) or with_the_picture(steps(text))) or one(text) or None, False
 
 
@@ -2445,7 +2643,7 @@ def told_not_to(text):
     said = own_words(even_out(text))
     said = re.sub(r"\b(don't|do not)$", r"\1 do that", said, flags=re.I) if len(said.split()) <= 4 else said  # just "Don't!"
     match = NOT_TO.match(said)
-    if not match or CAN_CONTROL and any(part(said) for part in (controls.staying_awake, controls.while_talking, controls.answers_shown, controls.aloud)) or re.search(r"\bwhen(?:ever)? (?:i|my (?:mac|computer|laptop)) (?:log|sign|start|turn|boot|restart)|\bat (?:login|startup|boot)\b", said, re.I):
+    if not match or re.match(r"do not disturb\b|i (?:didn't|did not) mean to close (?:that|this|it|the)\b", said, re.I) or CAN_CONTROL and any(part(said) for part in (controls.staying_awake, controls.while_talking, controls.answers_shown, controls.aloud)) or re.search(r"\bwhen(?:ever)? (?:i|my (?:mac|computer|laptop)) (?:log|sign|start|turn|boot|restart)|\bat (?:login|startup|boot)\b", said, re.I):
         return False
     by_name = bool(BY_NAME.match(text))
     if CAN_CONTROL and controls.CLAUDE_APP.search(controls.FRONT["app"]) and not by_name and not controls.ON_YOUR_MAC.search(said):
@@ -2529,7 +2727,7 @@ def near_commands(guesses, most=24):
     return [(away, phrase.replace("0", number)) for away, phrase in ranked for number in (numbers if "0" in phrase else [""])]
 
 
-A_CHART = re.compile(r"\b(?:charts?|graphs?|stocks?|ticker|candles?|on the (?:\d+|five|fifteen|one|hourly|daily|weekly|four)\b)", re.I)
+A_CHART = re.compile(r"\b(?:charts?|graphs?|stocks?|ticker|candles?|on trading ?view|(?:chat|shot|trap|start|chart?|chard|cart|charge|chance|choice|shard|sharp|short|chartered) (?:of|for|at)|on the (?:\d+|five|fifteen|one|hourly|daily|weekly|four)\b)", re.I)
 TO_A_CHART = ("Now {}", "Make it {}", "Switch it to {}", "Go to {}", "Show me {}", "Let me see {}", "Pull up {}", "What about {}", "Pull up a chart of {}", "Pull up {} on the 5 minute")
 SPELLED = """AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO ORCL NFLX AMD INTC MU QCOM TXN CRM ADBE IBM CSCO ARM SMCI DELL MRVL AMAT LRCX KLAC ASML TSM PLTR SNOW CRWD PANW NET DDOG ZS SHOP UBER LYFT ABNB DASH RBLX COIN HOOD SOFI PYPL MSTR MARA RIOT
 JPM BAC WFC GS MS MA AXP KO PEP MCD SBUX NKE DIS WMT COST TGT HD CVS UNH LLY JNJ PFE MRNA NVO ABBV MRK XOM CVX OXY CAT DE GE BA LMT RTX GM RIVN LCID NIO BABA SNAP PINS SPOT RDDT DKNG GME AMC CVNA AFRM UPST CHWY PLUG ENPH FSLR CCL NCLH RCL DAL UAL AAL VZ TMUS
@@ -2582,7 +2780,66 @@ def spelled_phrases(guesses):
     return [(way.format(name), TICKERS.get(name, name)) for way in ways_heard(guesses) for name in SPELLED]
 
 
+A_NAMED_CHART = re.compile(  # what comes before a company, its name, and what comes after
+    r"^(?P<a>.*?\b(?P<c>charts?|graphs?|chat|shot|trap|start|char|chard|cart|charge|chance|choice|shard|sharp|short|chartered) (?:of|for|on|from|at) (?:the )?)(?P<n>\S.*?)(?P<z>(?: on trading ?view)?[.?!,]*)$"
+    r"|^(?P<a2>(?:.*\b(?:up|me|see|open|now|it|to|about|at) )?(?:the |a )?)(?P<n2>\S.*?)(?P<z2>(?: (?:in|of the|and|on the))? (?:charts?|chop|chat|on trading ?view)[.?!,]*)$", re.I)
+WAYS_TO_A_CHART = ("Pull up a chart of {}", "Show me a chart of {}", "Open the chart for {}", "Let me see the {} chart", "Pull up {} on TradingView")
+SAID_ALOUD = {"3M": "three em", "L3Harris": "ell three harris", "AT&T": "A T and T", "PG&E": "P G and E", "M&T Bank": "M and T bank", "S&P Global": "S and P global", "C.H. Robinson": "C H robinson", "J.B. Hunt": "J B hunt", "D. R. Horton": "D R horton", "A. O. Smith": "A O smith"}
+
+
+@lru_cache(maxsize=1)
+def big_ones():
+    """[(the ways it sounds, its name, its ticker)] for the biggest companies."""
+    found = [(name, one_market(name)) for name in companies.BIG]
+    return [(aloud(SAID_ALOUD.get(name, name)), name, symbol) for name, symbol in found if symbol]
+
+
+@lru_cache(maxsize=8)
+def in_a_sentence(way):
+    return [(aloud(way.format(SAID_ALOUD.get(name, name))), name, symbol) for _, name, symbol in big_ones()]
+
+
+def named_phrases(guesses, most=12):
+    """The same sentences with the big companies that sound most like what it heard: "a chart of comments" -> "a chart of Cummins". [(the sentence, the ticker)]."""
+    found, as_said = {}, False
+
+    def add(phrase, away, symbol):
+        if away < found.get(phrase, (1,))[0]:
+            found[phrase] = away, symbol
+
+    for guess in guesses:
+        match = A_NAMED_CHART.match(guess.strip())
+        if not match:
+            continue
+        before, name, after = (match["a"].replace(match["c"], "chart"), match["n"], match["z"]) if match["n"] else (match["a2"], match["n2"], " chart" if re.search(r"ch[ao][rt]?[pt]?s?\W*$", match["z2"], re.I) else " on TradingView")
+        if len(name.split()) > 6:
+            continue
+        plainly_said = real_words(name) and bool(re.match(r"(?:my|our|your|this|that|these|those|his|her|their|some|all|each|every|what|how|an?) ", name, re.I))  # "a chart of my progress"
+        the_something = re.search(r"\bthe $", before, re.I) and real_words(name)  # "a chart of the data"
+        as_said = as_said or plainly_said or bool(the_something)
+        if the_something:
+            continue
+        before = re.sub(r"\bthe $", "", before, flags=re.I)
+        heard = aloud(re.sub(r"^(?:an?|the) ", "", name))
+        near = sorted((min(sounds.distance(a, b, 0.5 * max(len(a), len(b), 1)) / max(len(a), len(b), 1) for a in heard for b in ways), called, symbol) for ways, called, symbol in big_ones())[:8]
+        for away, called, symbol in near:
+            if away <= (0.12 if plainly_said else 0.5):
+                add(f"{before}{called}{after}", away, symbol)
+    if not as_said and min((away for away, _ in found.values()), default=1) > 0.2:  # "full of the chart of a ralto": the words around the name got mangled too
+        for guess in guesses[:2]:
+            heard = aloud(guess)
+            for way in WAYS_TO_A_CHART:
+                near = sorted((min(sounds.distance(a, b, 0.3 * max(len(a), len(b), 1)) / max(len(a), len(b), 1) for a in heard for b in ways), called, symbol) for ways, called, symbol in in_a_sentence(way))[:4]
+                for away, called, symbol in near:
+                    if away <= 0.3:
+                        add(way.format(called), away + 0.1, symbol)
+    return [(phrase, symbol) for phrase, (_, symbol) in sorted(found.items(), key=lambda one: one[1][0])[:most]]
+
+
 ODDLY = re.compile(r"\b(?:in|an|on|to|a|and|am|I'm|I'm in|at) [A-Z]{1,4}[.,?!]?(?: (?:on|in|under) (?:the |a )?(?:5|five)[\s-]minutes?)?[.?!]?$")  # nobody says "make it in Q"
+
+
+JUST_A_CHART = re.compile(r"(?:.*\b)?(?:charts?|graphs?|tradingview)[\s.?!,]*", re.I)  # "Pull up a chart", with no name after it
 
 
 def near_charts(guesses, choice):
@@ -2606,17 +2863,23 @@ def near_charts(guesses, choice):
         return near_your_charts(guesses, choice)
     if done and not (page.startswith(CHART_PAGE) or searching and about_charts) or cancelled(choice):
         return "", []  # it's something else, and Shannon knows what
-    names = lessons.favorites()
+    names, sounded = lessons.favorites(), HOW["sounded"]
     heard = lessons.names_in(done) if done and page.startswith(CHART_PAGE) else []
     if any(symbol in names for symbol in heard):
         return "", []  # it's one of yours already
-    made_of = "a video" if "youtube.com" in page else "nothing" if not heard else "letters" if any(symbol not in KNOWN_SYMBOLS for symbol in heard) else "oddly" if ODDLY.search(choice) else "another"
+    made_of = "a video" if "youtube.com" in page else "just a chart" if page == CHART_PAGE and JUST_A_CHART.fullmatch(choice) else "the something" if not heard and re.search(r"\b(?:charts?|graphs?) (?:of|for) the (?P<n>[\w' ]+)", choice, re.I) and real_words(re.search(r"\b(?:charts?|graphs?) (?:of|for) the (?P<n>[\w' ]+)", choice, re.I)["n"]) else "nothing" if not heard or sounded else "letters" if any(symbol not in KNOWN_SYMBOLS for symbol in heard) else "oddly" if ODDLY.search(choice) else "another"
     guesses = guesses[:6]
     yours = dict((phrase, symbol) for phrase, symbol in chart_phrases() if about_charts or A_CHART.search(phrase))
     others = dict((phrase, symbol) for phrase, symbol in spelled_phrases(guesses) if (about_charts or A_CHART.search(phrase)) and phrase not in yours)
     near = sorted((min(apart_by_ear(guess, phrase) for guess in guesses), phrase, symbol, phrase in yours) for phrase, symbol in {**yours, **others}.items())
     most, mine = (14, 8) if made_of == "another" else (24, 16)  # it probably did mean that one, so don't spend long on it
-    return made_of, list(dict.fromkeys(near[:most] + [one for one in near if one[3]][:mine]))
+    named = [(min(apart_by_ear(guess, phrase) for guess in guesses), phrase, symbol, False) for phrase, symbol in named_phrases(guesses)]
+    name = A_NAMED_CHART.match(choice.strip())
+    name = norm((name["n"] or name["n2"]) if name else "")
+    BY_NAME_ALONE.clear()
+    A_NAME_ITSELF["is"] = bool(name) and (name in SYMBOLS or name.upper() in TICKERS or bool(companies.exactly(name)))  # whether what it heard is a name by itself. "EcoStar" isn't
+    BY_NAME_ALONE.update((phrase, sum(len(word) > 1 for word in re.findall(r"[A-Za-z]+", companies.name_of(symbol) or ""))) for _, phrase, symbol, _ in named if phrase not in yours and phrase not in others)
+    return made_of, list(dict.fromkeys(near[:most] + [one for one in near if one[3]][:mine] + named))
 
 
 def the_time_first(text):
@@ -2734,11 +2997,22 @@ def fits_a_question(margin, lead, away):
     return margin >= -32 and lead >= 1.8 and away <= 0.2
 
 
-def fits_a_chart(made_of, margin, lead, away):
+A_NAME_ITSELF = {"is": False}
+BY_NAME_ALONE = {}  # the sentences that are only on the list because a big company's name sounds like it, and how many words that name has
+
+
+def fits_a_chart(made_of, margin, lead, away, phrase=""):
     """Whether to go with that chart over what the speech model heard. margin: how much better the recording fits it than the model's own guess, with the common phrases discounted. lead: how far ahead of the next chart."""
     if made_of == "elsewhere":  # nowhere near a chart, so it has to fit well, or sound just like it. The closest of 188 traps ("show me the sale") was 4 short
         return lead >= 1 and (margin >= -18 and away <= 0.2 or margin >= -27 and away <= 0.1)
-    least, ahead, by_ear = {"nothing": (-26, 1, 0.25), "letters": (-26, 1, 0.25), "oddly": (-21, 1.5, 0.25), "a video": (-24, 8, 0.17), "another": (-10, 8, 0.25)}[made_of]  # nothing: it isn't a command. letters: a ticker Shannon doesn't know. another: one it does
+    if phrase in BY_NAME_ALONE:  # there are 500 of those, so it has to fit well. "A chart of rainfall" is 17 short of Carnival, and real ones are rarely more than 12
+        long_name = BY_NAME_ALONE[phrase] >= 2
+        if made_of == "another" and A_NAME_ITSELF["is"]:  # copper is copper, unless the recording says Cooper just as clearly
+            return away <= 0.25 and (margin >= -5 and lead >= 8 or long_name and margin >= -12 and lead >= 15)
+        if made_of == "another":  # it took it for one, though not by its exact name
+            return away <= 0.25 and margin >= -12.5 and lead >= 8
+        return away <= 0.25 and (margin >= -12.5 and lead >= 2.4 or long_name and margin >= -28 and lead >= 7)
+    least, ahead, by_ear = {"nothing": (-26, 1, 0.25), "just a chart": (-9, 3, 0.25), "the something": (-12, 2, 0.2), "letters": (-26, 1, 0.25), "oddly": (-21, 1.5, 0.25), "a video": (-24, 8, 0.17), "another": (-10, 8, 0.25)}[made_of]  # nothing: it isn't a command. letters: a ticker Shannon doesn't know. another: one it does
     return margin >= least and lead >= ahead and away <= by_ear
 
 
@@ -3159,7 +3433,9 @@ TOO_PLAIN = set("article articles page pages thing things site website video vid
 
 def maybe_open(text):
     """The words to look for among your open tabs, for something that would otherwise go to Claude. None when it isn't asking for something you'd have open."""
-    match = MAYBE_OPEN.match(tidy(POLITE.sub("", BY_NAME.sub("", even_out(text)))))
+    text = back_to_it(tidy(POLITE.sub("", BY_NAME.sub("", even_out(text)))))
+    named = re.match(r"^((?i:(?:go|switch|flip|jump|hop|head|take me|bring me)(?: right)? back(?: over)? to|back to|return to)) (?=[A-Z][\w'&.]{3,}(?: [\w'&.]+){0,3}$)", text)
+    match = MAYBE_OPEN.match(f"{named[1]} the {text[named.end():]}" if named else text)
     if not match or not CAN_SWITCH or len(match["n"].split()) > 7 or re.search(r"\b(?:and|then|so|because|but|if|when)\b|^(?:part|section|bit|point|question|idea|topic)\b", match["n"], re.I):
         return None
     looking = match["i"].strip() and re.search(r"\b(?:reading|watching|looking|on|open|opened|using|working|had|pulled)\b", match["i"], re.I)
@@ -3167,6 +3443,28 @@ def maybe_open(text):
         return None
     found = [word for word in norm(match["n"]).split() if word not in TOO_PLAIN]
     return found if found and (len(found) > 1 or len(found[0]) >= 5) else None
+
+
+MAYBE_CLOSE = re.compile(rf"^{SHUT} (?P<w>my |the |that |this )(?P<n>.+?)(?P<t> {A_TAB})?$", re.I)  # "close my practice test", "close the news article"
+
+
+def maybe_close(text):
+    """The words to look for among your open tabs, for something to close that isn't called a tab. None when it's about something else."""
+    match = MAYBE_CLOSE.match(tidy(own_words(even_out(text))))
+    if not match or not CAN_CLOSE or controls.CLAUDE_APP.search(controls.FRONT["app"]) and not match["t"] or len(match["n"].split()) > 6 or re.search(r"\b(?:and|then|so|because|but|if|when|deal|loop|gap|position|trade|account|ticket|issue|app|sidebar|panel|pop ?up|ad|menu|file|folder)\b", match["n"], re.I):
+        return None
+    found = [word for word in norm(match["n"]).split() if word not in TOO_PLAIN]
+    return found if found and (len(found) > 1 or len(found[0]) >= 3) else None
+
+
+ONE_THING = re.compile(r"^(?:(?:go|switch|flip|jump|hop|head|take me|bring me)(?: right)?(?: back)?(?: over)? to|back to|pull up|bring up|show me|open(?: up)?) (?:the|my|that) (?P<n>(?!(?:first|second|third|fourth|fifth|next|last|other|top|bottom|latest|newest|best|new)\b)\S.{2,40}?) (?:videos?|article|page|site|website|clip|post|story)$", re.I)
+
+
+def one_thing(text, action):
+    """The words to look for among your open tabs before searching for something new: "go to the MrBeast video"."""
+    match = ONE_THING.match(tidy(own_words(text))) if CAN_SWITCH and action and action[0] == "url" and re.search(r"[?&](?:q|search_query|k|query)=", str(action[1])) else None
+    found = [word for word in norm(match["n"]).split() if word not in TOO_PLAIN] if match else []
+    return found if found and max(map(len, found)) >= 4 else None
 
 
 def pages_for(found):
@@ -3184,6 +3482,8 @@ NEXT_TIME = re.compile(  # "next" and "please" are dropped as filler words, and 
 def read_command(text):
     if outings.IN_TROUBLE.search(text.replace("’", "'")):
         return None  # goes to Claude, never to a search page
+    if re.fullmatch(r"(?:press|hit|push|tap) (?:the )?tab(?: (?:key|again|twice))*", tidy(own_words(text)), re.I) and controls.CLAUDE_APP.search(controls.FRONT["app"]):
+        return None  # the key, not a tab in Safari
     if CAN_CONTROL and re.search(r"\b(?:on|in) (?:(?:my|the) (?:computer|mac|laptop|macbook|screen)|(?:a|another) (?:new |separate )?tab)\W*$", text, re.I):  # before that's dropped as filler
         found = do_on_mac(own_words(text), bool(BY_NAME.match(text)))
         if found and (found[0] in ("file", "look", "numbers", "newest", "answer") or found == ("browser", "duplicate")):

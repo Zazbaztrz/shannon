@@ -1,5 +1,6 @@
 """Checks volume, videos, scrolling, buttons, windows, typing, timers, reminders and quick answers. Run: python3 test_controls.py"""
 
+import re
 import time
 from datetime import datetime
 
@@ -36,7 +37,9 @@ SAYS = {
     ("video", ("restart", None)): "restart the video|start the video over|play it from the beginning|start this over|start it from the beginning|play the video from the start|go back to the beginning of the video",
     ("video", ("full screen", True)): "full screen|fullscreen|make it full screen|full-screen the video|go full screen|put it in full screen|make the video full screen|full screen mode",
     ("video", ("full screen", False)): "exit full screen|get out of full screen|leave fullscreen|close full screen|exit full screen mode",
-    ("video", ("captions", None)): "turn on captions|turn on the subtitles|turn the captions off|captions on|show subtitles|turn off closed captions|captions",
+    ("video", ("captions", True)): "turn on captions|turn on the subtitles|captions on|show subtitles|give me captions|enable captions",
+    ("video", ("captions", False)): "turn the captions off|turn off closed captions|captions off|hide the subtitles|get rid of the captions|switch off subtitles",
+    ("video", ("captions", None)): "captions|subtitles",
     ("video", ("speed", 1)): "speed up the video|play it faster|play the video faster|speed the video up",
     ("video", ("speed", -1)): "slow down the video|play it slower|play it in slow motion|slow the video down",
     ("video", ("rate", 2)): "double speed|play it at double speed|play it at 2x speed",
@@ -488,7 +491,31 @@ def main():
     for wanted, phrases in KEYS.items():
         for text in phrases.split("|"):
             check(text, controls.control(text, apps), ("key", wanted))
+    both = {  # in Notes and in a Google Doc
+        "Hit enter twice": ("key", ("enter", 2)), "Press tab three times": ("key", ("tab", 3)), "Hit tab": ("key", "tab"), "Press down five times": ("key", ("down", 5)), "Backspace": ("key", ("delete letter", 1)), "Backspace five times": ("key", ("delete letter", 5)), "Hit delete": ("key", ("delete letter", 1)),
+        "Undo the last three things": ("key", ("undo", 3)), "Undo that twice": ("key", ("undo", 2)), "Undo the last change": ("key", "undo"), "Redo that": ("key", "redo"), "Go up a line": ("key", "up"), "Go down two lines": ("key", ("down", 2)), "Go to the next line": ("key", "down"), "Go to the end": ("key", "text end"), "Go back to the beginning": ("key", "text start"), "Move the cursor to the end": ("key", "text end"),
+        "Delete the last line": ("key", "delete line"), "Take out the last word": ("key", "delete word"), "Copy everything": ("steps", [("key", "select all"), ("key", "copy")]), "Copy this paragraph": ("steps", [("key", "select paragraph"), ("key", "copy")]), "Copy the last word": ("steps", [("key", ("select word", 1)), ("key", "copy")]), "Cut this line": ("steps", [("key", "select line"), ("key", "cut")]),
+        "Put a period at the end": ("type", "."), "Add a comma": ("type", ","), "Type a question mark": ("type", "?"), "Type my email address": ("type mine", "email"), "Type my phone number": ("type mine", "phone"), "Type my thoughts on the Fed": ("type", "my thoughts on the Fed"),
+    }
+    for front in ({"app": "com.apple.Notes", "page": ""}, {"app": "com.apple.Safari", "page": "https://docs.google.com/document/d/abc/edit"}):
+        controls.FRONT.update(front)
+        for text, wanted in both.items():
+            check(f"{text} (in {front['app']})", controls.control(text, lambda name: None), wanted)
+        for text in ("Clear it all", "Delete everything", "Delete all of it"):
+            check(f"{text} (in {front['app']})", (controls.control(text, lambda name: None) or [None])[0], "refuse")
+        check("the date", bool(re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", controls.control("Type today's date", lambda name: None)[1])), True)
+        check("the date, at the top", controls.control("Put today's date at the top", lambda name: None)[1][0], ("key", "text start"))
+    for text, wanted in {"Make a bulleted list": "docs bullets", "Make this a heading": "docs heading", "Center this": "docs center", "Turn this into a checklist": "docs checklist"}.items():
+        check(f"{text} in a Google Doc", controls.control(text, lambda name: None), ("key", wanted))
+    controls.FRONT.update(app="com.apple.Notes", page="")
+    for text, wanted in {"Make a bulleted list": "bulleted list", "Make this a heading": "heading", "Capitalize that": "capitalize", "Make it all caps": "make upper case", "Start a numbered list": "numbered list"}.items():
+        check(f"{text} in Notes", controls.control(text, lambda name: None), ("menu", ("", wanted)))
+    controls.FRONT.update(app="com.apple.Safari", page="https://www.nytimes.com/a")
+    for text in ("Backspace", "Hit delete", "Go up a line", "Add a comma", "Make a checklist"):
+        check(f"{text}, on a page you only read", (controls.control(text, lambda name: None) or [None, None])[0] in (None, "press"), True)
     controls.FRONT.update(app="com.anthropic.claudefordesktop", page="")
+    for text in ("Hit enter twice", "Backspace five times", "Make a bulleted list", "Delete the last line", "Copy everything", "Add a comma"):
+        check(f"{text}, to Claude", controls.control(text, lambda name: None), None)
     for text in ("copy that", "undo that", "save this", "press enter", "undo", "save it", "make it bigger", "make this smaller"):
         check(text + " (in Claude)", controls.control(text, apps), None)
     for text, wanted in {"read that back": ("read", "claude"), "read it to me": ("read", "claude"), "say that again": ("read", "claude")}.items():

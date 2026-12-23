@@ -41,7 +41,7 @@ STOPPED = KEPT.get("STOPPED", False)  # True after you said "stop", until you as
 PATIENCE = 50  # seconds before a request is dropped, so nothing happens long after it was asked for
 
 MAY_DO = {  # the rest has to come from your own voice: quitting Shannon, adding shortcuts, running your Mac's own Shortcuts, the clipboard
-    "url", "urls", "tab", "close", "click", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "last app", "desktop", "mission control", "quit", "close app",
+    "url", "urls", "tab", "close", "close tabs", "click", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
     "volume", "media", "space", "playing", "video", "brightness", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page",
 }
 YOURS_ALREADY = {"define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself

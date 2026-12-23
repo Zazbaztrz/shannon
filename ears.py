@@ -355,7 +355,7 @@ def hear_short(model, audio, how_sure, begun=None):
         ranked = sorted(best.values(), reverse=True)
         score, phrase, away, yours = ranked[0]
         lead = score - ranked[1][0] if len(ranked) > 1 else 99
-        if not commands.fits_a_chart(made_of, score - YOURS * yours - max(scores[len(phrases) :]), lead, away):
+        if not commands.fits_a_chart(made_of, score - YOURS * yours - max(scores[len(phrases) :]), lead, away, phrase):
             return None
         return phrase if commands.opens_a_chart(commands.would_do(phrase)) else None
 

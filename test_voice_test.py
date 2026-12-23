@@ -124,10 +124,27 @@ for line in everything:
     check(f"{line} (as itself)", voice_test.understood(line, line) and voice_test.understood(line, line + "."), voice_test.meaning_of(line))
 check("a question for Claude needs its words", not voice_test.understood("What does the Howey test decide", "What does the how we test the side") and voice_test.understood("What does the Howey test decide", "What does the Howey Test decide?"))
 check("the right chart, but not the right time", not voice_test.understood("Pull up a fifteen minute chart of MNQ", "Pull up a fifty minute chart of MNQ") and voice_test.understood("Pull up a fifteen minute chart of MNQ", "Pull up a 15-minute chart of MNQ."))
+for read, heard in {"Text Katie that I'm running ten minutes late": "Text Katie that I'm running 10 minutes late", "Email Kyle about the dashboard": "E-mail Kyle about the dashboard.", "How far is it to Savannah": "How far is it to Savanah?", "Where's Tysons Corner": "Where's Tyson's Corner", "At nine twenty five pull up MNQ": "At 9:25, pull up MNQ."}.items():
+    check(f"{heard} (close enough)", voice_test.understood(read, heard), (voice_test.meaning_of(read), voice_test.meaning_of(heard)))
+for read, heard in {"Text Katie that I'm on my way": "Text Katie that I'm on the highway", "Pull up a chart of Sysco": "Pull up a chart of Cisco", "Directions to Marblehead Neck": "Directions to marble and neck", "Set a timer for ten minutes": "Set a timer for 2 minutes"}.items():
+    check(f"{heard} (not close enough)", not voice_test.understood(read, heard), (voice_test.meaning_of(read), voice_test.meaning_of(heard)))
 check("a few seconds later is still the same", voice_test.alike(("later", (1798122300.0, "pull up MNQ")), ("later", (1798122302.0, "Pull up MNQ."))) and not voice_test.alike(("timer", (600, "")), ("timer", (660, ""))) and not voice_test.alike(("timer", (15, "")), ("timer", (16, ""))))
 voice_test.YOUR_LINES.write_text("# mine\nDirections to the marina\n\nPull up MNQ\n")
 check("yours come first, and nothing twice", voice_test.lines()[:2] == ["Directions to the marina", "Pull up MNQ"] and len(voice_test.lines()) == len(everything) + 1)
 total = len(voice_test.lines())
+commands.YOUR_LINES = voice_test.YOUR_LINES
+voice_test.YOUR_LINES.write_text("# mine\nDirections to Marblehead Neck\nFind parking near the Kauffman Center\nWhere's Tysons Corner\nGibsons Steakhouse\nPull up the January numbers\nAsk about Quantinuum\n")
+check("the names in your lines", [name for name, _ in commands.names_of_yours(1)] == ["Marblehead Neck", "Kauffman Center", "Tysons Corner", "Gibsons Steakhouse", "Quantinuum"], [name for name, _ in commands.names_of_yours(1)])
+for heard, meant in {"Directions to marble had neck": "Directions to Marblehead Neck", "Find parking near the Coffman Center.": "Find parking near the Kauffman Center.", "Book a table at Gibson's stake house": "Book a table at Gibsons Steakhouse", "Where's Tyson's Corner?": "Where's Tysons Corner?", "What's quantinium worth": "What's Quantinuum worth",
+                     "Write a story about a marble and a neck": "Write a story about a marble and a neck", "Go to Rockefeller Center": "Go to Rockefeller Center", "I'm at the ferry": "I'm at the ferry"}.items():
+    check(f"{heard} (your way)", commands.fix_words(heard) == meant, commands.fix_words(heard))
+voice_test.YOUR_LINES.write_text("# mine\nDirections to the marina\n\nPull up MNQ\n")
+for heard in ("Chandler in my voice", "Shannon learned my voice.", "Shannon learn my voice", "Channel in my voice", "Hey Shannon, turn my voice"):
+    in_front("com.anthropic.claudefordesktop")
+    check(f"{heard} (in Claude)", commands.parse(commands.fix_words(heard)) == ("voice test", "all"), commands.fix_words(heard))
+for heard in ("Write it in my voice", "Rewrite this in my voice", "I lost my voice", "Shannon, type hello in my voice", "Describe my voice"):
+    check(f"{heard} (not that)", "learn" not in commands.fix_words(heard), commands.fix_words(heard))
+in_front("com.apple.Safari", "https://www.example.com/")
 check("it starts", voice_test.learn() and f"1 of {total}:" in said() and "Directions to the marina" in said() and "recordings" in said() and "my_voice folder" in said(), said())
 
 

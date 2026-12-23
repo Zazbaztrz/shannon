@@ -17995,3 +17995,38 @@ def look_up(name, strict=False):
                 return found
     other = name[:-1] if name.endswith("s") and len(name) > 4 else name + "s" if len(name) > 3 else ""
     return other and exactly(other) or fund_like(re.sub(r" (?:etf|fund|index)$", "", name))
+
+
+# The biggest companies, and some that are talked about the most, the way you'd write them. For when one was heard as something else.
+BIG = """3M|Abbott Laboratories|AbbVie|Accenture|Adobe|Advanced Micro Devices|Aflac|Agilent Technologies|Air Products|Airbnb|Akamai Technologies|Albemarle|Align Technology|Allegion|Alliant Energy|Allstate|Alphabet
+Altria|Amazon|Amcor|Ameren|American Electric Power|American Express|American International Group|American Tower|American Water Works|Ameriprise Financial|Ametek|Amgen|Amphenol|Analog Devices|Aon|APA
+Apollo Global Management|Apple|Applied Materials|AppLovin|Aptiv|Arch Capital Group|Archer Daniels Midland|Ares Management|Arista Networks|Assurant|AT&T|Atmos Energy|Autodesk|Automatic Data Processing|AutoZone
+Avery Dennison|Axon Enterprise|Baker Hughes|Ball|Bank of America|Baxter International|Becton Dickinson|Berkshire Hathaway|Best Buy|Biogen|BlackRock|Blackstone|Block|Bloom Energy|BNY Mellon|Boeing
+Booking Holdings|Boston Scientific|Bristol Myers Squibb|Broadcom|Broadridge Financial Solutions|Bunge Global|BXP|Cadence Design Systems|Camden Property Trust|Capital One|Cardinal Health|Carnival|Carrier Global
+Carvana|Caterpillar|Cboe Global Markets|CBRE Group|CDW|Cencora|Centene|CenterPoint Energy|CF Industries|Charles River Laboratories|Charles Schwab|Charter Communications|Chevron|Chipotle Mexican Grill|Chubb
+Ciena|Cigna|Cincinnati Financial|Cintas|Cisco|Citigroup|Citizens Financial Group|Clorox|CME Group|CMS Energy|Coca-Cola|Cognizant|Coherent|Coinbase|Colgate-Palmolive|Comcast|Comfort Systems USA|ConocoPhillips
+Consolidated Edison|Constellation Brands|Constellation Energy|Cooper|Copart|Corning|Corpay|CoStar Group|Costco|CRH|CrowdStrike|Crown Castle|CSX|Cummins|CVS Health|Danaher|Darden Restaurants|Datadog|DaVita
+Deckers Brands|Dell Technologies|Delta Air Lines|Devon Energy|Dexcom|Diamondback Energy|Digital Realty|Dollar General|Dollar Tree|Dominion Energy|DoorDash|Dover|DTE Energy|Duke Energy|DuPont|Eaton|eBay|EchoStar
+Ecolab|Edison International|Edwards Lifesciences|Elevance Health|Emcor|Emerson Electric|Entergy|EOG Resources|EQT|Equifax|Equinix|Erie Indemnity|Essex Property Trust|Estée Lauder|Everest Group|Evergy|Everpure
+Eversource Energy|Exelon|Expand Energy|Expedia Group|Expeditors International|Extra Space Storage|ExxonMobil|F5|FactSet|Fair Isaac|Fastenal|FedEx|FedEx Freight|Ferguson Enterprises|Fifth Third Bancorp
+First Solar|FirstEnergy|Fiserv|Flex|Ford Motor|Fortinet|Fortive|Fox|Franklin Resources|Freeport-McMoRan|Garmin|Gartner|GE Aerospace|GE HealthCare|GE Vernova|Gen Digital|Generac|General Dynamics|General Mills
+General Motors|Genuine Parts|Gilead Sciences|Global Payments|Globe Life|GoDaddy|Goldman Sachs|Halliburton|Hartford|Hasbro|HCA Healthcare|Healthpeak Properties|Henry Schein|Hershey|Hewlett Packard Enterprise
+Hilton Worldwide|Home Depot|Honeywell Aerospace|Honeywell Technologies|Hormel Foods|Howmet Aerospace|HP|Hubbell|Humana|Huntington Bancshares|Huntington Ingalls Industries|IBM|IDEX|Idexx Laboratories
+Illinois Tool Works|Illumina|Incyte|Ingersoll Rand|Insulet|Intel|Interactive Brokers|Intercontinental Exchange|International Paper|Intuit|Intuitive Surgical|Invesco|Invitation Homes|IQVIA|Iron Mountain|Jabil
+Jacobs Solutions|Johnson Controls|JPMorgan Chase|Keurig Dr Pepper|KeyCorp|Keysight Technologies|Kimberly-Clark|Kimco Realty|Kinder Morgan|KKR|KLA|Kraft Heinz|Kroger|L3Harris|Labcorp|Lam Research|Las Vegas Sands
+Leidos|Lennar|Lennox International|Eli Lilly|Linde|Live Nation Entertainment|Lockheed Martin|Loews|Lululemon Athletica|Lumentum|LyondellBasell|Marathon Petroleum|Marriott International|Marsh McLennan
+Martin Marietta Materials|Marvell Technology|Masco|Mastercard|McKesson|Medtronic|Merck|Meta Platforms|MetLife|Mettler Toledo|MGM Resorts|Microchip Technology|Micron Technology|Microsoft
+Mid-America Apartment Communities|Moderna|Mondelez International|Monolithic Power Systems|Monster Beverage|Morgan Stanley|Mosaic|Motorola Solutions|MSCI|NetApp|Netflix|Newmont|NextEra Energy|Nike|NiSource
+Nordson|Norfolk Southern|Northern Trust|Northrop Grumman|NRG Energy|Nucor|Nvidia|NVR|NXP Semiconductors|Occidental Petroleum|Okta|Old Dominion|Omnicom Group|ON Semiconductor|Oneok|Oracle|Otis Worldwide|Paccar
+Palantir Technologies|Palo Alto Networks|Parker Hannifin|Paychex|PayPal|Pentair|PepsiCo|Pfizer|Philip Morris International|Phillips 66|Pinnacle West Capital|PNC Financial Services|PPG Industries|PPL
+Principal Financial Group|Progressive|Prologis|Prudential Financial|PTC|Public Storage|PulteGroup|Qnity Electronics|Qualcomm|Quanta Services|Quest Diagnostics|Ralph Lauren|Raymond James Financial|Reddit
+Realty Income|Regency Centers|Regeneron Pharmaceuticals|Regions Financial|Republic Services|ResMed|Revvity|Robinhood Markets|Rocket|Rockwell Automation|Rollins|Roper Technologies|Ross Stores
+Royal Caribbean Group|RTX|Salesforce|Sandisk|SBA Communications|Schlumberger|Seagate Technology|Sempra|ServiceNow|SharkNinja|Sherwin-Williams|Simon Property Group|Skydance|Skyworks Solutions|Smurfit Westrock
+Snap-on|Solventum|Southern|Southwest Airlines|Starbucks|State Street|Steel Dynamics|Steris|Stryker|Supermicro|Synchrony Financial|Synopsys|Sysco|T-Mobile US|Take-Two Interactive|Tapestry|Targa Resources|Target
+TE Connectivity|Teledyne Technologies|Teradyne|Tesla|Texas Instruments|Texas Pacific Land|Textron|Thermo Fisher Scientific|TJX|TKO Group Holdings|Tractor Supply|Trane Technologies|TransDigm Group|Travelers
+Trimble|Truist Financial|Twilio|Tyler Technologies|Tyson Foods|Uber|UDR|Ulta Beauty|Union Pacific|United Airlines Holdings|United Parcel Service|United Rentals|UnitedHealth Group|Universal Health Services
+Valero Energy|Veeva Systems|Ventas|Veralto|Verisign|Verisk Analytics|Verizon|Vertex Pharmaceuticals|Vertiv|Viatris|Vici Properties|Visa|Vistra|Vivmark Residential|Vulcan Materials|Vylor|Wabtec|Walmart
+Walt Disney|Waste Management|Waters|WEC Energy Group|Wells Fargo|Welltower|West Pharmaceutical Services|Western Digital|Weyerhaeuser|Williams-Sonoma|Williams|Willis Towers Watson|Workday|Wynn Resorts
+Xcel Energy|Xylem|Yum! Brands|Zebra Technologies|Zimmer Biomet|Zoetis|Arthur J. Gallagher|M&T Bank|PG&E|D. R. Horton|A. O. Smith|C.H. Robinson|J.B. Hunt|McDonald's|Lowe's|Moody's|O'Reilly Automotive
+McCormick & Company|S&P Global|Brown & Brown|Johnson & Johnson|Procter & Gamble|Dow|Nasdaq|Rivian|Lucid|Rocket Lab|GameStop|Snowflake|Shopify|Roblox|Spotify|Alibaba|Toyota|Novo Nordisk|Rigetti|MicroStrategy
+Nebius|CoreWeave|Oklo|Astera Labs|Celsius|Birkenstock|Hims and Hers|Upstart|Affirm|Duolingo|Chewy|Peloton|Cava|Sweetgreen|Dutch Bros""".replace("\n", "|").split("|")

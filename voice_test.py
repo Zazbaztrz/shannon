@@ -13,8 +13,10 @@ import wave
 from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
+from urllib.parse import unquote_plus
 
 import commands
+import companies
 import controls
 import hud
 import lessons
@@ -35,36 +37,7 @@ AGAIN = re.compile(  # you stumbled over it
 SKIP = re.compile(r"(?:skip|pass|next)(?: (?:it|this|that|one|this one|that one|please|phrase))*", re.I)
 
 ASKS = ("Pull up a chart of {}", "Show me a chart of {}", "Open the chart for {}", "Let me see a chart of {}")
-COMPANIES = """3M|Abbott Laboratories|AbbVie|Accenture|Adobe|Advanced Micro Devices|Aflac|Agilent Technologies|Air Products|Airbnb|Akamai Technologies|Albemarle|Align Technology|Allegion|Alliant Energy|Allstate|Alphabet
-Altria|Amazon|Amcor|Ameren|American Electric Power|American Express|American International Group|American Tower|American Water Works|Ameriprise Financial|Ametek|Amgen|Amphenol|Analog Devices|Aon|APA
-Apollo Global Management|Apple|Applied Materials|AppLovin|Aptiv|Arch Capital Group|Archer Daniels Midland|Ares Management|Arista Networks|Assurant|AT&T|Atmos Energy|Autodesk|Automatic Data Processing|AutoZone
-Avery Dennison|Axon Enterprise|Baker Hughes|Ball|Bank of America|Baxter International|Becton Dickinson|Berkshire Hathaway|Best Buy|Biogen|BlackRock|Blackstone|Block|Bloom Energy|BNY Mellon|Boeing
-Booking Holdings|Boston Scientific|Bristol Myers Squibb|Broadcom|Broadridge Financial Solutions|Bunge Global|BXP|Cadence Design Systems|Camden Property Trust|Capital One|Cardinal Health|Carnival|Carrier Global
-Carvana|Caterpillar|Cboe Global Markets|CBRE Group|CDW|Cencora|Centene|CenterPoint Energy|CF Industries|Charles River Laboratories|Charles Schwab|Charter Communications|Chevron|Chipotle Mexican Grill|Chubb
-Ciena|Cigna|Cincinnati Financial|Cintas|Cisco|Citigroup|Citizens Financial Group|Clorox|CME Group|CMS Energy|Coca-Cola|Cognizant|Coherent|Coinbase|Colgate-Palmolive|Comcast|Comfort Systems USA|ConocoPhillips
-Consolidated Edison|Constellation Brands|Constellation Energy|Cooper|Copart|Corning|Corpay|CoStar Group|Costco|CRH|CrowdStrike|Crown Castle|CSX|Cummins|CVS Health|Danaher|Darden Restaurants|Datadog|DaVita
-Deckers Brands|Dell Technologies|Delta Air Lines|Devon Energy|Dexcom|Diamondback Energy|Digital Realty|Dollar General|Dollar Tree|Dominion Energy|DoorDash|Dover|DTE Energy|Duke Energy|DuPont|Eaton|eBay|EchoStar
-Ecolab|Edison International|Edwards Lifesciences|Elevance Health|Emcor|Emerson Electric|Entergy|EOG Resources|EQT|Equifax|Equinix|Erie Indemnity|Essex Property Trust|Estée Lauder|Everest Group|Evergy|Everpure
-Eversource Energy|Exelon|Expand Energy|Expedia Group|Expeditors International|Extra Space Storage|ExxonMobil|F5|FactSet|Fair Isaac|Fastenal|FedEx|FedEx Freight|Ferguson Enterprises|Fifth Third Bancorp
-First Solar|FirstEnergy|Fiserv|Flex|Ford Motor|Fortinet|Fortive|Fox|Franklin Resources|Freeport-McMoRan|Garmin|Gartner|GE Aerospace|GE HealthCare|GE Vernova|Gen Digital|Generac|General Dynamics|General Mills
-General Motors|Genuine Parts|Gilead Sciences|Global Payments|Globe Life|GoDaddy|Goldman Sachs|Halliburton|Hartford|Hasbro|HCA Healthcare|Healthpeak Properties|Henry Schein|Hershey|Hewlett Packard Enterprise
-Hilton Worldwide|Home Depot|Honeywell Aerospace|Honeywell Technologies|Hormel Foods|Howmet Aerospace|HP|Hubbell|Humana|Huntington Bancshares|Huntington Ingalls Industries|IBM|IDEX|Idexx Laboratories
-Illinois Tool Works|Illumina|Incyte|Ingersoll Rand|Insulet|Intel|Interactive Brokers|Intercontinental Exchange|International Paper|Intuit|Intuitive Surgical|Invesco|Invitation Homes|IQVIA|Iron Mountain|Jabil
-Jacobs Solutions|Johnson Controls|JPMorgan Chase|Keurig Dr Pepper|KeyCorp|Keysight Technologies|Kimberly-Clark|Kimco Realty|Kinder Morgan|KKR|KLA|Kraft Heinz|Kroger|L3Harris|Labcorp|Lam Research|Las Vegas Sands
-Leidos|Lennar|Lennox International|Lilly (Eli)|Linde|Live Nation Entertainment|Lockheed Martin|Loews|Lululemon Athletica|Lumentum|LyondellBasell|Marathon Petroleum|Marriott International|Marsh McLennan
-Martin Marietta Materials|Marvell Technology|Masco|Mastercard|McKesson|Medtronic|Merck|Meta Platforms|MetLife|Mettler Toledo|MGM Resorts|Microchip Technology|Micron Technology|Microsoft
-Mid-America Apartment Communities|Moderna|Mondelez International|Monolithic Power Systems|Monster Beverage|Morgan Stanley|Mosaic|Motorola Solutions|MSCI|NetApp|Netflix|Newmont|NextEra Energy|Nike|NiSource
-Nordson|Norfolk Southern|Northern Trust|Northrop Grumman|NRG Energy|Nucor|Nvidia|NVR|NXP Semiconductors|Occidental Petroleum|Okta|Old Dominion|Omnicom Group|ON Semiconductor|Oneok|Oracle|Otis Worldwide|Paccar
-Palantir Technologies|Palo Alto Networks|Parker Hannifin|Paychex|PayPal|Pentair|PepsiCo|Pfizer|Philip Morris International|Phillips 66|Pinnacle West Capital|PNC Financial Services|PPG Industries|PPL
-Principal Financial Group|Progressive|Prologis|Prudential Financial|PTC|Public Storage|PulteGroup|Qnity Electronics|Qualcomm|Quanta Services|Quest Diagnostics|Ralph Lauren|Raymond James Financial|Reddit
-Realty Income|Regency Centers|Regeneron Pharmaceuticals|Regions Financial|Republic Services|ResMed|Revvity|Robinhood Markets|Rocket|Rockwell Automation|Rollins|Roper Technologies|Ross Stores
-Royal Caribbean Group|RTX|Salesforce|Sandisk|SBA Communications|Schlumberger|Seagate Technology|Sempra|ServiceNow|SharkNinja|Sherwin-Williams|Simon Property Group|Skydance|Skyworks Solutions|Smurfit Westrock
-Snap-on|Solventum|Southern|Southwest Airlines|Starbucks|State Street|Steel Dynamics|Steris|Stryker|Supermicro|Synchrony Financial|Synopsys|Sysco|T-Mobile US|Take-Two Interactive|Tapestry|Targa Resources|Target
-TE Connectivity|Teledyne Technologies|Teradyne|Tesla|Texas Instruments|Texas Pacific Land|Textron|Thermo Fisher Scientific|TJX|TKO Group Holdings|Tractor Supply|Trane Technologies|TransDigm Group|Travelers
-Trimble|Truist Financial|Twilio|Tyler Technologies|Tyson Foods|Uber|UDR|Ulta Beauty|Union Pacific|United Airlines Holdings|United Parcel Service|United Rentals|UnitedHealth Group|Universal Health Services
-Valero Energy|Veeva Systems|Ventas|Veralto|Verisign|Verisk Analytics|Verizon|Vertex Pharmaceuticals|Vertiv|Viatris|Vici Properties|Visa|Vistra|Vivmark Residential|Vulcan Materials|Vylor|Wabtec|Walmart
-Walt Disney|Waste Management|Waters|WEC Energy Group|Wells Fargo|Welltower|West Pharmaceutical Services|Western Digital|Weyerhaeuser|Williams-Sonoma|Williams|Willis Towers Watson|Workday|Wynn Resorts
-Xcel Energy|Xylem|Yum! Brands|Zebra Technologies|Zimmer Biomet|Zoetis""".replace("\n", "|").split("|")
+COMPANIES = [name for name in companies.BIG if re.fullmatch(r"[\w -]+|AT&T", name)]
 OTHERS = """Search YouTube for golf tips|Go to Amazon and look for headphones|What's the weather in Denver|Set a timer for ten minutes|Turn it down a little|Pull up pictures of golden retrievers|Open a new tab|Go to the New York Times
 How far is it to Chicago|Find parking near the airport|Play some jazz on Spotify|What's fifteen percent of eighty|Show me pictures of the Grand Canyon|Go back to the first tab|Scroll down|Open my downloads|What time does the market close
 Put Safari on the left and Notes on the right|Take a screenshot|Make the text bigger|Close this tab|I'm hungry for pizza|Go to Target and look for lamps|How's the traffic|Pull up the heat map|Mute it|Skip ahead thirty seconds
@@ -83,9 +56,22 @@ def meaning_of(text):
         controls.FRONT.update(front)
 
 
+def in_digits(text):
+    """"ten minutes" -> "10 minutes"."""
+    return re.sub(rf"\b(?:(?:{'|'.join(controls.TENS)})(?:[\s-](?:{'|'.join(controls.ONES)}))?|{'|'.join(controls.TEENS)}|{'|'.join(controls.ONES)})\b", lambda match: str(controls.minutes_in(match.group())), text, flags=re.I)
+
+
+def sounds_the_same(one, other):
+    """Savannah and Savanah: the map finds it either way. A chart has to be the right one."""
+    pages = [unquote_plus(str(action)) for action in (one, other)]
+    return "symbol=" not in pages[0] + pages[1] and re.findall(r"\d+", pages[0]) == re.findall(r"\d+", pages[1]) and commands.apart_by_ear(*pages) <= 0.01
+
+
 def alike(one, other):
     """The same action, give or take capitals, punctuation and a few seconds on the clock."""
-    a, b = (re.split(r"(\d+(?:\.\d+)?)", str(action).lower()) for action in (one, other))
+    if sounds_the_same(one, other):
+        return True
+    a, b = (re.split(r"(\d+(?:\.\d+)?)", in_digits(str(action).lower())) for action in (one, other))
     if len(a) != len(b):
         return False
     for x, y in zip(a, b):
@@ -99,7 +85,7 @@ def understood(phrase, text):
     """True if what it heard comes to the same thing. For a question that goes to Claude, the words themselves have to be right."""
     meant, got = meaning_of(phrase), meaning_of(text)
     if meant is None:
-        read, heard = (commands.norm(commands.fix_words(words)).split() for words in (phrase, text))
+        read, heard = (commands.norm(in_digits(commands.fix_words(words))).split() for words in (phrase, text))
         return got is None and SequenceMatcher(None, read, heard, autojunk=False).ratio() >= 0.9
     return got is not None and alike(meant, got)
 
