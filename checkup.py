@@ -1,0 +1,319 @@
+"""Checks what Shannon can do on this Mac and writes it down in checkup.txt.
+
+It runs by itself the first time you start a new version, or when you say "Shannon, run a checkup".
+It only looks: nothing is opened, pressed or changed, and it doesn't write down what's on your screen.
+"""
+
+import hashlib
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from statistics import median
+
+import buttons
+import commands
+import ears
+import hud
+import lessons
+import links
+import mac
+import meaning
+import mic
+import replies
+import safari
+import scripts
+
+HERE = Path(__file__).resolve().parent
+REPORT = HERE / "checkup.txt"
+TIMES = HERE / "times.txt"
+SAMPLES = ("Pull up a five minute chart of Nvidia.", "Search YouTube for golf tips and play the first one.", "Turn it down a little.")
+MORE = (  # for comparing the graphics chip with the processor, once
+    "Go to Target and look for lamps.", "Close this tab.", "Scroll down.", "Next tab.", "Set a timer for ten minutes.", "Remind me at five to call my mom.", "Click the second video.", "Now make it the daily.",
+    "What do you think is the best way to explain buffer ETFs to someone who has never bought one before?", "I want to redo the first page so it's shorter, and move the numbers into a table at the end.")
+
+
+def version():
+    """Changes whenever any of Shannon's files does."""
+    return hashlib.sha256(b"".join(path.read_bytes() for path in sorted([*HERE.glob("*.py"), HERE / "meanings.json"]) if path.exists() and not path.name.startswith(("my_words", "test_", "shannon_update")))).hexdigest()[:8]
+
+
+THIS = version()  # the one that's running
+
+
+def due():
+    """True for a new version, or once the speech model has moved to the graphics chip or back."""
+    report = REPORT.read_text(encoding="utf-8") if REPORT.exists() else ""
+    return version() not in report or f"on {ears.ON}" not in report
+
+
+def note_times(mic_took, held, heard, early, did, kind, parts=None):
+    """How long each part of the last thing took. Only numbers and what kind of thing it was, never your words. It stays in this folder."""
+    try:
+        lines = TIMES.read_text(encoding="utf-8").splitlines()[-300:] if TIMES.exists() else []
+        TIMES.write_text("\n".join([*lines, f"{datetime.now():%Y-%m-%d %H:%M}  {THIS}  mic {mic_took:.2f}  held {held:.2f}  heard {heard:.2f}{' early' if early else ''}  did {did:.2f}  {kind or 'nothing'}" + (f"  ({', '.join(f'{part} {took:.2f}' for part, took in parts.items())})" if parts else "")]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def times(most=60):
+    """The latest of those: [(mic, held, heard, early, did, kind), ...], from this version if there are enough of them."""
+    found = re.findall(r"^\S+ \S+  (\w+)  mic ([\d.]+)  held ([\d.]+)  heard ([\d.]+)( early)?  did ([\d.]+)  ([^(\n]+?)(?:  \(.*\))?$", TIMES.read_text(encoding="utf-8") if TIMES.exists() else "", re.M)
+    new = [one for one in found if one[0] == THIS]
+    return [(float(m), float(h), float(w), bool(e), float(d), k) for _, m, h, w, e, d, k in (new if len(new) >= 8 else found)[-most:]]
+
+
+def how_fast():
+    """"Shannon, how fast are you?" in one sentence, or "" if there's nothing to go by."""
+    recent = times()
+    if not recent:
+        return ""
+    heard, here = median(one[2] for one in recent), [one[4] for one in recent if one[5] not in ("claude", "nothing", "look")]
+    counted = "the last thing you said" if len(recent) == 1 else f"your last {len(recent)}"
+    then = "" if not here else ", and then it's done right away" if median(here) < 0.1 else f", and it's done {median(here):.1f} seconds after that"
+    return f"I have your words {heard:.1f} seconds after you let go{then}. That's {'the middle of ' if len(recent) > 1 else ''}{counted}."
+
+
+def ask(*command):
+    done = subprocess.run(command, capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def clips(phrases=SAMPLES):
+    """The Mac's own voice reading a few commands."""
+    import numpy as np
+
+    with tempfile.TemporaryDirectory() as folder:
+        for number, words in enumerate(phrases):
+            spoken, sound = f"{folder}/{number}.aiff", f"{folder}/{number}.wav"
+            subprocess.run(["say", "-o", spoken, words], check=True, capture_output=True)
+            subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", spoken, sound], check=True, capture_output=True)
+            with wave.open(sound) as file:
+                yield words, np.frombuffer(file.readframes(file.getnframes()), dtype="<i2").astype("float32") / 32768
+
+
+def speech(hear, spoken):
+    """What Shannon makes of them, and how long it takes: the sound first, then the words."""
+    right, took, heard = 0, [], []
+    for words, audio in spoken:
+        start = time.time()
+        text = hear(audio)
+        took.append(f"{time.time() - start:.2f} s ({ears.TOOK.get('listening', 0):.2f} + {ears.TOOK.get('deciding', 0):.2f})")
+        right += commands.would_do(text) == commands.would_do(words)
+        heard.append(text)
+    return right == len(SAMPLES), f"{right} of {len(SAMPLES)} understood, {', '.join(took)} ({' | '.join(heard)})"
+
+
+def kinds_of_things(app):
+    """What a window is made of, without what it says: "3 windows, 120 AXGroup, 80 AXStaticText"."""
+    focused, everything = buttons.ask(app, "AXFocusedWindow", "AXWindows")
+    main, _ = buttons.window(app)
+    count = Counter(facts.role or "?" for facts in buttons.walk(main, most=12_000, seconds=4)) if main else Counter()
+    return f"{len(everything or [])} windows, the main one is {buttons.Facts(focused).role if focused else 'missing'}, " + ", ".join(f"{number} {role}" for role, number in count.most_common(8))
+
+
+def awake():
+    """True when the screen is on and unlocked. Nobody can read a window otherwise, not even Shannon."""
+    try:
+        from Quartz import CGDisplayIsAsleep, CGMainDisplayID, CGSessionCopyCurrentDictionary
+    except ImportError:
+        return True
+    return not (CGSessionCopyCurrentDictionary() or {}).get("CGSSessionScreenIsLocked") and not CGDisplayIsAsleep(CGMainDisplayID())
+
+
+def looks(hear, name, cores):
+    """Every check: (what it's for, what to run). Each returns (is it fine, details). The ones after "The screen" need it on and unlocked."""
+    pid, tab = "", None
+
+    def screen_on():
+        nonlocal pid, tab
+        waited = time.time()
+        while not awake():
+            time.sleep(5)
+        time.sleep(2 if time.time() - waited > 4 else 0)
+        pid = mac.run('tell application "System Events" to if exists process "Safari" then return unix id of process "Safari"')[1].strip()
+        tab = safari.front_tab() if pid else None
+        return True, "on" if time.time() - waited < 8 else "was off or locked, so the rest waited for you"
+
+    def direct():
+        """Whether asking apps directly gives the same answers as osascript. It's only used if it does."""
+        questions = [(mac.FRONT,), (mac.WINDOW_SPOT,), ("output volume of (get volume settings)",), ('application "Safari" is running',)]
+        if tab:
+            questions += [(safari.LIST_TABS,), (safari.PAGE_SOURCE, tab["window"], tab["index"])]
+        return scripts.prove(questions)
+
+    def tabs_at_once():
+        if not tab:
+            return None, "Safari isn't open"
+        one_by_one, together = mac.run(safari.LIST_TABS), mac.run(safari.ALL_AT_ONCE)
+        steady = lambda said: [line.split("\t")[:4] + [bool(line.split("\t")[4:])] for line in said.splitlines()]  # a live chart's name changes with every tick
+        same = one_by_one[0] and together[0] and bool(together[1]) and steady(one_by_one[1]) == steady(together[1])
+        scripts.remember(tabs="all at once" if same else "one by one")
+        return same, "" if same else f"{len(together[1].splitlines())} tabs instead of {len(one_by_one[1].splitlines())} ({together[2][:80]})"
+
+    def tabs():
+        found = safari.read_tabs() if pid else None
+        return (found is not None, f"{len(found)} open") if pid else (None, "Safari isn't open")
+
+    def page():
+        source = safari.page_source(tab) if tab else ""
+        return (bool(source), f"{len(source) // 1000}k read, {len(links.on_page(tab['address'], source))} links") if tab else (None, "no page open")
+
+    def pressable():
+        return (bool(buttons.things(buttons.program(pid, "Safari"))), f"{len(buttons.things(buttons.program(pid, 'Safari')))} things in Safari's window") if pid else (None, "Safari isn't open")
+
+    def on_the_screen():
+        if not tab or not links.on_page(tab["address"], safari.page_source(tab)):
+            return None, "no links on this page to try"
+        app = buttons.program(pid, "Safari")
+        found = buttons.links_in_view(app)
+        main, room = buttons.window(app)
+        if not found and main and room and not any(one.role == "AXLink" and one.spot and buttons.touches(one.spot, room) for one in buttons.walk(main, most=12_000, seconds=4)):
+            return None, "this page has some, but you've scrolled past them"
+        return bool(found), f"{len(found)} you can see" + ("" if found else f" ({kinds_of_things(app)})")
+
+    def claudes_window():
+        app = replies.running()
+        if not app:
+            return None, "Claude isn't open"
+        found, seen = [], buttons.showing(replies.number())
+        where = "not on this desktop" if seen is None else "covered up" if not seen else f"{seen:.0%} in view"
+        for _ in range(6):  # it takes the app a moment to describe itself
+            found = replies.pieces(app)
+            if len(found) > 5:
+                break
+            time.sleep(0.7)
+        fine = len(found) > 5 and ("box", "") in found
+        return fine or (None if not seen else False), f"{where}, {len(found)} pieces of text, {'a' if ('box', '') in found else 'no'} box to type in, {'still writing' if ('writing', '') in found else 'not writing anything'} ({kinds_of_things(app)})"
+
+    def messages():
+        if not hud.working():
+            return False, ""
+        size = hud.measure("This is a long message that has to wrap onto a few lines. " * 5) or {"problem": "no answer from the message window"}
+        return size.get("wraps", False), size.get("problem") or f"a long one is {size['wide']} by {size['tall']}"
+
+    def speeds():
+        if not spoken:
+            return None, f"no sound to try on {ears.ON}"
+        if not ears.ON.startswith("the processor"):
+            return True, "on " + ears.ON
+        if "device" in ears.kept():
+            return True, f"on {ears.ON}, {' '.join(map(str, ears.setup(cores)))}"
+        found = ears.quickest(name, [*spoken, *clips(MORE)], cores)
+        return min(took for took in found.values() if isinstance(took, float)) < 1.2, f"on {ears.ON}, " + ", ".join(f"{what}: {took if isinstance(took, str) else f'{took:.2f} s'}" for what, took in found.items())
+
+    def staying_ready():
+        if not ears.IN_USE:
+            return None, "no speech model yet"
+        start = time.time()
+        ears.wake(ears.IN_USE[0])
+        took, away = time.time() - start, mac.idle_for()
+        return took < 0.6 and away is not None, f"{took:.2f} s to wake up" + (f", and you last touched the Mac {away:.0f} seconds ago" if away is not None else ", but the Mac won't say if you're there")
+
+    def commands_in_menus():
+        found = buttons.menus(buttons.program(pid, "Safari")) if pid else []
+        return (len(found) > 20, f"{len(found)} commands") if pid else (None, "Safari isn't open")
+
+    def pictures():
+        from Quartz import CGPreflightScreenCaptureAccess
+
+        return bool(CGPreflightScreenCaptureAccess()), "" if CGPreflightScreenCaptureAccess() else 'say "look at my screen" once and the Mac will ask'
+
+    def pointer():
+        from pynput.mouse import Controller
+
+        return len(Controller().position) == 2, ""
+
+    def dictionary():
+        found = [len(mac.dictionary(word)) for word in ("apple", "contango")]
+        return all(found) or None, f"{found[0]} and {found[1]} letters" + (f" ({mac.DICTIONARY['problem']})" if not all(found) else "")
+
+    def claudes_hands():
+        import hands  # it needs this file first
+
+        with socket.socket(socket.AF_UNIX) as knock:
+            knock.settimeout(3)
+            knock.connect(str(hands.DOOR))
+        if not hands.connected():
+            waiting = hands.install_showing()
+            return None, "Claude is waiting for you to press Install" if waiting else 'ready, but the extension isn\'t in Claude yet. Say "Shannon, finish setting up"' + (" (no Install button in Claude's windows)" if waiting is False else " (I can't read all of Claude's windows)")
+        return True, "Claude is connected, " + (f"and last used them at {time.strftime('%H:%M', time.localtime(hands.USED))}" if hands.USED else "and hasn't used them since Shannon started")
+
+    def learned():
+        what = lessons.saved()
+        heard = sum(bool(one.get("sure")) for one in what["heard"].values())
+        return None if what["off"] else True, ("learning is off. " if what["off"] else "") + f"{len(what['phrases'])} things from Claude, {heard} names you corrected, {len(what['names'])} charts, sites and apps you use"
+
+    def staying_awake():
+        return bool(shutil.which("caffeinate")), f"your Mac stays awake {mac.until_when(mac.AWAKE['until'])}" if mac.awake_now() else "ready, and off right now"
+
+    def microphone():
+        name, how = mic.which()
+        return bool(name), f"{name} ({how or 'unknown'})" if name else "I can't find one"
+
+    def talk_key():
+        key = (getattr(sys.modules.get("talk_key"), "NOW", None) or [None])[0]
+        return (key.working(), "") if key else (None, "not started")
+
+    def everyday():
+        recent = times()
+        if not recent:
+            return None, "nothing timed yet"
+        started, ahead = median(one[0] for one in recent), sum(one[3] for one in recent)
+        slow = Counter()
+        for one in recent:
+            slow[one[5]] = max(slow[one[5]], one[4])
+        return True, f"{how_fast()} The microphone starts in {started:.2f} s, and {ahead} of {len(recent)} got a head start. Slowest: " + ", ".join(f"{kind} {seconds:.1f} s" for kind, seconds in slow.most_common(5))
+
+    volume = mac.run("output volume of (get volume settings)")[1]
+    known = len(meaning.learned()["phrases"])
+    try:
+        spoken = list(clips())
+    except (OSError, subprocess.CalledProcessError, wave.Error):
+        spoken = []
+    return [
+        ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", lambda: (buttons.allowed(), "")),
+        ("Asking apps directly", direct), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
+        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
+    ]
+
+
+def run(hear, name="small.en", cores=4):
+    """Runs every check and writes checkup.txt. Returns (how many are fine, how many need a look)."""
+    lines, fine, broken = [], 0, []
+    about = f"{datetime.now():%Y-%m-%d %H:%M}  Shannon {version()}, macOS {ask('sw_vers', '-productVersion')}, {ask('sysctl', '-n', 'machdep.cpu.brand_string')}, Python {platform.python_version()}, {len(commands.installed_apps())} apps"
+    for name, look in looks(hear, name, cores):
+        start = time.time()
+        try:
+            worked, details = look()
+        except Exception as error:
+            worked, details = False, f"{type(error).__name__}: {error}"
+        took = time.time() - start
+        fine += worked is True
+        if worked is False:
+            broken.append(name)
+        lines.append(f"{'ok  ' if worked else 'skip' if worked is None else 'NO  '}  {name}{': ' + details if details else ''}  [{took:.2f} s]")
+        REPORT.write_text("\n".join(["still checking", "", *lines, ""]), encoding="utf-8")
+    REPORT.write_text("\n".join([about, "", *lines, ""]), encoding="utf-8")
+    if ears.setup(cores)[0] == "mps" and ears.ON.startswith("the processor"):  # quicker, so change over
+        mac.restart(None)
+    return fine, broken
+
+
+def tell(hear):
+    """Runs the checks and says how it went."""
+    fine, broken = run(hear)
+    if broken:
+        names = re.sub(", ([^,]*)$", " and \\1", ", ".join(broken).lower())
+        hud.tell(f"Checkup: {fine} things work, and these need a look: {names}. The details are in checkup.txt.", 8)
+    else:
+        hud.tell(f"Checkup: all {fine} things work.", 8)
+    return not broken

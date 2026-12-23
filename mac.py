@@ -1,0 +1,1418 @@
+"""Does the everyday Mac things: sound, videos, scrolling, windows, typing, files, notes, timers and reading aloud.
+
+controls.py works out what you meant. This does it, with ordinary Mac commands or a key press in the app in front.
+Rules it keeps, whatever you say:
+- No letter keys on trading or banking pages, and no typing into Terminal, trading apps, password managers or password boxes.
+- Enter is never pressed on a checkout page, or where it would send a message to someone.
+- Nothing is deleted or bought, and the computer is never shut down.
+"""
+
+import html
+import os
+import re
+import subprocess
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+import buttons
+import controls
+import hud
+import links
+import scripts
+import sounds
+from hud import tell
+
+KEPT = globals()  # these survive when Shannon picks up new versions of its files
+SPEAKING = KEPT.get("SPEAKING")  # the voice reading aloud right now
+TIMERS = KEPT.get("TIMERS", [])  # (when it goes off, what it's for, the timer)
+PAUSED = KEPT.get("PAUSED", [])  # (seconds left, what it's for, how long it was set for)
+AWAKE = KEPT.get("AWAKE", {})  # {"pid": the Mac's own caffeinate, "until": when it stops, or None}
+TYPED = KEPT.get("TYPED", 0.0)  # when Shannon last typed for you, so "scratch that" can undo it
+DICTATING = KEPT.get("DICTATING", False)
+HOLDING = KEPT.get("HOLDING", False)  # True while you hold the talk key
+LET_GO = KEPT.get("LET_GO", 0.0)  # when you last let go of it. 0 once Shannon has done what you said
+CAME_FROM = KEPT.get("CAME_FROM", "")  # the app you asked Claude something from, when Shannon left you in Claude
+QUITTING = False
+GLIDING = 0.0  # when the slow scrolling started, or 0
+PACE = KEPT.get("PACE", 24)  # how many dots it moves a second. A line of text is about 24
+HOME = Path.home()
+
+VIDEO_SITES = re.compile(r"(?:youtube|netflix|hulu|disneyplus|vimeo|twitch|max|primevideo|peacocktv|paramountplus)\.(?:com|tv)")
+BROWSERS = ("Safari", "Google Chrome", "Arc", "Firefox", "Microsoft Edge", "Brave Browser")
+PAYING = re.compile(r"check-?out|payment|/pay\b|/buy\b|/cart|billing|place-?order|/order/|purchase|/spc/", re.I)
+CHATS = re.compile(r"messages|mobilesms|slack|discord|whatsapp|telegram|signal|teams|messenger|facetime|\bmail\b|com\.apple\.mail|outlook|spark|superhuman|zoom", re.I)
+CHAT_PAGES = re.compile(r"web\.whatsapp|messenger\.com|instagram\.com/direct|discord\.com|slack\.com|mail\.google|outlook\.(?:live|office)|messages\.google|(?:twitter|x)\.com/(?:messages|compose)|linkedin\.com/messaging|facebook\.com/messages|reddit\.com/chat", re.I)
+
+
+def run(code, *words):
+    """Runs AppleScript without complaining. Returns (worked, what it said, what went wrong)."""
+    return scripts.run(code, *words)
+
+
+def script(code, *words):
+    """Runs AppleScript. Returns (worked, what it said)."""
+    worked, said, complaint = run(code, *words)
+    if not worked and re.search(r"not allowed|not authori[sz]ed|-1743|-25211|-1719|assistive", complaint):
+        tell("Your Mac blocked that. In System Settings > Privacy & Security, turn Terminal on under Device Control and Data Access")
+        tell("(Accessibility before macOS 27) and under Automation, then try again.")
+    elif not worked:
+        tell(f"That didn't work: {complaint[-160:]}")
+    return worked, said
+
+
+FRONT = """
+set theName to ""
+set theID to ""
+set theURL to ""
+set theTitle to ""
+set theNumber to 0
+tell application "System Events"
+    set p to first process whose frontmost is true
+    set theName to name of p
+    set theNumber to unix id of p
+    try
+        set theID to bundle identifier of p
+    end try
+end tell
+if theID is "com.apple.Safari" then
+    try
+        tell application "Safari" to set theURL to URL of current tab of front window
+        tell application "Safari" to set theTitle to name of current tab of front window
+    end try
+else if theID is in {"com.google.Chrome", "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser"} then
+    try
+        set theURL to run script "tell application id \\"" & theID & "\\" to return URL of active tab of front window"
+        set theTitle to run script "tell application id \\"" & theID & "\\" to return title of active tab of front window"
+    end try
+end if
+set sep to character id 9
+return theName & sep & theID & sep & theURL & sep & theNumber & sep & theTitle
+"""
+
+
+def front():
+    """What's in front of you: {"name": "Safari", "app": "com.apple.Safari", "page": "https://...", "title": "NVDA 187.54", "pid": "501"}."""
+    name, app, page, pid, title = (run(FRONT)[1].split("\t", 4) + ["", "", "", "", ""])[:5]
+    return {"name": name, "app": app or name, "page": "" if page == "missing value" else page, "pid": pid if pid.isdigit() else "", "title": "" if title == "missing value" else title}
+
+
+# ---------------------------------------------------------------- the clipboard
+
+
+def copied():
+    """Everything on the clipboard, pictures and files included, so Shannon can put it back."""
+    try:
+        from AppKit import NSPasteboard, NSPasteboardItem
+
+        kept = []
+        for item in NSPasteboard.generalPasteboard().pasteboardItems() or []:
+            same = NSPasteboardItem.alloc().init()
+            for kind in item.types():
+                data = item.dataForType_(kind)
+                if data is not None:
+                    same.setData_forType_(data, kind)
+            kept.append(same)
+        return kept
+    except Exception:
+        import pyperclip
+
+        return pyperclip.paste() or ""
+
+
+def secret_copied():
+    """True when a password manager marked what you copied as secret."""
+    try:
+        from AppKit import NSPasteboard
+
+        return any("concealed" in str(kind).lower() for kind in NSPasteboard.generalPasteboard().types() or [])
+    except Exception:
+        return False
+
+
+def put_back(kept):
+    import pyperclip
+
+    if isinstance(kept, str):
+        pyperclip.copy(kept)
+        return
+    from AppKit import NSPasteboard
+
+    board = NSPasteboard.generalPasteboard()
+    board.clearContents()
+    if kept:
+        board.writeObjects_(kept)
+
+
+def paste(words):
+    """Puts words at the cursor, then gives you back what you had copied."""
+    import pyperclip
+
+    kept = copied()
+    pyperclip.copy(words)
+    worked = press("v", "command")
+    time.sleep(0.35)
+    put_back(kept)
+    return worked
+
+
+def selection():
+    """The words you have highlighted, or ""."""
+    import pyperclip
+
+    kept = copied()
+    pyperclip.copy("")
+    press("c", "command")
+    words = ""
+    for _ in range(6):
+        time.sleep(0.08)
+        words = pyperclip.paste() or ""
+        if words:
+            break
+    put_back(kept)
+    return words.strip()
+
+
+# ---------------------------------------------------------------- pressing keys
+
+CODES = {"page down": 121, "page up": 116, "home": 115, "end": 119, "escape": 53, "enter": 36, "tab": 48, "space": 49, "down": 125, "up": 126, "left": 123, "right": 124, "delete": 51, "brighter": 144, "dimmer": 145}
+
+
+def your_turn():
+    """True while you're talking, and until Shannon has done what you said. Slow work in the background waits for that."""
+    return HOLDING or time.time() - LET_GO < 8
+
+
+def wait_for_your_hand(limit=20):
+    """Holds off while you're holding the talk key. Pressing V with Option down isn't a paste."""
+    start = time.time()
+    while HOLDING and time.time() - start < limit:
+        time.sleep(0.03)
+
+
+def press(key, *held, times=1):
+    """press("r", "command") or press("page down", times=3)."""
+    wait_for_your_hand()
+    held = "" if not held else " using " + (f"{held[0]} down" if len(held) == 1 else "{" + ", ".join(f"{h} down" for h in held) + "}")
+    one = f"key code {CODES[key]}" if key in CODES else 'keystroke "' + key.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if times == 1:
+        return script(f'tell application "System Events" to {one}{held}')[0]
+    return script(f'tell application "System Events"\nrepeat {int(times)} times\n{one}{held}\ndelay 0.04\nend repeat\nend tell')[0]
+
+
+def media_key(name):
+    """The play, next and previous keys on your keyboard. They reach whatever is playing, in any app."""
+    from pynput.keyboard import Controller, Key
+
+    Controller().tap({"play": Key.media_play_pause, "next": Key.media_next, "previous": Key.media_previous}[name])
+    return True
+
+
+def typing_in(place):
+    """(the kind of box your cursor is in, True if it's a password box)."""
+    try:
+        return buttons.typing_in(buttons.program(place["pid"], place["name"])) if place["pid"] else ("", False)
+    except Exception:  # the Mac won't say, so go by the page alone
+        return "", False
+
+
+def private(place):
+    """Why Shannon stays out of here, or "" if it's fine."""
+    if controls.NO_TYPING.search(place["app"]) or controls.NO_TYPING.search(place["name"]):
+        return f"I don't type or press things in {place['name']}. That one's yours."
+    if place["page"] and links.hands_off(place["page"]):
+        return "I don't type or press things on trading or banking pages. That one's yours."
+    return ""
+
+
+def safe_to_type(place, pressing_enter=False):
+    """Says why not, and returns False, anywhere a stray key could cost you something."""
+    why = private(place)
+    if not why and typing_in(place)[1]:
+        why = "That's a password box, so type that one yourself."
+    if not why and pressing_enter and (PAYING.search(place["page"]) or place["name"] in BROWSERS and not place["page"]):
+        why = "This could be a checkout page, so pressing Enter is yours to do."
+    if not why and pressing_enter and (CHATS.search(place["app"]) or CHATS.search(place["name"]) or CHAT_PAGES.search(place["page"])):
+        why = "That would send it, so press Return yourself when it looks right."
+    if why:
+        tell(why)
+    return not why
+
+
+def to_browser():
+    """Brings a browser to the front if it isn't already. Returns what's in front."""
+    place = front()
+    if place["name"] not in BROWSERS:
+        subprocess.run(["open", "-a", "Safari"], capture_output=True)
+        time.sleep(0.3)
+        place = front()
+    return place
+
+
+# ---------------------------------------------------------------- sound and video
+
+
+def volume(what):
+    how, amount = what
+    if how == "mute":
+        tell("Muted." if amount else "Sound's back on.")
+        return script(f"set volume output muted {'true' if amount else 'false'}")[0]
+    if how == "by":
+        now = run("output volume of (get volume settings)")[1]
+        if not now.isdigit():
+            tell("This speaker sets its own volume, so I can't change it from here.")
+            return False
+        amount = max(0, min(100, int(now) + amount))
+    tell(f"Volume {int(amount)}%")
+    return script(f"set volume output volume {int(amount)}\nset volume output muted false")[0]
+
+
+def media(what):
+    place = front()
+    page = place["page"]
+    if place["name"] == "Safari" and (VIDEO_SITES.search(page) or controls.SHORTS.search(page)) and typing_in(place)[0] not in buttons.FIELDS:
+        if what == "skip":  # an ad if there is one, otherwise the video
+            app = buttons.program(place["pid"], place["name"]) if buttons.allowed() else None
+            ad = app and "youtube.com/watch" in page and buttons.best(buttons.things(app), "skip", "ad")
+            if ad:
+                tell("Skipping the ad.")
+                return buttons.press(ad)
+        if controls.SHORTS.search(page) and what in ("next", "skip", "previous"):
+            return press("up" if what == "previous" else "down")
+        if what in ("pause", "play"):
+            return press("k" if "youtube.com/watch" in page else "space")
+        if "youtube.com" in page:
+            return press("P" if what == "previous" else "N", "shift")
+    return media_key({"pause": "play", "play": "play", "skip": "next"}.get(what, what))
+
+
+def video(what):
+    how, amount = what
+    place = front()
+    if place["name"] != "Safari" or not VIDEO_SITES.search(place["page"]):
+        if how == "full screen":
+            return press("f", "control", "command")
+        if how == "restart":
+            return media_key("previous")
+        tell("That one works on a video page, like YouTube.")
+        return False
+    if typing_in(place)[0] in buttons.FIELDS:
+        press("escape")
+    youtube = "youtube.com" in place["page"]
+    if how == "skip":
+        size = abs(amount)
+        worked = True
+        if youtube and size >= 10:
+            worked = press("l" if amount > 0 else "j", times=min(size // 10, 180))
+            size %= 10
+        if size >= 5 or not youtube:
+            worked = press("right" if amount > 0 else "left", times=max(1, min(round(size / (5 if youtube else 10)), 90))) and worked
+        return worked
+    if how == "full screen":
+        return press("f") if amount else press("escape")
+    if how == "restart":
+        return press("0") if youtube else press("left", times=60)
+    if how == "speed":
+        return press(">" if amount > 0 else "<", times=abs(amount)) if youtube else False
+    if how == "rate":  # down to the slowest, then up a quarter at a time
+        return press("<", times=7) and press(">", times=round((amount - 0.25) * 4)) if youtube else False
+    return press({"captions": "c", "theater": "t"}[how])
+
+
+# ---------------------------------------------------------------- moving around
+
+WINDOW_SPOT = """
+tell application "System Events" to tell (first process whose frontmost is true)
+    set spot to position of window 1
+    set room to size of window 1
+end tell
+return ((item 1 of spot) as text) & " " & (item 2 of spot) & " " & (item 1 of room) & " " & (item 2 of room)
+"""
+
+
+def scroll_slowly(way):
+    """Keeps turning the wheel a little at a time until you press the key, move the mouse, or three minutes pass."""
+    global GLIDING
+    import Quartz
+    from pynput.mouse import Controller
+
+    spot = [int(n) for n in re.findall(r"-?\d+", run(WINDOW_SPOT)[1])]
+    if len(spot) != 4:
+        return False
+    wait_for_your_hand()
+    mouse = Controller()
+    before, GLIDING = mouse.position, time.time()
+    mine = GLIDING
+    mouse.position = (spot[0] + spot[2] / 2, spot[1] + spot[3] * 0.6)
+    resting = mouse.position
+    tell("Scrolling slowly. Tap the key or move the mouse to stop.")
+
+    def glide():
+        while GLIDING == mine and not HOLDING and time.time() - mine < 180:
+            at = mouse.position
+            if abs(at[0] - resting[0]) + abs(at[1] - resting[1]) > 40:
+                return
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateScrollWheelEvent(None, Quartz.kCGScrollEventUnitPixel, 1, 1 if way == "up" else -1))
+            time.sleep(1 / PACE)
+        mouse.position = before
+
+    threading.Thread(target=glide, daemon=True).start()
+    return True
+
+
+def scroll(what):
+    """Turns the wheel over the middle of the window you're in, then puts the pointer back."""
+    global GLIDING, PACE
+    way, amount = what
+    GLIDING = 0.0
+    if amount in ("faster", "slower"):  # after "scroll slowly"
+        PACE = max(6, min(150, PACE * (1.6 if amount == "faster" else 0.6)))
+        amount = "slowly"
+    if amount == "stop":
+        return True
+    if front()["name"] == "Terminal":  # that's Shannon's own window
+        to_browser()
+    if amount == "slowly":
+        return scroll_slowly(way)
+    spot = [int(n) for n in re.findall(r"-?\d+", run(WINDOW_SPOT)[1])]
+    if len(spot) != 4 or spot[3] < 80:
+        return press("end" if way == "down" else "home") if amount == "end" else press(f"page {way}", times=max(1, min(int(amount), 20)))
+    from pynput.mouse import Controller
+
+    wait_for_your_hand()
+    mouse = Controller()
+    before = mouse.position
+    mouse.position = (spot[0] + spot[2] / 2, spot[1] + spot[3] * 0.6)
+    time.sleep(0.05)
+    turns = 30 if amount == "end" else 12
+    far = 90_000 if amount == "end" else amount * spot[3] * 0.8
+    for _ in range(turns):
+        mouse.scroll(0, (1 if way == "up" else -1) * max(1, round(far / turns / 10)))  # each step is 10 pixels
+        time.sleep(0.012)
+    time.sleep(0.04)
+    mouse.position = before
+    return True
+
+
+CLOSE_OTHERS = """
+tell application "Safari"
+    set w to front window
+    set keep to index of current tab of w
+    set many to count of tabs of w
+    repeat with i from many to 1 by -1
+        if i is not keep then close tab i of w
+    end repeat
+    return many - 1
+end tell
+"""
+
+
+def browser(what):
+    if what == "close others":
+        worked, said, _ = run(CLOSE_OTHERS)
+        tell(f"Closed the other {said.strip()} tab{'' if said.strip() == '1' else 's'}." if worked and said.strip() not in ("", "0") else "This is the only tab." if worked else "I couldn't close them.")
+        return worked
+    if what == "duplicate":
+        import safari  # it needs this file too
+
+        tab = safari.front_tab()
+        return bool(tab and tab["address"]) and safari.open_page(tab["address"], new_tab=True)
+    if what == "copy link":
+        place = to_browser()
+        if not place["page"]:
+            tell("Open the page in Safari and I'll copy its link.")
+            return False
+        import pyperclip
+
+        pyperclip.copy(place["page"])
+        tell(f"Copied {place['page'][:80]}")
+        return True
+    to_browser()
+    much = 3 if what.endswith("a lot") else 1
+    what = what.replace(" a lot", "")
+    key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "address bar": ("l", "command"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
+    return press(key, *held, times=much)
+
+
+def as_written(words, page):
+    """The words as this page has them: "gum" on a page about gamma was gamma, misheard."""
+    said, size = sounds.sounds(words), len(words.split())
+    if words.lower() in page.lower() or len(said) < 3 or size > 3:
+        return words
+    terms = re.findall(r"[\w'&.\-]+", page)[:9000]
+    there = {" ".join(terms[i : i + size]).strip(".-'") for i in range(len(terms) - size + 1)}
+    near = [(sounds.distance(said, sounds.sounds(term), 0.4 * len(said)) / max(len(said), len(sounds.sounds(term))), term) for term in there if abs(len(term) - len(words)) <= 3 and len(sounds.sounds(term)) >= 3]
+    away, term = min(near, default=(1, ""))
+    return term if away <= 0.25 else words
+
+
+def find(words):
+    place = to_browser()
+    if private(place):
+        tell(private(place))
+        return False
+    if not words:
+        tell("What should I find? Say \"type\" and the word.")
+        return press("f", "command")
+    if place["name"] == "Safari":
+        words = as_written(words, run('tell application "Safari" to return text of current tab of front window')[1])
+    tell(f"Finding \"{words}\" on this page")
+    return press("f", "command") and (time.sleep(0.25) or paste(words))
+
+
+def key(name):
+    place = front()
+    if not safe_to_type(place, pressing_enter=name == "enter"):
+        return False
+    if name in ("enter", "escape", "tab", "space", "down", "up"):
+        return press(name)
+    if name in ("new line", "new paragraph"):
+        chatting = CHATS.search(place["app"]) or CHAT_PAGES.search(place["page"]) or controls.CLAUDE_APP.search(place["app"])
+        return press("enter", *(["shift"] if chatting else []), times=1 if name == "new line" else 2)
+    if isinstance(name, tuple):  # ("delete word", 3)
+        name, many = name
+        way = {"select word": ("left", "option", "shift"), "delete word": ("delete", "option"), "select letter": ("left", "shift"), "delete letter": ("delete",)}[name]
+        return press(*way, times=many)
+    moves = {
+        "right": [("right",)], "left": [("left",)], "line end": [("right", "command")], "line start": [("left", "command")], "text end": [("down", "command")], "text start": [("up", "command")], "delete word": [("delete", "option")],
+        "select line": [("left", "command"), ("right", "command", "shift")], "delete line": [("right", "command"), ("delete", "command")], "select paragraph": [("up", "option"), ("down", "option", "shift")], "delete paragraph": [("up", "option"), ("down", "option", "shift"), ("delete",)],
+        "record screen": [("5", "command", "shift")], "stop recording": [("escape", "command", "control")], "paste plain": [("v", "command", "option", "shift")],
+        "italic": [("i", "command")], "underline": [("u", "command")],
+    }
+    if name in moves:
+        return all([press(*way) for way in moves[name]])
+    letter, *held = {"copy": ("c", "command"), "cut": ("x", "command"), "paste": ("v", "command"), "undo": ("z", "command"), "redo": ("z", "command", "shift"), "select all": ("a", "command"), "save": ("s", "command"), "print": ("p", "command"), "bold": ("b", "command")}[name]
+    return press(letter, *held)
+
+
+def type_words(words):
+    """"new line" and "new paragraph" inside what you say become real ones."""
+    global TYPED
+    if not safe_to_type(front()):
+        return False
+    words = re.sub(r"[\s,.]*\bnew paragraph\b[\s,.]*", "\n\n", words, flags=re.I)
+    words = re.sub(r"[\s,.]*\bnew line\b[\s,.]*", "\n", words, flags=re.I)
+    TYPED = time.time()
+    tell(f"Typed: {words[:80]}")
+    return paste(words)
+
+
+def scratch(_=None):
+    """Undoes what Shannon just typed, if it was in the last two minutes."""
+    global TYPED
+    if time.time() - TYPED > 120 or not safe_to_type(front()):
+        return False
+    TYPED = 0
+    tell("Took that back out.")
+    return press("z", "command")
+
+
+def dictation(on):
+    global DICTATING
+    DICTATING = on
+    tell('Dictation is on. Everything you say is typed at the cursor until you say "stop dictation".' if on else "Dictation is off.")
+    return True
+
+
+# ---------------------------------------------------------------- apps and windows
+
+
+def quit_app(name):
+    name = name or front()["name"]  # "quit this app"
+    if name in ("Terminal", "iTerm", "Finder"):
+        tell(f"Shannon runs in {name}, so I'll leave it open. Say \"stop listening\" to turn me off." if name != "Finder" else "Finder always stays open.")
+        return False
+    tell(f"Quitting {name}")
+    return script('on run argv\nset n to item 1 of argv\nif application n is running then tell application n to quit\nend run', name)[0]
+
+
+def hide(name):
+    if not name:
+        return press("h", "command")
+    return script('on run argv\ntell application "System Events" to set visible of process (item 1 of argv) to false\nend run', name)[0]
+
+
+def screen_space():
+    """The part of the screen windows can use: (left, top, width, height)."""
+    try:
+        from AppKit import NSScreen
+
+        whole, room = NSScreen.screens()[0].frame(), NSScreen.screens()[0].visibleFrame()
+        return int(room.origin.x), int(whole.size.height - room.origin.y - room.size.height), int(room.size.width), int(room.size.height)
+    except Exception:
+        return 0, 25, 1440, 850
+
+
+PLACE = """
+on run argv
+    set leftEdge to (item 2 of argv) as integer
+    set topEdge to (item 3 of argv) as integer
+    set newWidth to (item 4 of argv) as integer
+    set newHeight to (item 5 of argv) as integer
+    tell application "System Events"
+        if (item 1 of argv) is "" then
+            set p to first process whose frontmost is true
+        else
+            set p to process (item 1 of argv)
+        end if
+        tell p
+            set position of window 1 to {leftEdge, topEdge}
+            set size of window 1 to {newWidth, newHeight}
+            set position of window 1 to {leftEdge, topEdge}
+        end tell
+    end tell
+end run
+"""
+
+
+def bring_up(name):
+    """Opens an app, or brings it forward, and waits until it's in front."""
+    if subprocess.run(["open", "-a", name], capture_output=True).returncode:
+        return False
+    for _ in range(20):
+        time.sleep(0.15)
+        if links.likeness(name, front()["name"]) > 0.6:
+            break
+    return True
+
+
+def next_screen():
+    """Moves the window you're in to the next screen, keeping its place and size as well as they fit."""
+    from AppKit import NSScreen
+
+    screens = NSScreen.screens()
+    if len(screens) < 2:
+        tell("I only see one screen.")
+        return False
+    tall = screens[0].frame().size.height  # the Mac measures from the bottom of the first screen, windows from the top
+    rooms = [(int(s.visibleFrame().origin.x), int(tall - s.visibleFrame().origin.y - s.visibleFrame().size.height), int(s.visibleFrame().size.width), int(s.visibleFrame().size.height)) for s in screens]
+    spot = [int(n) for n in re.findall(r"-?\d+", run(WINDOW_SPOT)[1])]
+    if len(spot) != 4:
+        return False
+    middle = spot[0] + spot[2] / 2, spot[1] + spot[3] / 2
+    here = min(range(len(rooms)), key=lambda i: abs(rooms[i][0] + rooms[i][2] / 2 - middle[0]) + abs(rooms[i][1] + rooms[i][3] / 2 - middle[1]))
+    old, new = rooms[here], rooms[(here + 1) % len(rooms)]
+    wide, high = min(spot[2], new[2]), min(spot[3], new[3])
+    left = new[0] + round((spot[0] - old[0]) / max(1, old[2] - spot[2]) * (new[2] - wide)) if old[2] > spot[2] else new[0]
+    top = new[1] + round((spot[1] - old[1]) / max(1, old[3] - spot[3]) * (new[3] - high)) if old[3] > spot[3] else new[1]
+    return script(PLACE, "", max(new[0], min(left, new[0] + new[2] - wide)), max(new[1], min(top, new[1] + new[3] - high)), wide, high)[0]
+
+
+def window(what):
+    how, name = what
+    if name and not bring_up(name):
+        tell(f"I couldn't open {name}.")
+        return False
+    if how == "minimize":
+        return press("m", "command")
+    if how == "other screen":
+        return next_screen()
+    if how == "smaller":
+        spot = [int(n) for n in re.findall(r"-?\d+", run(WINDOW_SPOT)[1])]
+        return len(spot) == 4 and script(PLACE, "", spot[0] + spot[2] // 10, spot[1] + spot[3] // 10, spot[2] * 4 // 5, spot[3] * 4 // 5)[0]
+    left, top, wide, tall = screen_space()
+    spot = {
+        "left": (left, top, wide // 2, tall), "right": (left + wide // 2, top, wide - wide // 2, tall), "top": (left, top, wide, tall // 2), "bottom": (left, top + tall // 2, wide, tall - tall // 2),
+        "top left": (left, top, wide // 2, tall // 2), "top right": (left + wide // 2, top, wide - wide // 2, tall // 2), "bottom left": (left, top + tall // 2, wide // 2, tall - tall // 2), "bottom right": (left + wide // 2, top + tall // 2, wide - wide // 2, tall - tall // 2),
+        "maximize": (left, top, wide, tall), "center": (left + wide // 6, top + tall // 10, wide * 2 // 3, tall * 4 // 5),
+    }[how]
+    return script(PLACE, "", *spot)[0]
+
+
+def paste_into(name):
+    """"Copy this and paste it into Notes". In Notes it becomes a new note."""
+    if name == "Notes":
+        import pyperclip
+
+        words = pyperclip.paste() or ""
+        return note(words) if words.strip() else refuse("There's nothing copied yet.")
+    if not bring_up(name) or not safe_to_type(front()):
+        return False
+    return press("v", "command")
+
+
+def side_by_side(pair):
+    here = pair[0] or front()["name"]  # "put this side by side with Notes"
+    return window(("right", pair[1])) and window(("left", here))
+
+
+def desktop(_):
+    return script('tell application "System Events" to set visible of (every process whose visible is true and name is not "Finder") to false')[0]
+
+
+def space(way):
+    return press("right" if way > 0 else "left", "control")
+
+
+def last_app(_):
+    """The app you were in before this one. Skips Shannon's own window."""
+    from Quartz import CGWindowListCopyWindowInfo
+
+    global CAME_FROM
+    here = front()["name"]
+    if CAME_FROM and here == "Claude":  # you asked something from there, and it may be on another desktop
+        there, CAME_FROM = CAME_FROM, ""
+        return subprocess.run(["open", "-b", there], capture_output=True).returncode == 0
+    for each in CGWindowListCopyWindowInfo(1 | 16, 0) or []:  # front to back, without the desktop's own pieces
+        name = each.get("kCGWindowOwnerName")
+        if each.get("kCGWindowLayer") == 0 and name and name not in (here, "Terminal"):
+            tell(f"Going to {name}")
+            return bring_up(name)
+    tell("Nothing else is open.")
+    return False
+
+
+def system(what):
+    if what == "lock":
+        return press("q", "control", "command")
+    if what == "sleep":
+        tell("Going to sleep.")
+        time.sleep(0.6)
+        return subprocess.run(["pmset", "sleepnow"], capture_output=True).returncode == 0
+    if what == "screen off":
+        return subprocess.run(["pmset", "displaysleepnow"], capture_output=True).returncode == 0
+    return script(f'tell application "System Events" to tell appearance preferences to set dark mode to {"true" if what == "dark on" else "false"}')[0]
+
+
+def settings(pane):
+    tell("Opening System Settings")
+    return subprocess.run(["open", f"x-apple.systempreferences:{pane}"], capture_output=True).returncode == 0
+
+
+def brightness(steps):
+    return press("brighter" if steps > 0 else "dimmer", times=abs(steps))
+
+
+# ---------------------------------------------------------------- files, notes and pictures
+
+
+def picture_folder():
+    tidy = HOME / "Desktop" / "Screenshots"
+    return tidy if tidy.is_dir() else HOME / "Desktop"
+
+
+def can_see_screen(ask=True):
+    """True if the Mac lets Shannon take pictures of the screen. The first time, the Mac asks you."""
+    try:
+        from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
+
+        if CGPreflightScreenCaptureAccess() or ask and CGRequestScreenCaptureAccess():
+            return True
+    except Exception:
+        return True
+    if not ask:
+        return False
+    tell("To take pictures of your screen, turn Terminal on in System Settings > Privacy & Security > Screen & System Audio Recording, then start Shannon again.", 9)
+    return False
+
+
+def screenshot(where):
+    if not can_see_screen():
+        return False
+    if where == "clipboard":
+        done = subprocess.run(["screencapture", "-x", "-c"], capture_output=True)
+        tell("Screenshot copied. Paste it wherever you like.")
+        return done.returncode == 0
+    path = picture_folder() / datetime.now().strftime("Screenshot %Y-%m-%d at %I.%M.%S %p.png")
+    done = subprocess.run(["screencapture", "-x", str(path)], capture_output=True)
+    if done.returncode or not path.exists():
+        tell("I couldn't take the screenshot.")
+        return False
+    tell(f"Saved to {path.parent.name}: {path.name}")
+    return True
+
+
+SKIP_FOLDERS = re.compile(r"/(?:Library|node_modules|\.\w[^/]*|__pycache__|site-packages|Applications)/|\.app/", re.I)
+
+
+def look_for(words):
+    """Files whose name matches, the best and newest first."""
+    done = subprocess.run(["mdfind", "-onlyin", str(HOME), "-name", words], capture_output=True, text=True)
+    wanted = links.tokens(words)
+    found = []
+    for line in done.stdout.splitlines():
+        path = Path(line)
+        if SKIP_FOLDERS.search(line + ("/" if path.is_dir() else "")) or not path.exists():
+            continue
+        name = links.tokens(path.stem)
+        close = sum(w in name for w in wanted) / max(1, len(wanted)) - 0.03 * max(0, len(name) - len(wanted))
+        found.append((round(close, 2), path.stat().st_mtime, path))
+    return [path for _, _, path in sorted(found, reverse=True)]
+
+
+def show_file(path, how="open"):
+    tell(f"{'Opening' if how == 'open' else 'Here it is:'} {path.name}  ({str(path.parent).replace(str(HOME), '~')})")
+    return subprocess.run(["open", str(path)] if how == "open" else ["open", "-R", str(path)], capture_output=True).returncode == 0
+
+
+def file(what):
+    words, how = what
+    found = look_for(words)
+    if not found and how == "open":  # it could be a page instead: "pull up my practice test"
+        import commands
+        import safari
+
+        looking_for = commands.maybe_open(f"pull up my {words}")
+        if looking_for and safari.open_if_there(looking_for):
+            return True
+    found = found or (look_for(words.split()[-1]) if len(words.split()) > 1 else [])
+    if not found:
+        tell(f"I couldn't find a file with \"{words}\" in its name.")
+        return False
+    if len(found) > 1:
+        print("Also: " + ", ".join(p.name for p in found[1:4]))
+    return show_file(found[0], how)
+
+
+PICTURES = (".jpg", ".jpeg", ".heic", ".png")
+
+
+def newest(kind):
+    places = {"screenshot": [picture_folder(), HOME / "Desktop", HOME / "Pictures" / "Screenshots"], "download": [HOME / "Downloads"]}.get(kind, [HOME / "Desktop", HOME / "Documents", HOME / "Downloads"])
+    endings = {"pdf": (".pdf",), "photo": PICTURES, "picture": PICTURES, "image": PICTURES, "spreadsheet": (".xlsx", ".csv", ".numbers"), "presentation": (".pptx", ".key"), "video": (".mov", ".mp4")}.get(kind)
+    found = [p for place in places if place.is_dir() for p in place.iterdir() if p.is_file() and not p.name.startswith(".")]
+    found = [p for p in found if (not endings or p.suffix.lower() in endings) and (kind != "screenshot" or re.match(r"screen ?shot|screen ?recording", p.name, re.I))]
+    if not found:
+        tell(f"I couldn't find a {kind}.")
+        return False
+    return show_file(max(found, key=lambda p: p.stat().st_mtime))
+
+
+def new_folder(what):
+    name, where = what
+    name = re.sub(r"[/:\\]", " ", name).strip(" .")[:80]
+    path = HOME / where / name
+    if not name or path.exists():
+        tell(f"There's already a \"{name}\" there." if name else "What should I call it?")
+        return bool(name) and show_file(path, "show")
+    path.mkdir(parents=True)
+    tell(f"Made \"{name}\" in {where}")
+    return show_file(path, "show")
+
+
+def note(words):
+    if not words:
+        tell("A new note. Say \"start dictation\" to fill it in.")
+        return script('tell application "Notes"\nactivate\nshow (make new note)\nend tell')[0]
+    tell(f"Note: {words[:80]}")
+    return script('on run argv\ntell application "Notes" to make new note with properties {body:(item 1 of argv)}\nend run', html.escape(words))[0]
+
+
+# ---------------------------------------------------------------- timers and reminders
+
+
+def spoken_length(seconds):
+    hours, rest = divmod(int(seconds), 3600)
+    minutes, seconds = divmod(rest, 60)
+    parts = [f"{n} {word}{'' if n == 1 else 's'}" for n, word in ((hours, "hour"), (minutes, "minute"), (seconds, "second")) if n]
+    return " and ".join(parts[:2]) or "no time"
+
+
+def spoken_time(when):
+    return f"{when.hour % 12 or 12}" + (f":{when:%M}" if when.minute else "") + (" AM" if when.hour < 12 else " PM")
+
+
+def spoken_moment(when):
+    days = (when.date() - datetime.now().date()).days
+    day = "today" if days == 0 else "tomorrow" if days == 1 else f"{when:%A}" if days < 7 else f"{when:%A}, {when:%B} {when.day}"
+    return f"{day} at {spoken_time(when)}"
+
+
+WHEN_DUE = KEPT.get("WHEN_DUE")  # voice.py's way of doing something you asked for earlier: WHEN_DUE(what to do, how late it is)
+
+
+class Alarm(threading.Thread):
+    """Goes by the clock on the wall, so a Mac that dozed off for a while still rings on time or right after. It asks the Mac not to doze off by itself until then."""
+
+    def __init__(self, length, label, does=""):
+        super().__init__(daemon=True)
+        self.interval, self.at, self.label, self.does, self.off, self.up = length, time.time() + length, label, does, threading.Event(), None
+
+    def start(self):
+        if self.interval <= (2 if self.does else 4) * 3600:  # not all night, for something in the morning
+            try:
+                self.up = subprocess.Popen(["caffeinate", "-i", "-t", str(int(self.interval) + 30)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:  # not on a Mac
+                pass
+        super().start()
+
+    def cancel(self):
+        self.off.set()
+        up, self.up = self.up, None
+        if up:
+            try:
+                up.terminate()
+                up.wait(1)
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+    def run(self):
+        while (left := self.at - time.time()) > 0:
+            if self.off.wait(min(left, 5)):
+                return
+        if not self.off.is_set():
+            late = time.time() - self.at
+            self.cancel()
+            TIMERS[:] = [t for t in TIMERS if t[2] is not self]
+            due(self.does, late) if self.does else ring(self.label)
+
+
+def due(does, late=0):
+    """The time has come for something you asked for earlier."""
+    TIMERS[:] = [t for t in TIMERS if t[0] > time.time() + 0.5]
+    write_down_plans()
+    if WHEN_DUE:
+        WHEN_DUE(does, late)
+
+
+def write_down_plans():
+    """Keeps what you asked for later in my_speed.json, so it still happens if Shannon was closed in between."""
+    plans = [[when, alarm.does] for when, _, alarm in TIMERS if alarm.does]
+    if plans or scripts.settings().get("later"):
+        scripts.remember(later=plans or None)
+
+
+def pick_up_plans():
+    """After a fresh start: what you had asked for later."""
+    for when, does in scripts.settings().get("later") or []:
+        plain = re.sub(r"^Shannon, ", "", does)
+        if when > time.time() - 180:
+            start_timer(when - time.time(), plain, does=does)
+        elif when > time.time() - 12 * 3600:
+            tell(f"It's past the time you wanted me to {plain[:1].lower() + plain[1:]}. Say it again if you still want it.", 8)
+    write_down_plans()
+
+
+def ring(label):
+    TIMERS[:] = [t for t in TIMERS if t[0] > time.time() + 0.5]
+    hud.show(f"Time's up. {label}".strip(), 20)
+    for _ in range(3):
+        subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
+    run('on run argv\ndisplay notification (item 1 of argv) with title "Shannon"\nend run', label or "Time's up")
+    speak(f"Time's up. {label}" if label else "Time's up.")
+
+
+def timer(what):
+    length, label = what
+    start_timer(length, label)
+    tell(f"Timer set for {spoken_length(length)}{': ' + label if label else ''}. It runs as long as Shannon does.")
+    return True
+
+
+def later(what):
+    """Does it when the time comes: "at 9:25 pull up MNQ"."""
+    when, does = what
+    wait = max(1, when - time.time())
+    plain = re.sub(r"^Shannon, ", "", does)
+    start_timer(wait, plain, does=does)
+    at = datetime.fromtimestamp(when)
+    soon = f"In {spoken_length(round(wait / 60) * 60)}" if wait >= 90 and wait <= 3600 and abs(wait - round(wait / 60) * 60) < 5 else f"In {spoken_length(round(wait))}" if wait < 90 else f"At {spoken_time(at)}" + (" tomorrow" if at.date() > datetime.now().date() else "")
+    tell(f"{soon}: {plain[:1].lower() + plain[1:]}. Say \u201ccancel that\u201d if you change your mind.", 6)
+    return True
+
+
+def named_timers(name):
+    """All of them, or just the "pasta" one, or the "5 minute" one."""
+    length = controls.seconds(name) if name else None
+    return [t for t in TIMERS if not name or length and round(t[2].interval) == length or t[1] and (name.lower() in t[1].lower() or t[1].lower() in name.lower())]
+
+
+def start_timer(length, label, made_for=None, does=""):
+    alarm = Alarm(max(1, length), label, does)
+    alarm.start()
+    if made_for:
+        alarm.interval = made_for  # so "the 5 minute timer" still finds it after you add time
+    TIMERS.append((time.time() + max(1, length), label, alarm))
+    if does:
+        write_down_plans()
+
+
+def timers(what):
+    how, name, amount = (what, "", 0) if isinstance(what, str) else (*what, 0)[:3]
+    TIMERS[:] = [t for t in TIMERS if t[0] > time.time()]
+    if how == "resume" and PAUSED:
+        for left, label, made_for, *does in PAUSED:
+            start_timer(left, label, made_for, *does)
+        PAUSED.clear()
+        return speak("Timer's running again.")
+    if not TIMERS:
+        return speak("Your timer is paused." if PAUSED else "There's no timer running.") if how != "cancel" or not PAUSED else (PAUSED.clear() or speak("Timer canceled."))
+    chosen = [TIMERS[-1]] if name == "<last>" else named_timers(name)
+    if not name and how != "left" and any(not t[2].does for t in chosen):  # "cancel the timer" isn't about what you asked for later
+        chosen = [t for t in chosen if not t[2].does]
+    if not chosen:
+        if len(TIMERS) > 1:
+            return speak(f"I don't have a {name} timer.")
+        chosen = list(TIMERS)
+    if how == "left":
+        return speak(". ".join(f"In {spoken_length(when - time.time())} I'll {label[:1].lower() + label[1:]}" if alarm.does else f"{spoken_length(when - time.time())} left{' for ' + label if label else ''}" for when, label, alarm in sorted(chosen, key=lambda t: t[0])))
+    for one in chosen:
+        one[2].cancel()
+        TIMERS.remove(one)
+        left = one[0] - time.time()
+        if how == "pause":
+            PAUSED.append((left, one[1], one[2].interval, one[2].does))
+        elif how == "add" and left + amount > 0:
+            start_timer(left + amount, one[1], one[2].interval, one[2].does)
+    write_down_plans()
+    if how == "pause":
+        return speak("Timer paused.")
+    if how == "add":
+        return speak(f"{spoken_length(max(0, TIMERS[-1][0] - time.time() + 0.5))} left." if TIMERS else "Time's up.")
+    if all(one[2].does for one in chosen):
+        return speak("Okay, I won't." if len(chosen) == 1 else f"Okay, I won't do any of those {len(chosen)}.")
+    return speak("Timer canceled." if len(chosen) == 1 else f"All {len(chosen)} timers canceled.")
+
+
+# ---------------------------------------------------------------- staying awake
+
+
+def idle_for():
+    """Seconds since you last touched the keyboard, the mouse or the trackpad. None when the Mac won't say."""
+    try:
+        import Quartz
+
+        return float(Quartz.CGEventSourceSecondsSinceLastEventType(Quartz.kCGEventSourceStateCombinedSessionState, Quartz.kCGAnyInputEventType))
+    except Exception:
+        return None
+
+
+def awake_now():
+    """True while Shannon is keeping the Mac from going to sleep."""
+    return bool(AWAKE) and (AWAKE["until"] is None or AWAKE["until"] > time.time())
+
+
+def caffeinating(pid):
+    """True if that's still the Mac's caffeinate and it hasn't stopped."""
+    try:
+        os.waitpid(pid, os.WNOHANG)  # clears it away if it ended
+    except OSError:
+        pass
+    return "caffeinate" in subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.replace("(caffeinate)", "")
+
+
+def stay_awake(length=None):
+    """Starts the Mac's own caffeinate. It ends by itself after that long, or when Shannon quits."""
+    let_it_sleep()
+    how_long = ["-t", str(int(length))] if length else ["-w", str(os.getpid())]
+    try:
+        started = subprocess.Popen(["caffeinate", "-dims", *how_long], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    AWAKE.update(pid=started.pid, until=time.time() + length if length else None)
+    scripts.remember(awake={**AWAKE, "since": time.time()})  # so it picks up again if Terminal is closed on it
+    return True
+
+
+def let_it_sleep():
+    """Stops keeping it awake. True if it was."""
+    was = awake_now() and caffeinating(AWAKE["pid"])
+    if was:
+        try:
+            os.kill(AWAKE["pid"], 15)
+        except OSError:
+            pass
+    AWAKE.clear()
+    if scripts.settings().get("awake"):
+        scripts.remember(awake=None)
+    return was
+
+
+def still_awake(kept):
+    """After a restart: carries on keeping the Mac awake, if that's what it was doing. Says so only if it had stopped."""
+    if not isinstance(kept, dict) or not isinstance(kept.get("pid"), int):
+        return
+    until = kept.get("until")
+    left = until - time.time() if until else None
+    if left is not None and left < 60 or time.time() - kept.get("since", 0) > 24 * 3600:
+        scripts.remember(awake=None)
+    elif caffeinating(kept["pid"]):
+        AWAKE.update(pid=kept["pid"], until=until)
+    elif stay_awake(left):
+        tell("I'm keeping your Mac awake again, like before.")
+
+
+def until_when(until):
+    """"until 8 AM tomorrow", "until you say so"."""
+    if not until:
+        return "until you say \u201clet it sleep\u201d"
+    when = datetime.fromtimestamp(round(until / 60) * 60)
+    return f"until {spoken_time(when)}" if when.date() == datetime.now().date() else f"until {spoken_moment(when)}"
+
+
+def awake(what):
+    how, length = what if isinstance(what, tuple) else (what, None)
+    if how == "on":
+        if not stay_awake(length):
+            tell("I couldn't keep your Mac awake.")
+            return False
+        plug_in = " Plug it in if you can." if (length or 9999) > 3600 and "Battery Power" in subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout else ""
+        tell(f"Your Mac will stay awake {until_when(AWAKE['until'])}, as long as the lid is open.{plug_in}", 7)
+        return True
+    if how == "off":
+        was = let_it_sleep()
+        for_timers = {str(alarm.up.pid) for _, _, alarm in TIMERS if alarm.up}
+        others = [pid for pid in subprocess.run(["pgrep", "-x", "caffeinate"], capture_output=True, text=True).stdout.split() if pid not in for_timers]
+        done = "Okay, your Mac can sleep again." if was else "I wasn't keeping it awake."
+        tell(done + (" A caffeinate command in Terminal still is, though. Press Control-C in that window to stop it." if others else "" if was else " It goes to sleep like it normally does."), 7 if others else None)
+        return True
+    if not awake_now() or not caffeinating(AWAKE["pid"]):
+        return speak("I'm not keeping it awake, so it goes to sleep like it normally does.")
+    return speak(f"Your Mac stays awake {until_when(AWAKE['until'])}.")
+
+
+REMIND = """
+on run argv
+    set theWait to (item 2 of argv) as integer
+    set theMoment to (current date) + theWait
+    set theWords to item 1 of argv
+    tell application "Reminders"
+        if theWait is 0 then
+            make new reminder with properties {name:theWords}
+        else
+            make new reminder with properties {name:theWords, remind me date:theMoment}
+        end if
+    end tell
+end run
+"""
+
+
+def reminder(what):
+    """Goes in the Reminders app, so it reaches your phone and works even when Shannon is off."""
+    words, when = what
+    wait = max(1, int((when - datetime.now()).total_seconds())) if when else 0
+    if run(REMIND, words, wait)[0]:
+        tell(f"I'll remind you {spoken_moment(when)}: {words}" if when else f"Added to Reminders: {words}")
+        return True
+    if when and wait <= 12 * 3600:
+        tell("I couldn't reach the Reminders app, so I'm using a timer. It runs as long as Shannon does.")
+        return timer((wait, words))
+    tell("I couldn't reach the Reminders app. In System Settings > Privacy & Security > Automation, let Terminal control Reminders.")
+    return False
+
+
+# ---------------------------------------------------------------- talking
+
+
+def hush():
+    """Stops reading aloud. True if something was being read."""
+    global SPEAKING
+    talking = bool(SPEAKING and SPEAKING.poll() is None)
+    if talking:
+        SPEAKING.terminate()
+    SPEAKING = None
+    return talking
+
+
+OUT_LOUD = True  # False while Claude is the one asking. Then the answer goes to Claude, and shows on the screen
+
+
+def speak(words):
+    global SPEAKING
+    if not OUT_LOUD:
+        hud.tell(words, min(12, 3 + len(words) / 25))
+        return True
+    hush()
+    print(words if len(words) < 300 else words[:300] + "...")
+    hud.show(words, min(12, 3 + len(words) / 25))
+    SPEAKING = subprocess.Popen(["say"], stdin=subprocess.PIPE, text=True)
+    SPEAKING.stdin.write(words)
+    SPEAKING.stdin.close()
+    return True
+
+
+def answer(what):
+    kind, detail = what
+    if kind == "say":
+        return speak(detail)
+    import everyday  # it needs this file too
+
+    if kind in everyday.ANSWERS:
+        return everyday.about_this_mac(what)
+    now = datetime.now()
+    if kind == "date":
+        return speak(f"It's {now:%A}, {now:%B} {now.day}, {now.year}.")
+    if kind == "time":
+        if detail:
+            from zoneinfo import ZoneInfo
+
+            now = datetime.now(ZoneInfo(controls.clock_for(detail)))
+        return speak(f"It's {now.hour % 12 or 12}:{now:%M} {'AM' if now.hour < 12 else 'PM'}" + (f" in {detail.title()}" if detail else "") + ".")
+    if kind == "storage":
+        import shutil
+
+        room = shutil.disk_usage("/System/Volumes/Data" if Path("/System/Volumes/Data").exists() else "/")
+        return speak(f"You have {room.free / 1e9:.0f} gigabytes free out of {room.total / 1e9:.0f}.")
+    if kind == "apps":
+        names = [n.strip() for n in run('tell application "System Events" to get name of (every process whose background only is false)')[1].split(",") if n.strip()]
+        return speak("You have " + ", ".join(names[:-1]) + (" and " if len(names) > 1 else "") + names[-1] + " open." if names else "I can't tell which apps are open.")
+    done = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True)
+    level = re.search(r"(\d+)%", done.stdout)
+    if not level:
+        return speak("I can't see a battery on this Mac.")
+    left = re.search(r"(\d+):(\d\d) remaining", done.stdout)
+    state = "and plugged in" if "AC Power" in done.stdout else f"with about {spoken_length(int(left[1]) * 3600 + int(left[2]) * 60)} left" if left and left.group() != "0:00 remaining" else "on battery"
+    return speak(f"Your battery is at {level[1]} percent, {state}.")
+
+
+def dictionary(word):
+    """What your Mac's own dictionary says about a word, or ""."""
+    try:
+        import objc
+        from Foundation import NSBundle
+
+        found = {}
+        services = NSBundle.bundleWithPath_("/System/Library/Frameworks/CoreServices.framework/Frameworks/DictionaryServices.framework")
+        services.load()
+        objc.loadBundleFunctions(services, found, [("DCSCopyTextDefinition", b"@@@{_NSRange=QQ}")])
+        said = str(found["DCSCopyTextDefinition"](None, word, (0, len(word))) or "")
+        DICTIONARY["problem"] = "" if said else "it has no entry"
+        return said
+    except Exception as reason:
+        DICTIONARY["problem"] = f"{type(reason).__name__}: {reason}"
+        return ""
+
+
+DICTIONARY = {"problem": ""}
+
+
+def define(word):
+    """"Define contango": the first meaning, out loud and on the screen. False if it isn't in there."""
+    entry = re.sub(r"\s+", " ", dictionary(word))
+    if not entry:
+        return False
+    parts = [part.strip() for part in entry.split("|")]
+    meaning = parts[2] if len(parts) > 2 else entry
+    if len(meaning) > 260:
+        meaning = re.split(r"(?<=[.:]) (?=[A-Z\u2022\u25b6]|2 )|\s*(?:\u2022|\u25b6|ORIGIN|PHRASES|DERIVATIVES)", meaning[:600])[0][:260].rsplit(" ", 1)[0] if " " in meaning[:260] else meaning[:260]
+    return speak(f"{word}: {meaning}")
+
+
+PLAYING = """
+set gap to character id 9
+tell application "%s"
+    if player state is playing then return (name of current track) & gap & (artist of current track)
+end tell
+return ""
+"""
+
+
+def playing(_):
+    for player in ("Spotify", "Music"):  # asking one that isn't open would open it
+        if run(f'application "{player}" is running')[1].strip() == "true":
+            song, _, artist = run(PLAYING % player)[1].strip().partition("\t")
+            if song:
+                return speak(f"{song} by {artist}." if artist else f"{song}.")
+    import safari  # it needs this file too
+
+    tab = next((t for t in safari.read_tabs() or [] if VIDEO_SITES.search(t["address"])), None)
+    if not tab:
+        return speak("I can't tell what's playing.")
+    return speak(re.sub(r"^\(\d+\) | - YouTube$", "", tab["title"]) or "I can't tell what's playing.")
+
+
+def clipboard(_):
+    import pyperclip
+
+    pyperclip.copy("")
+    tell("Clipboard cleared.")
+    return True
+
+
+NUMBER_OF = """
+on run argv
+    set theName to item 1 of argv
+    set gap to character id 9
+    set found to ""
+    tell application "Contacts"
+        set matches to every person whose name contains theName or nickname is theName
+        repeat with p in matches
+            if (count of phones of p) > 0 then set found to found & (name of p) & gap & (value of phone 1 of p) & (character id 10)
+        end repeat
+    end tell
+    return found
+end run
+"""
+
+
+EMAIL_OF = """
+on run argv
+    set theName to item 1 of argv
+    set gap to character id 9
+    set found to ""
+    tell application "Contacts"
+        set matches to every person whose name contains theName or nickname is theName
+        repeat with p in matches
+            if (count of emails of p) > 0 then set found to found & (name of p) & gap & (value of email 1 of p) & (character id 10)
+        end repeat
+    end tell
+    return found
+end run
+"""
+
+
+EVERYONE = """
+set AppleScript's text item delimiters to linefeed
+tell application "Contacts" to return (name of every person) as text
+"""
+
+
+def sounds_like_them(who):
+    """The person in Contacts whose name sounds like this: "Katy" when they're "Katie". None if nobody does, or two do."""
+    import sounds
+
+    said, named = sounds.sounds(who), []
+    for name in {line.strip() for line in run(EVERYONE)[1].splitlines() if line.strip()}:
+        parts = [sounds.sounds(part) for part in (name, name.split()[0])]
+        away = min(0 if part == said else sounds.distance(part, said, 9) / max(len(part), len(said), 1) if min(len(part), len(said)) >= 4 else 1 for part in parts)
+        if away <= 0.17:
+            named.append((away, name))
+    named.sort()
+    return named[0][1] if named and (len(named) == 1 or named[1][0] - named[0][0] >= 0.08) else None
+
+
+def number_for(who, what_for="text", quietly=False):
+    """(their name, their number) from Contacts. (None, None) when there's nobody by that name, and (their name or who, None) when it isn't clear. Says why, unless it's quietly and nobody was found."""
+    worked, said, _ = run(NUMBER_OF, who)
+    if worked and not said.strip():
+        meant = sounds_like_them(who)
+        if meant:
+            who = meant
+            worked, said, _ = run(NUMBER_OF, who)
+    people = [line.split("\t") for line in said.splitlines() if "\t" in line]
+    exact = [p for p in people if p[0].lower().split()[0] == who.lower().split()[0] or p[0].lower() == who.lower()] or people
+    if not worked:
+        tell(f"To {what_for} someone, let Terminal use Contacts in System Settings > Privacy & Security.")
+        return who, None
+    if not exact:
+        if not quietly:
+            tell(f"I don't see a number for {who} in Contacts.")
+        return None, None
+    if len({p[0] for p in exact}) > 1:
+        tell("More than one match: " + ", ".join(sorted({p[0] for p in exact})[:4]) + ". Say the full name.")
+        return who, None
+    number = re.sub(r"[^\d+]", "", exact[0][1])
+    return exact[0][0], f"+1{number}" if re.fullmatch(r"\d{10}", number) else number
+
+
+def email_for(who):
+    """(their name, their email) from Contacts, or (None, None) when that isn't clear."""
+    for name in (who, None):
+        name = name or sounds_like_them(who)
+        said = run(EMAIL_OF, name)[1] if name else ""
+        people = [line.split("\t") for line in said.splitlines() if "\t" in line and "@" in line]
+        exact = [p for p in people if p[0].lower().split()[0] == name.lower().split()[0] or p[0].lower() == name.lower()] or people
+        if len({p[0] for p in exact}) == 1:
+            return exact[0][0], exact[0][1].strip()
+        if people:
+            return None, None
+    return None, None
+
+
+def text_message(what):
+    """Gets a text ready in Messages. You press Return to send it."""
+    import pyperclip
+
+    who, words = what
+    if words == "<this page>":
+        import safari  # it needs this file too
+
+        tab = safari.front_tab()
+        if not tab or not tab["address"].startswith("http") or links.hands_off(tab["address"]) and "tradingview" not in tab["address"]:
+            tell("Open the page in Safari first.")
+            return False
+        words = tab["address"]
+    name, number = number_for(who)
+    if not number:
+        return False
+    if words == "<picture>":  # it's on the clipboard, and a link can't carry one
+        if subprocess.run(["open", f"sms:{number}"], capture_output=True).returncode:
+            return False
+        tell(f"The picture's copied. Press Cmd+V to put it in your text to {name}, then Return to send it.", 8)
+        return True
+    pyperclip.copy(words)
+    if subprocess.run(["open", f"sms:{number}&body={quote(words)}"], capture_output=True).returncode:
+        return False
+    tell(f"Your text to {name} is ready. Press Return to send it. If the box is empty, press Cmd+V first.", 8)
+    return True
+
+
+def apple_shortcut(name):
+    """Runs something you made in the Mac's own Shortcuts app."""
+    listed = [line for line in subprocess.run(["shortcuts", "list"], capture_output=True, text=True).stdout.splitlines() if line.strip()]
+    choice = max(listed, key=lambda each: links.likeness(name, each) + (0.3 if each.lower() == name.lower() else 0), default="")
+    if not choice or links.likeness(name, choice) < 0.75:
+        tell(f"There's no shortcut called {name} in the Shortcuts app.")
+        return False
+    tell(f"Running {choice}")
+    subprocess.Popen(["shortcuts", "run", choice], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
+
+def refuse(why):
+    tell(why)
+    return False
+
+
+def stop_shannon(_):
+    global QUITTING
+    QUITTING = True
+    return True
+
+
+def restart(_):
+    """voice.py sees this and starts itself again with the newest files."""
+    global QUITTING
+    tell("Restarting. Give me a few seconds.")
+    QUITTING = "restart"
+    return True
+
+
+AT_LOGIN = """
+on run argv
+    set theFile to item 1 of argv
+    tell application "System Events"
+        set mine to every login item whose path is theFile
+        if item 2 of argv is "on" then
+            if (count of mine) is 0 then make login item at end with properties {path:theFile, hidden:false}
+        else
+            repeat with one in mine
+                delete one
+            end repeat
+        end if
+        return (count of (every login item whose path is theFile)) as text
+    end tell
+end run
+"""
+
+
+def at_login(on):
+    """"Shannon, start when I log in": puts Start Shannon in your Mac's list of things to open, or takes it out."""
+    file = Path(__file__).resolve().parent / "Start Shannon.command"
+    if not file.exists():
+        tell("The Start Shannon file is missing from my folder, so I can't.")
+        return False
+    worked, count, _ = run(AT_LOGIN, file, "on" if on else "off")
+    if worked and count.strip() == ("1" if on else "0"):
+        tell("Done. I'll start when you log in." if on else "Okay, I won't start by myself anymore.")
+        return True
+    subprocess.run(["open", "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"], capture_output=True)
+    tell("Your Mac wants you to do this one. Press + under Open at Login and pick Start Shannon in the shannon folder." if on else "Your Mac wants you to do this one. Pick Start Shannon under Open at Login and press the minus.", 12)
+    return False
+
+
+def show_help(_):
+    guide = Path(__file__).resolve().parent / "WHAT_TO_SAY.md"
+    if guide.exists():
+        subprocess.run(["open", "-a", "TextEdit", str(guide)], capture_output=True)
+    return speak("Here's the full list. You can ask me to open things, search, click, scroll, play, type, set timers and reminders, and show Claude what's on your screen.")
+
+
+DOES = {
+    "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
+    "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app,
+    "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "newest": newest, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder,
+    "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,
+}

@@ -1,0 +1,15 @@
+# yours, not for sharing
+my_words.py
+my_shortcuts*
+my_lessons*
+missed.txt
+checkup.txt
+times.txt
+my_speed.*
+.door
+old/
+shannon_update*.py
+
+.venv/
+__pycache__/
+.DS_Store

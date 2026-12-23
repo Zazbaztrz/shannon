@@ -1,0 +1,173 @@
+# What you can say to Shannon
+
+Hold right Option, talk, let go. Say it however you like: these are examples, not passwords.
+"Crank this up a hair" and "my speakers are super low" work as well as "turn it up".
+Talk like you talk: "hold on, do me a favor and pull up MNQ real quick, thanks man" is just "pull up MNQ".
+Anything Shannon doesn't recognize goes to Claude.
+
+## Go somewhere
+- "Go to YouTube and search for golf tips"
+- "Show me MNQ", "let me see the VIX", "pull up the S&P", "take a look at IonQ", or just "MNQ", "heat map", "YouTube": the name alone is enough
+- "Pull up a five minute chart of Nvidia", "let me see the daily on Apple", "show me what SPY looks like"
+- With a chart in front of you: "now MCL", "what about Tesla?", "make it the hourly", "the five", "back to the daily"
+- You don't need the ticker, or even the company: "a chart of whoever makes Ozempic", "what about Taco Bell?", "the January power buffer", "homebuilders"
+- Rates, futures and the economy: "a chart of the yield curve", "micro gold", "house prices", "jobless claims". Ratios too: "gold to silver", "Nvidia over AMD"
+- "Pull up pictures of dogs", "search Safari for buffer ETFs"
+- "Go to Target and look for lamps" ... then "what about Costco?", "in black", "under 50 dollars"
+- "Find me a flight to Denver on Friday", "I'm hungry for pizza", "book a table for four at a steakhouse in Savannah" opens the page, and the booking is yours to make
+- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "show me Napa on the map", "find parking near the aquarium"
+- "What are the movie times nearby?", "is Wicked still in theaters?", "what's playing at Regal?", "where can I watch The Bear?", "get me the trailer for Top Gun"
+- "Find me the book called Project Hail Mary", "look up the song Tennessee Whiskey", "find the TV show The Bear"
+- "Play Drake on Apple Music", "use Spotify to play some jazz", "let me hear some Drake". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too, and without a name it's YouTube
+- "Go to CNN", "open the New York Times", "go to MrBeast's channel", "show me the news about the Fed", or any site by name
+- "Open Spotify", "pull up my email", "open my downloads", "open sound settings", "make a new Google Doc", "new email"
+- "Pull up Nasdaq futures", "how are futures looking?", "how's the market doing?" shows every S&P 500 stock, green and red
+- "Open TradingView, Gmail and Notes" opens all of them. "Pull up Apple and Nvidia" is two charts, "open Gmail and MNQ" one of each
+- "How's the traffic?", "is there traffic on the Golden Gate Bridge?", "how's traffic to work?"
+- "Search for golf balls" searches the site you're looking at, like YouTube or Amazon. "Search this site for buffer ETFs" works anywhere
+- "Go to my charts", "put on some lofi", "turn on CNBC", "log into Schwab" (your password stays yours to type)
+
+## Stocks and charts
+- "Let me see the daily on this", "what does this look like on the weekly", "the four hour", "go to the 30 second", "do the same for Apple", "same time frame on MCL", "go back to the last chart", "next chart", "full screen the chart"
+- "Compare Nvidia and AMD" puts two charts side by side. "Pull up four charts: ES, NQ, crude and gold" gives each its own tab
+- About the one in front of you, or any other by name: "show me the options chain", "what's the P/E on this?", "pull up Nvidia's balance sheet", "who are the top holders?", "are insiders selling?", "what does this company do?", "when do they report?", "pull up the 10-K", "what's in SCHD?"
+- "Look this up on Finviz", "pull this up on StockTwits", "what does Reddit say about this?"
+- Buffer funds: "pull up the January power buffer", "First Trust's March fund", "what's the cap on PJAN?", "how much buffer does FJAN have left?", "pull this up on Innovator", "pull up the rate sheet"
+- "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
+- "What are the biggest movers?", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
+- "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean
+- Change the ticker on TradingView yourself, and Shannon goes by what's on the chart now. It never presses anything there, so indicators, lines and alerts are yours to add
+
+## Fix it when it's wrong
+- "No, I meant Alex Warren", "I said the hourly", "I meant Walmart"
+- "No, the second one", "wrong one", "go back", "too far", "a little more"
+- Change your mind halfway: "a chart of Nvidia, I mean Tesla", "set a timer for five minutes, no, ten", "go to Target instead of Amazon"
+- "Don't close that" leaves it alone, and right after it happened it undoes it. "I didn't say Amazon" goes back
+
+## Move around
+- "Click the first video", "click the second one", "click on Alex Warren Ordinary", "open the first link in a new tab"
+- "Go back to the YouTube tab", "next tab", "close the two YouTube tabs", "close the other tabs", "reopen that tab", "duplicate this tab"
+- "Find the tab with the practice test", "which tab has my email", "where's my IonQ tab"
+- "Go back to my practice test", "open that article about Nvidia I was reading": if you have it open, that's where you go. If you don't, it's a question for Claude
+- "Go to the scores", "open the markets page", "pull up the leaderboard": a part of the site you're on
+- "Next page", "page three" (of search results), "go to the home page", "save this for later", "translate this page"
+- "Accept the cookies", "reject the cookies", "get rid of this pop-up"
+- "Scroll down", "scroll to the bottom", "scroll to the reviews"
+- "Scroll slowly" keeps going by itself while you read. Tap the key or move the mouse to stop
+- "Zoom in", "refresh", "find gamma on this page", "copy the link", "bookmark this", "reader mode"
+- "Open the link I copied", "Google what I copied". "Share this page" copies its link
+- "Send this to Katie", "text mom this article" gets a text ready with the link. "Email this to Keith" opens a new Gmail message with the link in it. Send is yours either way
+
+## Press things
+- "Click Save", "click the settings button", "check the newsletter box", "click in the search box"
+- "File menu, export as PDF", or just the name of a menu command, like "show sidebar"
+- "Show numbers" puts a number on everything you can press. Then say the number.
+
+## Watch and listen
+- "Pause", "play", "skip 30 seconds", "go back 10 seconds", "skip the ad", "start it over"
+- On YouTube: "go to my subscriptions", "my watch later", "jump to ten thirty", "go to the comments", "play the one by Rick Shiels", "go to this guy's channel", "play his latest video", "play it again", "turn off autoplay", "run that back"
+- "Next video", "previous video", "next song". On Shorts, Reels and TikTok, "next" and "go back to the last one"
+- "Full screen", "turn on captions", "play it at one and a half speed", "like this video"
+- "Turn it down", "volume 40", "mute", "what song is this?"
+- Whatever is playing goes quiet while you hold the key, so Shannon can hear you. "Don't mute my music when I talk" turns that off
+
+## Type
+- "Type I'm running late", "press enter", "new line", "scratch that"
+- "Start dictation" types everything you say until "stop dictation"
+- "Copy that", "paste it into Notes", "undo", "select all", "what's on my clipboard?"
+- "Go to the end of the line", "select this paragraph", "delete the last three words"
+
+## Apps, windows and files
+- "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop"
+- "Make this full screen", "minimize it", "show my desktop", "switch apps", "quit Spotify", "quit this app"
+- "Lock my screen", "put my computer to sleep", "dark mode", "turn the brightness down"
+- "Keep my Mac awake", "don't let my computer sleep for 3 hours", "keep it awake until 8 AM", then "let it sleep". The lid has to stay open
+- "Take a screenshot", "open my last screenshot", "find the file called Series 65", "make a folder called Taxes"
+- "Open the spreadsheet I was working on yesterday", "pull up the PDF from this morning", "open my recent files", "open this in Chrome"
+- In Gmail: "show me my unread emails", "go to my sent mail", "reply to this", "archive this", "mark this as unread", "next email", "back to my inbox". Deleting and sending are yours
+- "Find the email from Keith about the audit" (searches Gmail), "record my screen", "paste without formatting", "open Gmail and Google Calendar side by side", "make a Google Doc called meeting notes"
+- "Open my resume", "pull up my Series 65 notes", "find the grocery list in my notes", "show me the pictures from last night", "do I have any texts?"
+- "What's my volume?", "am I in dark mode?", "how long has my computer been on?", "are there any updates for my Mac?"
+- "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "run a speed test"
+
+## Do it later
+- "At 9:25 pull up MNQ", "when the market opens, pull up my charts", "pause the music in 20 minutes", "lock my computer in an hour"
+- "Ask Claude what's moving in futures at 9:15" sends that to Claude when it's time
+- "Mute for five minutes" and "pause it for ten minutes" turn it back on by themselves
+- "What's coming up?" tells you what's waiting, and "never mind" right after cancels it. Shannon has to be running, and the Mac awake
+- Over and over: "every weekday at 9:15, pull up MNQ", "whenever the market opens, open TradingView", "every Friday at 3:45, pull up SPY". Your own shortcuts work too: "every weekday at 9, do my morning routine"
+- "What do you do every day?" lists them. "Stop pulling up MNQ every day" or "cancel all my routines" ends them. If your Mac was asleep at the time, it's done when it wakes up, up to two hours late. Only you can set these up, Claude can't
+
+## Remember things
+- "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)
+- "Remind me 5 minutes before the close to check my position", "set a timer for the close"
+- "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer"
+- "Take a note that the audit is due Friday", "new note"
+- "Add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk". These are lists in Reminders, so they're on your phone too
+- "Put lunch with Katie on my calendar tomorrow at noon", "schedule a 30 minute call with Keith Thursday at 2" fill in Google Calendar's form. You press Save
+- "Email Katie" starts a new Gmail message to them, with the address from your Contacts. "Write an email to Katie about Friday" is for Claude
+- "Text Katie I'm running late", or "tell Katie I'm on my way", gets the text ready in Messages. You press Return to send it
+- "Call mom", "FaceTime Katie". You press Call
+
+## Quick answers
+- "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?"
+- Futures: "how much is 20 points on MNQ?", "what's a tick worth on ES?", "what's my risk on 3 MNQ with a 15 point stop?", "how many can I trade risking 200 dollars with a 20 point stop?" (say which contract), "if I buy 2 MNQ at 21,500 and sell at 21,550". It's only the arithmetic, and nothing gets traded
+- Money: "percent change from 187 to 203", "85 basis points on 2 million", "10,000 at 7 percent for 30 years", "500 a month at 7 percent for 30 years", "how long to double at 8 percent?", "the payment on a 300,000 dollar loan at 6.5 percent for 30 years", "tax equivalent yield of 4 percent in the 24 percent bracket"
+- "How many days until Christmas?", "what day is January 5th?", "how long until 3?", "what time will it be in 45 minutes?"
+- "What's the weather?", "will it rain tomorrow?", "how cold will it get tonight?", "will there be a storm this weekend?", "what's the weather in Denver on Friday?", "what time is sunset?", "when's high tide?"
+- "What's Nvidia trading at?", "how's gold doing?", "is the S&P up today?" bring up the chart. "When does Micron report?", "when is CPI?", "who's reporting this week?"
+- "Is the market open?", "what time does it close on Thursday?", "how long until the market opens?", "are futures open?" Holidays and half days are included
+- "Who won the Panthers game?", "when does Clemson play next?", "what NFL games are on tonight?", "PGA leaderboard"
+- "How do you say thank you in Spanish?", "define contango", "how do you spell entrepreneur?"
+- "What's the ticker for Taco Bell?", "who makes Ozempic?", "what company is CALY?", "is Chick-fil-A publicly traded?"
+- "Read this page to me", "read me the headlines", "stop reading"
+
+## Practice tests
+With a practice test in front of you in Safari:
+- "It's B", "I think it's C", "question 13, D", "no, A". After you answer one, the next letter is for the next question
+- "Read me the question", "next question", "go to question 20", "skip it"
+- "Why is it B?" and "explain question 12" go to Claude. Handing the test in is yours to do
+
+## Work with Claude
+- Ask anything, from any app. When Claude's done, even an hour later, the short answer shows up at the bottom of your screen.
+  Then "show me the rest", "read it to me" or "got it". "Stop showing me your answers" turns that off.
+  If Claude's window is covered up or on another desktop, Shannon can't read it from there, so you stay in Claude for the answer. Say "go back" when you're done.
+  With the extension installed that doesn't matter: Claude puts the answer on your screen itself
+- "Look at my screen and tell me what this means" sends a picture of your screen with your question
+- "Summarize this article" sends the page. "Explain this" sends the words you've highlighted
+- "Pull up a chart of Nvidia and ask Claude if it looks bullish"
+- "Start a new chat", or "in a new chat, ask Claude what gamma is"
+- "Read me Claude's answer" reads the last one out loud. "Read your answers out loud" does it every time, until "stop reading your answers"
+- Start with "Claude" to send something to Claude no matter what
+- "Shannon, finish setting up" installs the extension that lets Claude use your Mac through Shannon. After that, ask for anything:
+  "find the cheapest flight on this page and open it", "read through these reviews and tell me the complaints". Say "stop" to end it
+
+## It learns as you use it
+- When Claude does something for you that Shannon didn't know, Shannon remembers how. Say "throw on some Morgan Wallen" once, and the next time
+  it does that by itself, right away. "Throw on some Zach Bryan" works too
+- It only learns by itself when doing something was all you asked for. "Learn that" makes it learn the last thing Claude did anyway
+- Correct a name it misheard ("no, I meant MCL") or just say it again, and it knows what you mean from then on
+- It leans towards the charts you use most when a name isn't clear
+- "What have you learned?", "forget throw on some Morgan Wallen", "forget everything you learned", "stop learning"
+- Say "no" right after it does something it learned, and it forgets that one and asks Claude instead
+
+## Several things at once
+- "Search YouTube for piano music, play the first one, and turn it down"
+- "Close this tab and open Notes"
+
+## Your own shortcuts
+- "Shannon, when I say morning routine, open TradingView and Gmail" ... then just "morning routine"
+- "Shannon, when I say recap, summarize the market" sends that to Claude whenever you say "recap"
+- "What are my shortcuts?", "forget morning routine"
+- "Run my movie mode shortcut" runs one you made in the Mac's own Shortcuts app
+
+## Shannon itself
+- "Shannon, help" shows this page. "Shannon, run a checkup" tests everything. "Shannon, finish setting up" does whatever is left, one step at a time. "Shannon, how fast are you?" tells you. "Shannon, start when I log in" saves you from starting it yourself. "Restart Shannon" and "stop listening" do what they say
+- End with "scratch that" and nothing is sent
+
+## What Shannon won't do
+Shannon never buys, books, sends, posts or submits anything, never deletes your files or messages, and never signs you out. It won't press Enter
+where that would send a message or place an order. It keeps its hands off trading, banking and checkout pages, Terminal, and password managers.
+Those are yours to press. The same goes for Claude when it's using Shannon. A banking page or your passwords never go to Claude, even if you ask.
+
+Your shortcuts are kept in my_shortcuts.json, what it has learned in my_lessons.json, phrases that didn't work in missed.txt, and how long things took in times.txt (only numbers, never your words), all in Shannon's folder. They stay on your computer.

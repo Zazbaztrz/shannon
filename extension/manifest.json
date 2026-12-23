@@ -1,0 +1,65 @@
+{
+  "manifest_version": "0.3",
+  "name": "shannon",
+  "display_name": "Shannon",
+  "version": "1.2.0",
+  "description": "Lets Claude use Shannon's hands on your Mac: look at the page, open things, press, type, and show you the answer.",
+  "long_description": "Shannon is a free voice tool for your Mac. Hold a key and talk: what it knows, it does right away, and everything else goes to Claude. With this extension, Claude can then do it on your Mac too.\n\nClaude works through Shannon, so Shannon's rules always hold. Nothing gets bought, booked, sent, posted or deleted. Banking pages and trading accounts are off limits, and passwords are never read. You see each step at the bottom of your screen, and saying \"stop\" ends it.\n\nWhat's on your screen is only shared with Claude when Claude looks, which it does to finish something you asked for. Shannon has to be running.",
+  "author": {
+    "name": "Zach"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "look",
+      "description": "See the app or page in front, with a number on everything that can be pressed"
+    },
+    {
+      "name": "do",
+      "description": "Do one thing, said the way you'd say it out loud"
+    },
+    {
+      "name": "go",
+      "description": "Open a web page"
+    },
+    {
+      "name": "press",
+      "description": "Press a button, link, tab or checkbox"
+    },
+    {
+      "name": "type",
+      "description": "Type into a box"
+    },
+    {
+      "name": "tell",
+      "description": "Show a short message on the screen"
+    },
+    {
+      "name": "checkup",
+      "description": "Test that everything works"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "keywords": [
+    "voice",
+    "accessibility",
+    "mac"
+  ]
+}

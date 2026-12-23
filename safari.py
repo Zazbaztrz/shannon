@@ -1,0 +1,489 @@
+"""Works Safari's tabs: opens pages in the tab you already have, switches and closes tabs, and clicks links on the page.
+
+Shannon reads Safari's list of tabs and the page's own source. It never types into a web page to do this: on TradingView,
+Shift+B and Shift+S place orders. Clicking a link opens its address, the same as if you had followed it.
+"""
+
+import re
+import subprocess
+import time
+from difflib import SequenceMatcher
+
+import buttons
+import commands
+import links
+import mac
+import scripts
+from hud import tell
+
+KEPT = globals()  # these survive when Shannon picks up new versions of its files
+
+CLOSE_TABS = """
+on run argv
+    set needle to item 1 of argv
+    set limit to (item 2 of argv) as integer
+    set wantedTitle to item 3 of argv
+    tell application "Safari"
+        if needle is "" then
+            close current tab of front window
+            return "closed 1"
+        end if
+        set total to 0
+        repeat with pass from 1 to 2
+            set windowIDs to id of every window
+            repeat with oneID in windowIDs
+                try
+                    set w to window id (contents of oneID)
+                    repeat with i from (count of tabs of w) to 1 by -1
+                        set pageAddress to URL of tab i of w
+                        set pageTitle to name of tab i of w
+                        set isMatch to false
+                        if pageAddress is not missing value and pageAddress contains needle then set isMatch to true
+                        if wantedTitle is not "" and pageTitle is not missing value and pageTitle contains wantedTitle then set isMatch to true
+                        if isMatch then
+                            if pass is 1 then
+                                set total to total + 1
+                            else
+                                close tab i of w
+                            end if
+                        end if
+                    end repeat
+                end try
+            end repeat
+            if pass is 1 and (total is 0 or (limit > 0 and total > limit)) then return "found " & total
+        end repeat
+        return "closed " & total
+    end tell
+end run
+"""
+
+
+def close_tabs(needle, limit, name):
+    """Closes matching Safari tabs. Closes nothing if there are more of them than you said."""
+    title = "" if name in commands.SITES or not needle else name  # sites are matched by address alone
+    worked, said, complaint = mac.run(CLOSE_TABS, needle, limit, title)
+    word, _, count = said.strip().partition(" ")
+    if not worked:
+        tell(f"I couldn't close it. If your Mac asks, let Terminal control Safari. ({complaint})")
+    elif word == "closed":
+        tell(f"Closed {count} {name} tab{'' if count == '1' else 's'}." if needle else "Closed that tab.")
+        return True
+    elif count == "0":
+        tell(f"No {name} tabs are open.")
+    else:
+        tell(f"Found {count} {name} tabs, so I didn't close any. Say how many, or say \"close all the {name} tabs\".")
+    return False
+
+
+LIST_TABS = """
+on run
+    set sep to character id 9
+    set newLine to character id 10
+    set output to ""
+    if application "Safari" is not running then return ""
+    tell application "Safari"
+        set windowIDs to id of every window
+        repeat with oneID in windowIDs
+            try
+                set thisID to contents of oneID
+                set w to window id thisID
+                set currentIndex to index of current tab of w
+                repeat with i from 1 to (count of tabs of w)
+                    set pageAddress to URL of tab i of w
+                    if pageAddress is missing value then set pageAddress to ""
+                    set pageTitle to name of tab i of w
+                    if pageTitle is missing value then set pageTitle to ""
+                    set output to output & thisID & sep & i & sep & (i is currentIndex) & sep & pageAddress & sep & pageTitle & newLine
+                end repeat
+            end try
+        end repeat
+    end tell
+    return output
+end run
+"""
+ALL_AT_ONCE = """
+on run
+    set sep to character id 9
+    set newLine to character id 10
+    set output to ""
+    if application "Safari" is not running then return ""
+    tell application "Safari"
+        set windowIDs to id of every window
+        repeat with oneID in windowIDs
+            try
+                set thisID to contents of oneID
+                set currentIndex to index of current tab of window id thisID
+                set theAddresses to URL of every tab of window id thisID
+                set theTitles to name of every tab of window id thisID
+                repeat with i from 1 to (count of theAddresses)
+                    set pageAddress to item i of theAddresses
+                    if pageAddress is missing value then set pageAddress to ""
+                    set pageTitle to item i of theTitles
+                    if pageTitle is missing value then set pageTitle to ""
+                    set output to output & thisID & sep & i & sep & (i is currentIndex) & sep & pageAddress & sep & pageTitle & newLine
+                end repeat
+            end try
+        end repeat
+    end tell
+    return output
+end run
+"""  # the same list from a handful of questions, however many tabs there are. Used once the self-check has seen it give the same answer here
+GO_IN_TAB = """
+on run argv
+    set windowID to (item 1 of argv) as integer
+    set i to (item 2 of argv) as integer
+    set expected to item 3 of argv
+    set newAddress to item 4 of argv
+    tell application "Safari"
+        set w to window id windowID
+        if (URL of tab i of w) is not expected then return "moved"
+        if newAddress is not "" then set URL of tab i of w to newAddress
+        set current tab of w to tab i of w
+        set index of w to 1
+        activate
+    end tell
+    return "ok"
+end run
+"""
+CHART_TAB = re.compile(r"^https?://(?:\w+\.)?tradingview\.com/chart/(?:(\w{8})/)?(?:[?#].*)?$")
+
+
+def without_www(address):
+    return re.sub(r"^https?://(?:www\.)?", "", address).rstrip("/")
+
+
+def tab_to_reuse(page, tabs, exact=False):
+    """Finds an open tab for this page. Returns (tab, the address to load there), or None for a new tab.
+
+    An empty address means the tab already shows it, so just bring it forward.
+    """
+    tabs = sorted(tabs, key=lambda t: not t["current"])  # the ones you're looking at come first
+    if page.startswith(commands.CHART_PAGE):
+        for tab in tabs:
+            match = CHART_TAB.match(tab["address"])
+            if match:  # keep your saved layout: /chart/AbCd1234/
+                layout = f"{commands.CHART_PAGE}{match[1]}/" if match[1] else commands.CHART_PAGE
+                return tab, "" if page == commands.CHART_PAGE else page.replace(commands.CHART_PAGE, layout, 1)
+        return None
+    path = without_www(page.partition("?")[0])
+    if any(page in parts.values() for parts in commands.SECTIONS.values()):  # "the Shorts tab": stay on the site you're on
+        for tab in tabs:
+            if tab["current"] and without_www(tab["address"]).split("/")[0] == path.split("/")[0]:
+                return tab, page
+    for part in ("google.com/maps", "google.com/travel", "finance.yahoo.com/quote", "sec.gov/cgi-bin/browse-edgar", "forexfactory.com/calendar", "finviz.com/quote"):  # these rewrite their own address once they load
+        if path.startswith(part):
+            return next(((tab, page) for tab in tabs if without_www(tab["address"]).startswith(part)), None)
+    if "?" in page and path in {without_www(base.partition("?")[0]) for base in commands.SITE_SEARCH.values()}:
+        home = path.split("/")[0]
+        for tab in tabs if exact else []:  # you said "in that tab", so use it even if it's on a video
+            if without_www(tab["address"]).split("/")[0].split("?")[0] == home:
+                return tab, page
+        for tab in tabs:  # another search, or the site's front page. Never a video or a form you're in the middle of.
+            if without_www(tab["address"].partition("?")[0]) in (path, home):
+                return tab, page
+        return None
+    for base in commands.SITE_SEARCH.values():  # stores with addresses like homedepot.com/s/drills
+        if base.endswith("/") and page.startswith(base):
+            for tab in tabs:
+                same_site = without_www(tab["address"]).split("/")[0] == without_www(base).split("/")[0]
+                if tab["address"].startswith(base) or (exact and same_site):
+                    return tab, page
+            return None
+    if page in commands.SITES.values() and "/" not in path and path != "google.com":
+        for tab in tabs:
+            if without_www(tab["address"]).split("/")[0] == path:
+                return tab, ""
+    return None
+
+
+PAGE_SOURCE = """
+on run argv
+    tell application "Safari"
+        return source of tab ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
+    end tell
+end run
+"""
+TRAIL = KEPT.get("TRAIL", [])  # (page you were on, page you clicked to), so "go back" returns to the list
+PRESSED = KEPT.get("PRESSED", [])  # (when, the page a button was pressed on), for the same reason
+VISITED = KEPT.get("VISITED", [])  # addresses you've been on, newest last, so "go back" works
+
+
+def read_tabs():
+    """Every open Safari tab, front window first. None if the Mac won't let us look."""
+    worked, said, _ = mac.run(ALL_AT_ONCE if scripts.settings().get("tabs") == "all at once" else LIST_TABS)
+    if not worked:
+        tell("I can't see your Safari tabs. Let Terminal control Safari under Privacy & Security > Automation.")
+        return None
+    tabs = []
+    for line in said.split("\n"):
+        parts = line.split("\t", 4)
+        if len(parts) == 5:
+            tabs.append(dict(zip(("window", "index", "current", "address", "title"), parts), current=parts[2] == "true"))
+    here = next((t["address"] for t in tabs if t["current"]), None)
+    if here and here not in VISITED[-1:]:
+        VISITED.append(here)
+        del VISITED[:-30]
+    return tabs
+
+
+def go_to(tab, address=""):
+    return mac.run(GO_IN_TAB, tab["window"], tab["index"], tab["address"], address)[1].strip() == "ok"
+
+
+def front_tab():
+    return next((t for t in read_tabs() or [] if t["current"]), None)
+
+
+def page_source(tab):
+    worked, said, _ = mac.run(PAGE_SOURCE, tab["window"], tab["index"])
+    return said if worked else ""
+
+
+def in_view(tab):
+    """The links you can see in Safari right now, or [] if the Mac won't say."""
+    try:
+        place = mac.front()
+        if place["name"] != "Safari" or not place["pid"] or not buttons.allowed():
+            return []
+        return links.in_view(tab["address"], buttons.links_in_view(buttons.program(place["pid"], "Safari")))
+    except Exception as error:  # reading the page's own code still works
+        print(f"I couldn't look at the links on the screen: {error}")
+        return []
+
+
+def scrolled_down():
+    try:
+        place = mac.front()
+        return bool(place["name"] == "Safari" and place["pid"] and buttons.allowed() and buttons.scrolled(buttons.program(place["pid"], "Safari")))
+    except Exception:
+        return False
+
+
+def read_page(tab):
+    """The links on the page in front of you. If you've moved around inside the site since it opened, it goes by what's on the screen, or loads the page again."""
+    for attempt in range(9):
+        source = page_source(tab)
+        if source and (links.up_to_date(tab["address"], source) or attempt > 5):  # by then it has loaded again
+            on_page = links.on_page(tab["address"], source)
+            if on_page:
+                return on_page
+        if attempt == 1:
+            on_screen = in_view(tab)
+            if any(link.kind != "link" for link in on_screen):
+                return on_screen
+        if attempt == 2 and not go_to(tab, tab["address"]):
+            break
+        time.sleep(0.5)
+    return []
+
+
+def click(said, number, kind, skip=0, where=""):
+    """Follows a link on the page you're looking at, by its place in the list or by the words in it. Then tries the buttons."""
+    import screen  # it needs this file too
+
+    tab = front_tab()
+    if not tab or not tab["address"].startswith("http"):
+        if said:
+            return screen.press((said, ""))
+        tell("Open a page in Safari first, then tell me what to click.")
+        return False
+    if links.hands_off(tab["address"]):
+        tell("I don't click on trading or banking sites. That one's yours.")
+        return False
+    if said and buttons.risky(said, "Safari", tab["address"]):
+        tell(f"\"{said}\" is yours to press.")
+        return False
+    if said and not screen.in_safari():  # you're in another app, so it's probably a button there
+        pressed = screen.press((said, ""), quiet=True)
+        if pressed is not None:
+            return pressed
+    on_page = in_view(tab) if number and scrolled_down() else []  # "the first one" is the first one you can see
+    choice = links.pick(on_page, said, number, kind, skip)
+    if not choice:
+        on_page = read_page(tab)
+        choice = links.pick(on_page, said, number, kind, skip)
+    if not choice and said:  # some pages only fill in once they're open
+        choice = links.pick(in_view(tab), said, number, kind, skip)
+    if choice and links.hands_off(choice.address):
+        tell("That goes to a trading or banking site, so I'll leave it to you.")
+        return False
+    if choice and where == "new tab":
+        return open_page(choice.address, new_tab=True)
+    if choice and go_to(tab, choice.address):
+        tell(f"Opening {choice.title[:80]}")
+        TRAIL.append((tab["address"], choice.address))
+        del TRAIL[:-20]
+        VISITED.append(choice.address)
+        return True
+    if said and not choice:
+        pressed = screen.press((said, ""), quiet=links.host(tab["address"]).endswith("youtube.com"))
+        if pressed is not None:
+            return pressed
+        tell("I don't see that one here, so I'm searching YouTube for it.")
+        return open_page(commands.search_site("youtube", said))
+    listed = [link for link in on_page if link.kind != "link"] or on_page
+    tell("I couldn't find that on this page." + (" I can see: " + "; ".join(link.title[:45] for link in listed[:5]) if listed else ""))
+    return False
+
+
+def go_back():
+    """After a click, "go back" returns to the page you clicked from."""
+    tab = front_tab() if TRAIL or PRESSED else None
+    if not tab:
+        return False
+    for before, after in reversed(TRAIL):
+        if without_www(tab["address"]).split("&")[0] == without_www(after).split("&")[0]:
+            TRAIL.remove((before, after))
+            return go_to(tab, before)
+    if PRESSED and time.time() - PRESSED[-1][0] < 15 * 60 and tab["address"] not in ("", PRESSED[-1][1]):  # a button brought you here
+        PRESSED.pop()
+        return go_to(tab) and mac.press("[", "command")
+    return False
+
+
+def closest_title(look, tabs):
+    """Matches long or misheard names: "NASA Series 65 practice test" finds "Free NASAA Series 65 Practice Test"."""
+    said = [w for w in commands.norm(look).split() if w not in ("the", "a", "an", "of", "for", "and", "tab", "page")]
+    best, choice = 0, None
+    for tab in tabs:
+        title = commands.norm(tab["title"]).split()
+        hits = sum(any(w == t or (len(w) > 3 and SequenceMatcher(None, w, t).ratio() >= 0.8) for t in title) for w in said)
+        if said and hits / len(said) > best:
+            best, choice = hits / len(said), tab
+    return choice if best >= 0.6 else None
+
+
+def pick_tab(how, looks, tabs, visited):
+    """Chooses the tab you asked for, or None."""
+    current = next((t for t in tabs if t["current"]), None)
+    if not current:
+        return None
+    row = [t for t in tabs if t["window"] == current["window"]]
+    spot = row.index(current)
+    if how in ("next", "previous"):
+        return row[(spot + (1 if how == "next" else -1)) % len(row)] if len(row) > 1 else None
+    if how.isdigit():
+        return row[int(how) - 1] if int(how) <= len(row) else None
+    others = [t for t in tabs if t is not current]
+    if how == "back":
+        for address in reversed(visited):
+            for tab in others:
+                if tab["address"] == address:
+                    return tab
+        return others[0] if len(others) == 1 else None
+    def matches(tab, look):
+        return look.lower() in tab["address"].lower() or re.search(rf"(?<!\w){re.escape(look)}(?!\w)", tab["title"], re.I)
+
+    if how.startswith("find:"):  # "the second YouTube tab"
+        found = [t for t in tabs if any(matches(t, look) for look in looks)]
+        number = int(how[5:])
+        return found[number - 1] if number <= len(found) else None
+    found = next((t for look in looks for t in others + [current] if matches(t, look)), None)
+    if not found and looks:
+        found = closest_title(looks[-1], others + [current])
+    if found and how.startswith("beside:"):  # "the tab next to IonQ"
+        row = [t for t in tabs if t["window"] == found["window"]]
+        spot = row.index(found)
+        right, left = row[spot + 1 : spot + 2], row[max(spot - 1, 0) : spot]
+        return next(iter(right + left if how.endswith("right") else left + right), None)
+    return found
+
+
+def open_if_there(words):
+    """Goes to the tab with all of these words in its name. False, without saying anything, when there isn't one."""
+    tabs = read_tabs() or []
+
+    def has(tab):
+        names = commands.norm(tab["title"]).split() + re.split(r"[^a-z0-9]+", without_www(tab["address"]).lower())
+        return all(any(word == name or len(word) > 4 and len(name) > 3 and (name.startswith(word.rstrip("s")) or SequenceMatcher(None, word, name).ratio() >= 0.88) for name in names) for word in words)
+
+    found = next((tab for tab in sorted(tabs, key=lambda one: one["current"]) if has(tab)), None)
+    if not found or not go_to(found):
+        return False
+    tell(f"Switched to {found['title'] or found['address']}")
+    VISITED.append(found["address"])
+    return True
+
+
+def switch_tab(how, looks, page):
+    """Goes to a tab that's already open. If it isn't there, opens the page instead."""
+    if how == "back" and go_back():
+        return True
+    tabs = read_tabs()
+    if tabs is None:
+        return open_page(page, new_tab=True) if page else False
+    names = [t["title"] or without_www(t["address"]) or "a blank tab" for t in tabs]
+    if how == "list":
+        for number, (tab, name) in enumerate(zip(tabs, names), 1):
+            print(f"{'>' if tab['current'] else ' '} {number}. {name[:70]}")
+        spoken = [re.sub(r"[^\w\s&'.-]", " ", name)[:40] for name in names[:8]]
+        return mac.speak(f"You have {len(tabs)} tab{'' if len(tabs) == 1 else 's'} open. " + ". ".join(spoken))
+    tab = pick_tab(how, looks, tabs, VISITED)
+    if tab and go_to(tab):
+        tell(f"Switched to {tab['title'] or tab['address']}")
+        VISITED.append(tab["address"])
+        return True
+    if page:
+        return open_page(page, new_tab=True)
+    if looks and how.startswith("find"):  # "click the Reviews tab" can be a tab on the page itself
+        import screen
+
+        if screen.in_safari() and screen.press((looks[0], "tab"), quiet=True):
+            return True
+    tell("I couldn't find that tab. You have: " + ", ".join(name[:30] for name in names[:8]))
+    return False
+
+
+def open_in_same_tab(page):
+    """Uses a tab you already have open. Returns False if there isn't one."""
+    tabs = read_tabs()
+    if not tabs:
+        return False
+    reuse = tab_to_reuse(page, tabs, commands.EXACT_TAB)
+    if not reuse:
+        return False
+    return go_to(*reuse)
+
+
+def open_page(page, new_tab=False):
+    """Opens a page in the tab you're already using for that site, or in a new one."""
+    tell(commands.NOTES.pop(page, None) or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
+    if page == commands.CHART_PAGE:
+        tell("Which chart? Hold the key and just say the name, like Nvidia or MCL.")
+    if page and not new_tab and open_in_same_tab(page):
+        return True
+    return subprocess.run(["open", "-a", "Safari"] + ([page] if page else []), capture_output=True).returncode == 0
+
+
+def open_pages(pages):
+    return all([open_page(page, new_tab=True) for page in pages])
+
+
+def looking_at():
+    """(address, source) of the page in front of you, to tell later whether a new one has arrived."""
+    tab = front_tab()
+    return (tab["address"], page_source(tab)) if tab else ("", "")
+
+
+def wait_for_page(address, before, limit=9.0):
+    """Gives a page time to open, so the next step doesn't act on the one you just left."""
+    wanted, start, last = without_www(address), time.time(), None
+    while time.time() - start < limit:
+        tab = front_tab()
+        here = without_www(tab["address"]) if tab else ""
+        same = here.split("#")[0].split("&")[0] == wanted.split("#")[0].split("&")[0]
+        moved = bool(tab) and tab["address"] != before[0] and here.split("/")[0] == wanted.split("/")[0]
+        if here and (same or moved or tab["address"] != before[0] and time.time() - start > limit / 2):
+            source = page_source(tab)
+            new = source and (source != before[1] or without_www(before[0]) == here)
+            if new and links.up_to_date(tab["address"], source) and ("</html" in source[-3000:].lower() or source == last):
+                time.sleep(0.4)
+                return True
+            last = source
+        time.sleep(0.25)
+    return False
+
+
+DOES = {
+    "url": open_page, "urls": open_pages, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "click": lambda what: click(*what),
+}

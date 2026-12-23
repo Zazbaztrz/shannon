@@ -1,0 +1,129 @@
+# Shannon
+
+Hold a key, talk, let go. Shannon does it on your Mac, or sends it to Claude.
+
+It's named after Claude Shannon, who worked out how to measure information.
+
+> "Search YouTube for golf tips and play the first one"
+> "Pull up a five minute chart of Nvidia and tell me what you think"
+> "Put Safari on the left and Notes on the right"
+> "Remind me at 5 to call Katie"
+> "No, I meant the hourly"
+
+Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
+Things Shannon knows how to do happen right away. It starts working out what you said while you're still holding the key, so there's less to wait for
+when you let go. Everything else goes to Claude, along with the page, the words you've highlighted
+or a picture of your screen when that's what you asked about. Claude's answer comes back to the bottom of your screen, whatever app you're in, as long as some of Claude's window is in view or its extension is installed.
+
+[WHAT_TO_SAY.md](WHAT_TO_SAY.md) has the full list, but you don't have to learn it. Say it your own way.
+
+## Set it up
+
+You need a Mac and the Claude desktop app. Open Terminal and paste this:
+
+```
+git clone https://github.com/Zazbaztrz/shannon ~/shannon && ~/shannon/"Start Shannon.command"
+```
+
+If your Mac offers to install its developer tools, say yes, wait until they're in, and paste it again. They come with the Python that Shannon needs
+(3.9 or newer, but not 3.14 on a Mac with an Intel chip).
+
+The first run installs a few libraries and downloads the speech model (about 500 MB). After that it works offline, apart from Claude and the web.
+Next time, double-click `Start Shannon.command` in the `shannon` folder in your home folder.
+
+The first time it starts, Shannon tries the speech model on your Mac's graphics chip and moves there if that's quicker. While you're at your Mac it runs a bit of silence through the model every few minutes, so the first thing you say after a break isn't slow. While you're away it does nothing.
+
+When it's running, say "Shannon, finish setting up" and it does whatever is left.
+
+macOS asks for a few permissions, all for Terminal, in System Settings > Privacy & Security:
+
+| Permission | What it's for |
+|---|---|
+| Microphone | hearing you |
+| Input Monitoring | noticing the talk key |
+| Device Control and Data Access (Accessibility before macOS 27) | typing, scrolling, pressing buttons |
+| Automation: Safari, System Events, Notes, Reminders | tabs, windows, notes and reminders |
+| Screen & System Audio Recording | only for "look at my screen" and screenshots |
+| Contacts | only for "text Katie...", "email Katie" and "call mom" |
+
+Say "Shannon, run a checkup" to see what works and what's still switched off.
+
+## Let Claude do things on your Mac too
+
+Shannon knows a lot, but it doesn't know what Claude knows. Install its extension and Claude can use Shannon's hands: when you ask for
+something Shannon has never heard of, Claude can look at the page, open things, press buttons and type until it's done.
+
+1. Say "Shannon, finish setting up", or double-click `Shannon.mcpb` in this folder.
+2. Press Install in Claude's window. Shannon tells you when it's connected, or what's left to do if it isn't.
+
+If no Install window shows up, open Settings > Desktop app in Claude, press Manage next to Extensions, and drag `Shannon.mcpb` onto that page. "Advanced settings" there
+has "Install Extension…" and "Install Unpacked Extension…" too. For the second one, pick the `extension` folder.
+
+What Claude does for you once, Shannon remembers: the next time you ask for it the same way, it doesn't need Claude. "What have you learned?" tells you what,
+and "forget everything you learned" clears it. It's a plain file, `my_lessons.json`, and it can only do what you could ask for out loud.
+
+Claude may ask before it uses each part for the first time. You see every step at the bottom of your screen, and saying "stop" ends it.
+Claude has to follow the same rules as your voice, listed under "What it won't do", and it can't get around them, because Shannon is the one doing it.
+
+## What stays on your computer
+
+- Your voice. The speech model runs locally and nothing is recorded to a file.
+- `my_words.py` (your own names and sites), `my_shortcuts.json` (phrases you've taught it), `my_lessons.json` (what it picked up from Claude and from your corrections, and the charts, sites and apps you use most), `missed.txt` (what didn't work), `times.txt` (how long things took, never what you said), `checkup.txt` and `my_speed.json`.
+
+What's on your screen goes to Claude only when you ask about it, or when Claude looks while doing something you asked for.
+
+A banking page, a trading account or a password manager is never sent to Claude, even if you ask.
+
+## What it won't do
+
+Shannon never buys, books, sends, posts or submits anything. It won't press Enter where that would send a message or place an order,
+and it keeps its hands off trading, banking and checkout pages, Terminal and password managers.
+
+## Make it yours
+
+- "Shannon, when I say morning routine, open TradingView and Gmail"
+- Put names it keeps mishearing, your own sites and your apps in `my_words.py`. Look at `vocab.py` for the format.
+
+## How well it works
+
+Measured with computer voices in American, British and other accents, some with background noise. Real voices are next.
+
+| Test | Result |
+|---|---|
+| "Pull up a chart of..." for 260 S&P 500 companies picked at random | the right chart for 209 (80%). The speech model on its own spelled 141 of the names right (54%) |
+| 2,000 requests written for other assistants, typed: songs, weather, movies, restaurants, things by their name | about 70% right, 9% wrong, and the rest went to Claude |
+| 553 messages people sent to chatbots | acted on 1 by mistake |
+
+It has the most trouble with names that sound like something else (Sysco and Cisco) and with strong accents.
+
+## How it works
+
+| File | What it does |
+|---|---|
+| `voice.py` | the main loop. Start here |
+| `talk_key.py`, `mic.py` | the key you hold, and the microphone. It uses the Mac's own when you're wearing AirPods, and mutes what's playing while you talk |
+| `ears.py` | speech to text, choosing the guess that makes sense |
+| `chip.py` | another way to use the graphics chip, through Apple's mlx library, for when the speech library can't |
+| `commands.py` | works out what you want: a page, an app, something on your Mac, or Claude |
+| `controls.py`, `shopping.py`, `outings.py` | the rules for your Mac, for stores and food, and for trips and nights out |
+| `everyday.py` | doing something later, lists, calls, new documents, calendar events and what you were working on |
+| `pages.py` | the page in front of you: YouTube's own pages, Gmail's folders, the next page of results, a part of the site |
+| `routines.py` | what it does over and over, like "every weekday at 9:15, pull up MNQ" |
+| `lessons.py` | what it learns from Claude, and from you when you correct it |
+| `quiz.py` | practice tests: picks the answer you name, reads you the question |
+| `stocks.py` | which stock is in front of you, and its options, earnings, news, financials and filings |
+| `money.py` | money math: points and ticks on futures, position sizes, growth, loans, yields |
+| `right_now.py` | questions with a live answer: the weather, scores, prices, when the market closes |
+| `plainly.py` | takes off what people say around a request: "hold on, do me a favor and..." |
+| `meaning.py`, `meanings.json` | understands ways of asking that no rule covers |
+| `mac.py`, `safari.py`, `screen.py`, `buttons.py`, `links.py` | does it |
+| `scripts.py` | talks to your apps without starting a program each time |
+| `hands.py`, `extension/` | lets Claude do it: the rules and the private door on Shannon's side, and the extension for Claude's app |
+| `replies.py`, `shortcuts.py`, `hud.py`, `checkup.py` | brings you Claude's answers, your own phrases, messages on the screen, the self-check |
+| `vocab.py`, `companies.py`, `sounds.py`, `shop_names.py` | names of sites, markets, companies and what they make, stores and places, and how they get misheard |
+
+Run any `test_*.py` to check it. They use a pretend Mac, so nothing on yours is touched.
+
+Shannon is a personal project. Claude wrote the code. Zach decided what it should do, used it out loud and reported what broke. It isn't made by or connected to Anthropic, Apple or any of the sites it opens. The lists it's built on are in [CREDITS.md](CREDITS.md).
+
+Shannon is free to use and change under the [MIT license](LICENSE).
