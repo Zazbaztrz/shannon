@@ -21,7 +21,7 @@ DAYS = (
     rf"(?:(?:every|each)(?: single)? (?:(?:trading|market|work(?:ing)?|business|school) ?day|week ?day|weekend|day|morning|afternoon|evening|night|{DAY}s?(?:(?:,? and |, ?)(?:every )?{DAY}s?)*)(?: (?:morning|afternoon|evening|night)s?)?"
     rf"|(?:on )?(?:weekdays|weekends|(?:trading|market) days|{DAY}s(?:(?:,? and |, ?)(?:on )?{DAY}s)*)(?: (?:morning|afternoon|evening|night)s?)?|daily|everyday|(?:every )?monday (?:through|to|thru|till) friday)"
 )
-CLOCK = rf"(?:(?:at|by|around)\s+)?(?:(?P<h>\d{{1,2}}|{'|'.join(controls.HOURS)})(?:[:.]\s?(?P<m>[0-5]\d)|\s(?P<w>fifteen|thirty|forty[\s-]five|oh five|twenty(?:[\s-]five)?|ten|\d\d))?\s*(?P<ap>a\.?\s?m\b\.?|p\.?\s?m\b\.?|o'?\s?clock|in the (?:morning|afternoon|evening)|at night)?|(?P<named>noon|midnight))"
+CLOCK = rf"(?:(?:at|by|around)\s+)?(?:(?P<h>\d{{1,2}}|{'|'.join(controls.HOURS)})(?:[:.]\s?(?P<m>[0-5]\d)|\s(?P<w>{controls.MINUTES}|\d\d))?\s*(?P<ap>a\.?\s?m\b\.?|p\.?\s?m\b\.?|o'?\s?clock|in the (?:morning|afternoon|evening)|at night)?|(?P<named>noon|midnight))"
 BELL = r"(?:when(?:ever)? (?:the )?(?:stock )?markets? (?P<b>opens?|closes?)|(?:right )?at (?:the )?(?:(?:stock )?market(?:'s)? )?(?:opening bell|closing bell|(?P<b2>open|close)))"
 TOO_LATE = 2 * 3600  # it was asleep, or closed, for longer than this: skip it until next time
 
@@ -59,8 +59,8 @@ def what_time(match, days):
     if match["named"]:
         return (12, 0) if match["named"].lower() == "noon" else (0, 0)
     hour = int(match["h"]) if match["h"].isdigit() else controls.HOURS[match["h"].lower()]
-    past = (match["w"] or "").lower().replace("-", " ")
-    minute = int(match["m"] or 0) or {"fifteen": 15, "thirty": 30, "forty five": 45, "oh five": 5, "twenty": 20, "twenty five": 25, "ten": 10}.get(past, int(past) if past.isdigit() else 0)
+    past = match["w"] or ""
+    minute = int(match["m"] or 0) or (int(past) if past.isdigit() else controls.minutes_in(past))
     part = f"{match['ap'] or ''} {days}".lower()
     if hour > 23 or minute > 59:
         return None

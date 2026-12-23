@@ -669,7 +669,18 @@ MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augus
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 HOURS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
 PART = r"(?:in the (?:morning|afternoon|evening)|at night|tonight)"
-CLOCK = rf"(?:(?:at|by|around|for)\s+)?(?:(?P<h>\d{{1,2}}|{'|'.join(HOURS)})(?:[:.](?P<m>[0-5]\d)|\s(?P<w>fifteen|thirty|forty[\s-]five|oh five))?\s*(?P<ap>a\.?\s?m\b\.?|p\.?\s?m\b\.?|o'?\s?clock(?:\s{PART})?|{PART})?|(?P<named>noon|midnight|lunch(?: ?time)?))"
+ONES, TEENS, TENS = "one two three four five six seven eight nine".split(), "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50}
+MINUTES = (  # "nine twenty five", "four oh five". Not "at nine, ten minutes of stretching"
+    rf"(?:(?:{'|'.join(TENS)})(?:[\s-](?:{'|'.join(ONES)}))?|{'|'.join(TEENS)}|oh?[\s-](?:{'|'.join(ONES)}))(?![\s-]*(?:minutes?|mins?|seconds?|secs?|hours?|days?|percent|dollars?|bucks|times|points?|ticks?|{'|'.join(ONES)})\b)")
+
+
+def minutes_in(words):
+    """"twenty five" -> 25, "oh five" -> 5."""
+    words = re.split(r"[\s-]+", (words or "").lower())
+    return sum(TENS.get(word) or (TEENS.index(word) + 10 if word in TEENS else ONES.index(word) + 1 if word in ONES else 0) for word in words)
+
+
+CLOCK = rf"(?:(?:at|by|around|for)\s+)?(?:(?P<h>\d{{1,2}}|{'|'.join(HOURS)})(?:[:.](?P<m>[0-5]\d)|\s(?P<w>{MINUTES}))?\s*(?P<ap>a\.?\s?m\b\.?|p\.?\s?m\b\.?|o'?\s?clock(?:\s{PART})?|{PART})?|(?P<named>noon|midnight|lunch(?: ?time)?))"
 DATE = (
     rf"(?:(?:on|for|this|next|by|this coming)\s+)*(?P<day>{'|'.join(WEEKDAYS)})(?:\s(?P<p1>morning|afternoon|evening|night))?|(?:for\s+)?(?P<today>today|tonight|this (?:morning|afternoon|evening))|(?:for\s+)?(?P<tom>tomorrow)(?:\s(?P<p2>morning|afternoon|evening|night))?|(?:for\s+)?(?P<nw>next week)|"
     rf"(?:(?:on|for)\s+)?(?P<mon>{'|'.join(MONTHS)})\s(?:the\s)?(?P<dn>\d{{1,2}})(?:st|nd|rd|th)?|(?:(?:on|for)\s+)?the\s(?P<dt>\d{{1,2}})(?:st|nd|rd|th)|in\s(?P<nd>{NUMBER}|a|a couple(?: of)?|a few)\s(?P<du>days?|weeks?)")
@@ -738,7 +749,7 @@ def moment(found, now):
             day += timedelta(days=1)
     elif get("h"):
         hour = HOURS.get(get("h").lower()) or int(get("h"))
-        minute = int(get("m") or 0) or {"fifteen": 15, "thirty": 30, "oh": 5}.get((get("w") or "").split(" ")[0].lower(), 45 if get("w") else 0)
+        minute = int(get("m") or 0) or minutes_in(get("w"))
         if hour > 23:
             return None
         said = (get("ap") or "").lower() + " " + part
@@ -1389,9 +1400,13 @@ def with_details(phrase, text):
 # ---------------------------------------------------------------- all together
 
 
+LET_US = r"(?:(?:can|could|will) (?:you|we) |let's |please |i (?:want|need) to |i'd like to )*"
 VOICE_TEST = (  # "test my voice", "do a voice test". "How do I train my voice?" is a question for Claude
-    r"(?:(?:can|could|will) (?:you|we) |let's |please |i (?:want|need) to |i'd like to )*(?:(?:test|check|try out|practice|calibrate(?: to)?|learn|get to know) my voice|learn (?:how i (?:talk|speak|sound)|to understand me)|test how well you (?:hear|understand|know) me"
-    r"|(?:(?:do|run|start|take|give me|try|begin|repeat|redo) )?(?:a |the |another |my )?voice test)(?: (?:again|now|please))*")
+    rf"{LET_US}(?:(?:test|check|try out) my voice|test how well you (?:hear|understand|know) me|(?:(?:do|run|start|take|give me|try|begin|repeat|redo) )?(?:a |the |another |my )?voice test)(?: (?:again|now|please))*")
+LEARN_VOICE = (  # the long one: "learn my voice", "do my voice training"
+    rf"{LET_US}(?:(?:(?:keep|start|continue|go on) )?(?:learn(?:ing)?|get(?:ting)? to know|get(?:ting)? used to|study(?:ing)?|train(?:ing)?(?: on)?|practi[cs](?:e|ing)(?: with)?|calibrat(?:e|ing)(?: to)?) my voice|learn (?:how i (?:talk|speak|sound)|to understand me)"
+    r"|(?:(?:do|run|start|give me|try|begin|continue|resume|keep going with|go on with|finish) )?(?:the |my |another |some )?voice (?:training|practice))(?: (?:again|now|please))*")
+HARD_ONES = rf"{LET_US}(?:(?:do|start|give me|try|continue|resume|keep going with|go on with|finish|read|go through|show me) )?(?:the |my |some |more )?(?:hard|difficult|complicated|tricky) (?:ones|list|words|names|lines|stuff|things)(?: (?:again|now|please))*"
 
 
 def control(text, apps=lambda name: None, by_name=False):
@@ -1408,6 +1423,8 @@ def control(text, apps=lambda name: None, by_name=False):
         return "checkup", None
     if full(VOICE_TEST, text) and (by_name or not CLAUDE_APP.search(FRONT["app"])):
         return "voice test", None
+    if full(LEARN_VOICE, text) and (by_name or not CLAUDE_APP.search(FRONT["app"])) or by_name and full(HARD_ONES, text):
+        return "voice test", "all"
     if full(r"(?:can you |could you |please )*(?:(?:make|get|speed) shannon(?: up| run| go| listen| work)?(?: (?:a lot|much|even|way))?(?: (?:faster|quicker))?|speed up shannon)(?: please)?", text) and re.search(r"faster|quicker|speed", text, re.I) or \
             by_name and full(r"(?:can you |could you |please )*(?:(?:make yourself|get|go|be|run|listen|work)(?: (?:a lot|much|even|way|a little|a bit))? (?:faster|quicker)|speed (?:yourself up|up yourself)|(?:use|run on|switch to|turn on) (?:the |my )?(?:graphics (?:chip|card)|gpu|m ?1(?: chip)?|apple chip))(?: please)?", text):
         return "faster", None

@@ -53,7 +53,8 @@ for text, wanted in {
     got = everyday.later(text, NOW)
     when = got and got[0] == "later" and datetime.fromtimestamp(got[1][0])
     check(text, got and (got[0], f"{when:%d %H:%M}" if when and " " in wanted[0] else when and f"{when:%H:%M}", got[1][1]), ("later", *wanted))
-for text, wanted in {"At a quarter past nine pull up MNQ": "22 21:15", "At half past nine pull up MNQ": "22 21:30", "At a quarter to four pull up SPY": "22 15:45", "At ten to four pull up SPY": "22 15:50", "Five minutes before the market opens pull up MNQ": "23 09:25", "Ten minutes before the close pull up my charts": "22 15:50", "Pull up MNQ five minutes before the open": "23 09:25",
+for text, wanted in {"At a quarter past nine pull up MNQ": "23 09:15", "At half past nine pull up MNQ": "23 09:30", "At 9:25 pull up MNQ": "23 09:25", "At nine twenty five pull up MNQ": "23 09:25", "At nine twenty-five, pull up MNQ": "23 09:25", "At 9:25 tonight pull up MNQ": "22 21:25", "At 9:25 PM pull up MNQ": "22 21:25", "At nine twenty five open Notes": "22 21:25",
+                     "At four oh five pause the music": "22 16:05", "At three fifty eight pull up SPY": "22 15:58", "At eleven ten open Notes": "22 23:10", "At nine twenty pull up MNQ and tell me what you think": "23 09:20", "At a quarter to four pull up SPY": "22 15:45", "At ten to four pull up SPY": "22 15:50", "Five minutes before the market opens pull up MNQ": "23 09:25", "Ten minutes before the close pull up my charts": "22 15:50", "Pull up MNQ five minutes before the open": "23 09:25",
                      "When the market opens tomorrow pull up MNQ": "23 09:30", "An hour after the market opens pull up the heat map": "23 10:30"}.items():
     fresh()
     got = everyday.later(text, NOW)

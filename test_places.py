@@ -21,7 +21,8 @@ OPENS = {
     "Directions to a coffee shop": "maps/search|coffee shop near me", "Get directions from Denver to Savannah": "destination=Savannah|origin=Denver", "Directions from here to Savannah": "destination=Savannah", "Show me the way to Savannah": "maps/dir|Savannah",
     "Directions to 123 Pine Street": "maps/dir|123 Pine Street", "Directions to the new taco place": "maps/dir|the new taco place", "How do I get to Costco from here": "maps/dir|costco",
     # a map
-    "Map of the world": "maps/search|world", "Show me a map of Montana": "maps/search|Montana", "Show me Virginia Beach on the map": "maps/search|Virginia Beach", "Where's Cape May": "maps/search|Cape May", "Where is Pine Street": "maps/search|Pine Street", "Where's Cape May": "maps/search|Cape May", "Where's Cape Cod": "maps/search|Cape Cod", "Where's Capitol Hill": "maps/search|Capitol Hill", "Where's Fort Knox": "maps/search|Fort Knox", "Where's Mount Rainier": "maps/search|Mount Rainier", "How far is Lake Norman": "maps/dir|Lake Norman",
+    "Map of the world": "maps/search|world", "Show me a map of Montana": "maps/search|Montana", "Show me Virginia Beach on the map": "maps/search|Virginia Beach", "Where's Cape May": "maps/search|Cape May", "Where is Pine Street": "maps/search|Pine Street", "Where's Worcester, Massachusetts": "maps/search|Worcester, Massachusetts", "Where's Columbia, Montana": "maps/search|Columbia, Montana", "Where is Aiken, SC": "maps/search|Aiken, SC", "Where's Austin, Texas": "maps/search|Austin, Texas",
+    "Show me the ten year Treasury yield": "US10Y", "Show me the 10-year Treasury yield": "US10Y", "Pull up the two year Treasury yield": "US02Y", "Pull up the 30-year Treasury bond yield": "US30Y", "Where's Cape May": "maps/search|Cape May", "Where's Cape Cod": "maps/search|Cape Cod", "Where's Capitol Hill": "maps/search|Capitol Hill", "Where's Fort Knox": "maps/search|Fort Knox", "Where's Mount Rainier": "maps/search|Mount Rainier", "How far is Lake Norman": "maps/dir|Lake Norman",
     "Open Maps and search for Cape May": "maps/search|Cape May", "Open maps and find the nearest gas station": "maps/search|gas station near me", "Show me a heat map of the S&P 500": "finviz.com/map", "Pull up a map of the market": "finviz.com/map",
     # what's playing
     "What are the movie times nearby": "movies playing near me", "What movies are playing": "movies", "Find the movie schedule in the area": "movies playing near me", "Give me tonight's movie times": "movies playing near me",
@@ -52,6 +53,8 @@ OPENS = {
 }
 # the whole search, word for word
 EXACTLY = {
+    "What's the weather on Virginia Beach this weekend": "weather in Virginia Beach this weekend", "Is it raining on Nantucket": "weather in Nantucket", "What's the weather on Friday": "Weather", "What's the weather on Christmas": "Weather", "What's the weather on July 4th": "Weather",
+    "Search Wikipedia for Claude Shannon": "Claude Shannon", "Search for Claude Shannon": "Claude Shannon", "Search YouTube for Claude Shannon": "Claude Shannon", "Search YouTube for Molly Shannon": "Molly Shannon", "Search YouTube for golf tips, Shannon": "golf tips", "Search YouTube for golf tips Shannon": "golf tips",
     "Tell me if there is wind in the forecast for Roaring River State Park": "weather in Roaring River State Park", "Is there rain in the forecast": "Weather", "Is there any snow in the forecast for Denver this weekend": "weather in Denver this weekend",
     "Is it forecast to be windy here in seven seconds?": "Weather", "Is it going to rain in 20 minutes": "Weather", "Is it going to rain in half an hour": "Weather", "Will it be cold in ten hours": "Weather", "Is it going to rain in two hours in Boston": "weather in Boston",
     "Is it forecast to be stormy close to Nimue National Park one hour from now?": "weather in Nimue National Park", "Will it rain in Denver an hour from now": "weather in Denver", "Will it be cold in Denver ten hours from now": "weather in Denver",
@@ -71,7 +74,7 @@ EXACTLY = {
     "Play the new Drake album on Spotify": "new Drake album", "Play me Stranger Things on Netflix": "Stranger Things", "Search Spotify for the Beatles": "the Beatles", "Play Me and Bobby McGee on Spotify": "Me and Bobby McGee", "Play the best Eagles songs on Spotify": "Eagles",
 }
 # these are for Claude, or mean something else
-NOT_THESE = """Where's Jonah Hill|Where's port 8080|Where's Keith Keller|Where is my phone|Where is the bug|How far is the moon|How far is Mars|How far along is the project|How do I get to sleep|How do I get to the next level|How do I get to Settings|How do I get to Level 5|How do I get to a million dollars
+NOT_THESE = """Where's Keith, my boss|Where's Jonah Hill|Where's port 8080|Where's Keith Keller|Where is my phone|Where is the bug|How far is the moon|How far is Mars|How far along is the project|How do I get to sleep|How do I get to the next level|How do I get to Settings|How do I get to Level 5|How do I get to a million dollars
 How far is Nvidia from its high|What's the best way to learn options|What's the best way to get to a million|Directions for the assignment|Give me directions to fix this|Show me the way to fix this|I need directions for how to cook rice|Show me a map of the code|Make a map of the project
 Directions to Keith's house|How do I get to Keith's house|How long does it take to get to know someone|How far back does this go|Is LeBron playing tonight|Is the schedule for the project done|What's the schedule for tomorrow|Find me the book I was reading|Find me a good name for the project
 What's the movie where the guy forgets everything|I'm looking for a job called data engineer|Get me the show notes|What works better|Find the title of the document|Is there ice in the fridge|How cold is it in here|Is there a storm coming for bank stocks|What kind of weather hurts natural gas
@@ -96,7 +99,7 @@ for text, wanted in OPENS.items():
 for text, wanted in EXACTLY.items():
     action = ask(text)
     page = str(action[1]) if action and action[0] in ("url", "app") else ""
-    asked = (re.search(r"[?&](?:q|query|search_query|term)=([^&]*)", page) or [page, page.rsplit("/", 1)[-1]])[1]
+    asked = (re.search(r"[?&](?:q|query|search_query|term|search)=([^&]*)", page) or [page, page.rsplit("/", 1)[-1]])[1]
     if unquote_plus(asked).lower() != wanted.lower():
         wrong += 1
         print(f"WRONG {text!r} -> {action}, expected exactly {wanted!r}")

@@ -159,7 +159,7 @@ def run_command(kind, target):
         tell("Checking everything. This takes a few seconds.")
         return checkup.tell(lambda audio: ears.hear(MODEL, audio, commands.how_sure))
     if kind == "voice test":
-        return voice_test.begin()
+        return voice_test.learn() if target == "all" else voice_test.begin()
     if kind == "faster":
         return faster()
     if kind == "set up":
@@ -486,7 +486,7 @@ def notice_what_you_meant(text):
 def respond(text, args, send):
     """Does what you said, or sends it to Claude. Returns True if it worked."""
     ME["did"] = ""
-    if voice_test.going():
+    if voice_test.going():  # you're reading out loud, so nothing opens
         ME["did"] = "voice test"
         return voice_test.hear(text)
     print(f"You said: {text}")
@@ -771,6 +771,8 @@ def main():
                     voice_test.put_up(nothing) if voice_test.going() else tell(nothing)
                     play("Basso")
                     continue
+                if voice_test.going():
+                    voice_test.NOW["audio"] = audio
                 play("Pop" if respond(text, args, send) else "Basso")
                 READY["words"] = time.time()
                 if times:

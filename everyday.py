@@ -171,6 +171,9 @@ def later(text, now=None):
         return None
     if not ring and not sure_time and done[0] in ("volume", "brightness", "browser"):
         return None  # "set the volume at 10"
+    if not ring and when.hour == 21 and not {"ap", "p1", "p2", "today", "len", "named"} & times.keys() and any("tradingview.com/chart" in str(what) for _, what in steps):
+        opening = bell(False, now)  # "at 9:25 pull up MNQ" is about the open, not tonight
+        when = opening.replace(minute=when.minute) if opening and opening.hour == 9 and opening.replace(minute=when.minute) > now else when
     if done[0] in ("url", "urls") and not first and (SEARCHING.match(rest) or re.search(r"[?&/](?:q|query|search_query|search|k)[=/]", str(done[1])) and not re.match(r"(?:(?:please|can you|could you|just)[\s,]+)*(?:play|put on|start)\b", rest, re.I)):
         return None  # "search for restaurants open at 9"
     return "later", (when.timestamp(), said)

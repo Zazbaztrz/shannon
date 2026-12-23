@@ -1,0 +1,116 @@
+# The hardest things to say to Shannon. "Shannon, learn my voice" puts them on your screen one at a time.
+# Yours go in my_voice_list.txt, one on each line.
+
+# Names that sound like something else
+Pull up a chart of Sysco
+Show me a chart of Cisco
+Pull up a chart of 3M
+Show me a chart of IBM
+Pull up a chart of Cintas
+Show me a chart of Aon
+Pull up a chart of Copart
+Show me a chart of Masco
+Pull up a chart of Cummins
+Show me a chart of Nike
+Pull up a chart of Gartner
+Show me a chart of KLA
+Pull up a chart of Ciena
+Show me a chart of Cigna
+Pull up a chart of Incyte
+Show me a chart of Insulet
+Pull up a chart of Teradyne
+Show me a chart of Nordson
+Pull up a chart of Veralto
+Show me a chart of Pentair
+Pull up a chart of NiSource
+Show me a chart of Weyerhaeuser
+Pull up a chart of Mettler Toledo
+Show me a chart of Synopsys
+Pull up a chart of Arthur J. Gallagher
+Show me a chart of Ingersoll Rand
+Pull up a chart of M&T Bank
+Show me a chart of PG&E
+Pull up a chart of AT&T
+Show me a chart of GE Vernova
+Pull up a chart of T-Mobile
+Show me a chart of Labcorp
+Pull up a chart of Datadog
+Show me a chart of HP
+Pull up a chart of Humana
+Show me a chart of Lennar
+Pull up a chart of Dollar General
+Show me a chart of Paychex
+Pull up a chart of Charter Communications
+Show me a chart of Norwegian Cruise Line
+
+# Tickers and futures
+Pull up MNQ
+Show me MCL
+Pull up MES
+Show me MGC
+Pull up NQ
+Show me ES on the five minute
+Pull up QQQ
+Show me SPY
+Pull up JEPQ
+Show me SCHD
+Pull up SMCI
+Show me IonQ
+Pull up QBTS
+Show me RGTI
+Pull up SOFI
+Show me HIMS
+Pull up a fifteen minute chart of MNQ
+Show me the four hour on crude oil
+Pull up the daily on natural gas
+Show me the ten year Treasury yield
+
+# Several things at once
+Search YouTube for golf swing drills and play the second one
+Open TradingView, Gmail and Google Calendar
+Pull up a five minute chart of MNQ and tell me what you think
+At nine twenty five pull up MNQ
+Every weekday at nine fifteen pull up MNQ
+Set a timer for twenty minutes and pause the music
+Remind me an hour before the market closes to check my stops
+Go to Amazon and look for golf gloves under thirty dollars
+Put Nvidia next to AMD
+Pull up four charts: ES, NQ, crude and gold
+Find me a flight from Atlanta to Denver on Friday
+Book a table for four at a steakhouse in Savannah
+Turn it down a little and skip ahead thirty seconds
+Add milk, eggs and coffee to my grocery list
+What's fifteen percent of two hundred and forty
+Pull up Microsoft's balance sheet
+When does Nvidia report earnings
+Hold on, do me a favor and pull up the weekly on gold real quick
+
+# Names of people, places and things
+Search YouTube for Rory McIlroy
+Play some Zach Bryan on Spotify
+Go to the Charles Schwab website
+Go to Harris Teeter and look for chicken thighs
+How far is it to Schenectady
+What's the weather in Albuquerque
+Where's Worcester, Massachusetts
+Look up the book Thinking, Fast and Slow
+Where can I watch Severance
+Show me pictures of a Bernese mountain dog
+Find a pharmacy near Hilton Head
+Go to Wikipedia and search for Claude Shannon
+
+# Questions for Claude, where every word counts
+What's the difference between implied and realized volatility
+How does negative gamma change the way dealers hedge
+Explain contango and backwardation with crude oil as the example
+What does the Howey test decide
+What's the tax equivalent yield on a four percent municipal bond in the thirty two percent bracket
+Explain sequence of returns risk to someone who's about to retire
+What's the Sharpe ratio and why do people annualize it
+How do buffer ETFs use FLEX options to cap the upside
+Which Black-Scholes assumptions break in real life
+How is a quantum annealer different from a trapped ion machine
+When is an investment adviser a fiduciary
+What's the standard deviation of a portfolio with two uncorrelated assets
+Why would the yield curve steepen when the Fed cuts rates
+Write a short reply saying I can meet Thursday after two

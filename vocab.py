@@ -225,17 +225,17 @@ USI:ADD|advance decline,advance decline line,advancers and decliners,ad line,mar
 USI:TICK|nyse tick,the tick,tick index
 USI:TRIN|trin,arms index
 USI:VOLD|vold,up down volume,up volume down volume
-TVC:US01MY|1 month treasury,one month treasury,1 month yield,1 month t bill,one month t bill
-TVC:US03MY|3 month treasury,three month treasury,3 month yield,three month yield,3 month t bill,three month t bill,3 month bill,t bills,treasury bills
-TVC:US06MY|6 month treasury,six month treasury,6 month yield,six month yield,6 month t bill,six month t bill
-TVC:US01Y|1 year,one year,1 year treasury,1 year yield,one year yield,one year treasury
-TVC:US02Y|2 year treasury,2 year yield,2 year note,two year yield,two year treasury,two year note
-TVC:US03Y|3 year,three year,3 year treasury,3 year yield,three year yield,three year treasury
-TVC:US05Y|5 year treasury,5 year yield,5 year note,five year yield,five year treasury,five year note
-TVC:US07Y|7 year,seven year,7 year treasury,7 year yield,seven year yield,seven year treasury
-TVC:US10Y|10 year note,ten year note,ten year yield,ten year treasury,treasury yields,bond yields,the ten,treasuries
-TVC:US20Y|20 year,twenty year,20 year treasury,20 year yield,20 year bond,twenty year yield,twenty year treasury
-TVC:US30Y|30 year treasury,30 year yield,30 year bond,long bond,thirty year yield,thirty year treasury,thirty year bond
+TVC:US01MY|1 month treasury,one month treasury,1 month yield,1 month t bill,one month t bill,1 month treasury yield,1 month treasury note,1 month treasury bond,1 month treasury bond yield,1 month treasury note yield,one month treasury yield,one month treasury note,one month treasury bond,one month treasury bond yield,one month treasury note yield
+TVC:US03MY|3 month treasury,three month treasury,3 month yield,three month yield,3 month t bill,three month t bill,3 month bill,t bills,treasury bills,3 month treasury yield,3 month treasury note,3 month treasury bond,3 month treasury bond yield,3 month treasury note yield,three month treasury yield,three month treasury note,three month treasury bond,three month treasury bond yield,three month treasury note yield
+TVC:US06MY|6 month treasury,six month treasury,6 month yield,six month yield,6 month t bill,six month t bill,6 month treasury yield,6 month treasury note,6 month treasury bond,6 month treasury bond yield,6 month treasury note yield,six month treasury yield,six month treasury note,six month treasury bond,six month treasury bond yield,six month treasury note yield
+TVC:US01Y|1 year,one year,1 year treasury,1 year yield,one year yield,one year treasury,1 year treasury yield,1 year treasury note,1 year treasury bond,1 year treasury bond yield,1 year treasury note yield,one year treasury yield,one year treasury note,one year treasury bond,one year treasury bond yield,one year treasury note yield
+TVC:US02Y|2 year treasury,2 year yield,2 year note,two year yield,two year treasury,two year note,2 year treasury yield,2 year treasury note,2 year treasury bond,2 year treasury bond yield,2 year treasury note yield,two year treasury yield,two year treasury note,two year treasury bond,two year treasury bond yield,two year treasury note yield
+TVC:US03Y|3 year,three year,3 year treasury,3 year yield,three year yield,three year treasury,3 year treasury yield,3 year treasury note,3 year treasury bond,3 year treasury bond yield,3 year treasury note yield,three year treasury yield,three year treasury note,three year treasury bond,three year treasury bond yield,three year treasury note yield
+TVC:US05Y|5 year treasury,5 year yield,5 year note,five year yield,five year treasury,five year note,5 year treasury yield,5 year treasury note,5 year treasury bond,5 year treasury bond yield,5 year treasury note yield,five year treasury yield,five year treasury note,five year treasury bond,five year treasury bond yield,five year treasury note yield
+TVC:US07Y|7 year,seven year,7 year treasury,7 year yield,seven year yield,seven year treasury,7 year treasury yield,7 year treasury note,7 year treasury bond,7 year treasury bond yield,7 year treasury note yield,seven year treasury yield,seven year treasury note,seven year treasury bond,seven year treasury bond yield,seven year treasury note yield
+TVC:US10Y|10 year note,ten year note,ten year yield,ten year treasury,treasury yields,bond yields,the ten,treasuries,ten year treasury yield,ten year treasury note,ten year treasury bond,ten year treasury bond yield,ten year treasury note yield,10 year treasury yield,10 year treasury note,10 year treasury bond,10 year treasury bond yield,10 year bond yield,ten year bond yield
+TVC:US20Y|20 year,twenty year,20 year treasury,20 year yield,20 year bond,twenty year yield,twenty year treasury,20 year treasury yield,20 year treasury note,20 year treasury bond,20 year treasury bond yield,20 year treasury note yield,twenty year treasury yield,twenty year treasury note,twenty year treasury bond,twenty year treasury bond yield,twenty year treasury note yield
+TVC:US30Y|30 year treasury,30 year yield,30 year bond,long bond,thirty year yield,thirty year treasury,thirty year bond,30 year treasury yield,30 year treasury note,30 year treasury bond,30 year treasury bond yield,30 year treasury note yield,thirty year treasury yield,thirty year treasury note,thirty year treasury bond,thirty year treasury bond yield,thirty year treasury note yield
 TVC:JP10Y|japanese 10 year,japan 10 year,japanese government bonds,jgbs
 TVC:DE10Y|german 10 year,bunds,german bunds,the bund
 TVC:GB10Y|uk 10 year,gilts,british 10 year

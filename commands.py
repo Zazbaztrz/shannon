@@ -1023,6 +1023,7 @@ NOT_THERE = re.compile(  # "directions to fix this", "a map of the code"
     r"(?:how|what|why|when|if|fix|cook|bake|assemble|build|make|install|use|set|do|play|write|complete|follow|solve|apply|create|open|change|add|remove|clean|get|put|take|turn|start|stop|finish|draw|fold|tie|wear|run|be)\b.*|.*\b(?:we|you|i|they|he|she) \w+.*|.*\b(?:assignment|homework|project|test|quiz|exam|essay|recipe|game|app|code|form|file|files|site|website|page|pages|menu|settings?|data|chart|this|that|it|answers?|problem|question|next step|goal|future|million|billion|success|top|bottom|end|point|team|process|plan)\b.*", re.I)
 MARKET_MAP = re.compile(
     rf"{GETS}(?:(?:an?|the|today's|my) )*(?:(?:stock |the )?(?P<w>market|s ?(?:&|and) ?p(?: 500)?|nasdaq(?: 100)?|sectors?|stocks?)(?:'s)? )?(?P<h>heat ?)?map(?: (?:of|for) (?:the )?(?:whole |entire |full |stock )*(?P<v>market|s ?(?:&|and) ?p(?: 500)?|nasdaq(?: 100)?|sectors?|stocks?))?(?: (?:today|right now|now))*", re.I)
+A_TOWN = re.compile(rf"(?-i:[A-Z])[\w'.]*(?: [\w'.-]+){{0,3}}, (?:{right_now.STATES}|(?-i:A[KLRZ]|C[AOT]|DC|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]))", re.I)
 THE_WORLD = re.compile(r"(?:the )?(?:world|us|u\.s\.?|usa|united states|country|state|city|area|neighborhood|region|coast|east coast|west coast|midwest|south|middle east|low ?country|mountains|caribbean|campus)", re.I)
 RIGHT_HERE = re.compile(r"(?:here|(?:my|our) (?:house|place|apartment|location|current location)|where (?:i am|i'm at|we are)|this location)", re.I)
 
@@ -1063,6 +1064,8 @@ def on_the_map(text):
         return None
     goal = match["a"] or match["b"] or match["c"] or match["d"]
     bare = re.sub(r"^the ", "", goal, flags=re.I)
+    if match["d"] and A_TOWN.fullmatch(goal):  # "where's Worcester, Massachusetts?"
+        return shopping.maps(goal)
     if match["d"] and (not looks_like_a_name(goal) or bare.lower() in vocab.FIRST_NAMES or not (len(bare.split()) > 1 and on_a_map(bare) or shopping.a_real_place(bare) or re.fullmatch(outings.CITIES, bare, re.I))) or match["a"] and not (looks_like_a_name(goal) or THE_WORLD.fullmatch(goal)):
         return None  # "where's Keith?", "a map of the project"
     if match["a"] and trades(bare) and not re.fullmatch(outings.CITIES, bare, re.I) or not looks_like_a_name(goal) and not THE_WORLD.fullmatch(goal) and NOT_THERE.fullmatch(goal) or re.fullmatch(r"(?:it|this|that|them|these|those|me|us)", goal, re.I):

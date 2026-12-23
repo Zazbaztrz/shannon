@@ -147,6 +147,7 @@ With a practice test in front of you in Safari:
   it does that by itself, right away. "Throw on some Zach Bryan" works too
 - It only learns by itself when doing something was all you asked for. "Learn that" makes it learn the last thing Claude did anyway
 - "Shannon, test my voice" gives you 20 things to read out loud, keeps score, and remembers how you say the names it gets wrong. "Skip" and "stop" work, and nothing opens
+- "Shannon, learn my voice" goes through the hardest things to say, one line at a time. "Again" redoes one, and "stop" takes a break: it picks up where you left off. Recordings of these stay on your Mac
 - Correct a name it misheard ("no, I meant MCL") or just say it again, and it knows what you mean from then on
 - It leans towards the charts you use most when a name isn't clear
 - "What have you learned?", "forget throw on some Morgan Wallen", "forget everything you learned", "stop learning"

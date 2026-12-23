@@ -7,6 +7,8 @@ so "hold on to that thought" and "let me think about it" stay what they are.
 """
 import re
 
+import vocab
+
 # ---------------------------------------------------------------- the end of a sentence
 
 A_SEC = r"(?:sec(?:ond)?|minute|min|moment|chance)"
@@ -40,6 +42,9 @@ def without_end(text):
             break
         if re.search(r"shannon\W*$", match.group(), re.I) and ABOUT_ITSELF.search(kept[: match.start()]) and (not re.match(r"\s*[,.!?;]", match.group()) or re.search(r"\b(?:night|morning|bye|hello|hi|hey|off|quit|down)$", kept[: match.start()], re.I)):
             break
+        first = re.search(r"([A-Za-z]+)$", kept[: match.start()])
+        if first and re.fullmatch(r"\s+shannon\W*", match.group(), re.I) and (first[1].lower() == "claude" or first[1][0].isupper() and first[1].lower() in vocab.FIRST_NAMES):
+            break  # "search for Claude Shannon"
         if A_LIST.match(text) and not re.match(r"\s*[,.!?;]|\s+(?:please|for me|(?:real|really) quick)\b", match.group(), re.I):
             break
         shorter = kept[: match.start()].rstrip(" ,;")
