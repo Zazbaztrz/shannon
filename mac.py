@@ -311,6 +311,22 @@ def media(what):
     return media_key({"pause": "play", "play": "play", "skip": "next"}.get(what, what))
 
 
+SOUND_ON = re.compile(r"com\.apple\.audio\.\S*\.context\.preventuseridlesleep", re.I)  # the Mac notes this while anything is playing out loud
+
+
+def making_sound():
+    """True while something's playing, in any app or tab."""
+    return bool(SOUND_ON.search(subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True).stdout or ""))
+
+
+def quiet(what=None):
+    """"Stop": pauses whatever's playing. The play key would start something if nothing was, so it looks first."""
+    if making_sound():
+        return media("pause")
+    tell("Nothing's playing right now.")
+    return True
+
+
 def video(what):
     how, amount = what
     place = front()
@@ -458,7 +474,7 @@ def browser(what):
     to_browser()
     much = 3 if what.endswith("a lot") else 1
     what = what.replace(" a lot", "")
-    key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "address bar": ("l", "command"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
+    key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "history": ("y", "command"), "bookmarks": ("b", "command", "option"), "show reading list": ("2", "command", "control"), "address bar": ("l", "command"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
     return press(key, *held, times=much)
 
 
@@ -511,7 +527,7 @@ def key(name):
     moves = {
         "right": [("right",)], "left": [("left",)], "line end": [("right", "command")], "line start": [("left", "command")], "text end": [("down", "command")], "text start": [("up", "command")], "delete word": [("delete", "option")],
         "select line": [("left", "command"), ("right", "command", "shift")], "delete line": [("right", "command"), ("delete", "command")], "select paragraph": [("up", "option"), ("down", "option", "shift")], "delete paragraph": [("up", "option"), ("down", "option", "shift"), ("delete",)],
-        "record screen": [("5", "command", "shift")], "stop recording": [("escape", "command", "control")], "paste plain": [("v", "command", "option", "shift")],
+        "new folder": [("n", "command", "shift")], "record screen": [("5", "command", "shift")], "stop recording": [("escape", "command", "control")], "paste plain": [("v", "command", "option", "shift")],
         "italic": [("i", "command")], "underline": [("u", "command")],
         "docs bullets": [("8", "command", "shift")], "docs numbers": [("7", "command", "shift")], "docs checklist": [("9", "command", "shift")], "docs heading": [("1", "command", "option")], "docs subheading": [("2", "command", "option")], "docs normal": [("0", "command", "option")], "docs center": [("e", "command", "shift")],
     }
@@ -763,6 +779,8 @@ def system(what):
         return subprocess.run(["pmset", "sleepnow"], capture_output=True).returncode == 0
     if what == "screen off":
         return subprocess.run(["pmset", "displaysleepnow"], capture_output=True).returncode == 0
+    if what == "screen saver":
+        return subprocess.run(["open", "-a", "ScreenSaverEngine"], capture_output=True).returncode == 0
     return script(f'tell application "System Events" to tell appearance preferences to set dark mode to {"true" if what == "dark on" else "false"}')[0]
 
 
@@ -814,32 +832,58 @@ def screenshot(where):
     return True
 
 
-SKIP_FOLDERS = re.compile(r"/(?:Library|node_modules|\.\w[^/]*|__pycache__|site-packages|Applications)/|\.app/", re.I)
+SKIP_FOLDERS = re.compile(r"/(?:Library(?!/Mobile Documents/com~apple~CloudDocs/|/CloudStorage/)|node_modules|\.\w[^/]*|__pycache__|site-packages|Applications)/|\.app/", re.I)  # iCloud Drive and Google Drive keep theirs in Library
+PICTURES = (".jpg", ".jpeg", ".heic", ".png")
+SORTS = (  # what people call a file, and how one ends
+    (r"spreadsheets?|excel(?: (?:files?|sheets?))?|work ?books?", (".xlsx", ".xls", ".xlsm", ".csv", ".numbers", ".gsheet")), (r"pdfs?", (".pdf",)), (r"word docs?|word documents?", (".docx", ".doc")),
+    (r"power ?points?|(?:slide |pitch )?decks?|slides|presentations?|keynotes?", (".pptx", ".ppt", ".key", ".gslides", ".pdf")), (r"docs?|documents?|memos?|papers?|files?", ()), (r"pictures?|photos?|images?", PICTURES), (r"videos?|movies?|clips?", (".mov", ".mp4", ".m4v")),
+)
 
 
-def look_for(words):
-    """Files whose name matches, the best and newest first."""
-    done = subprocess.run(["mdfind", "-onlyin", str(HOME), "-name", words], capture_output=True, text=True)
+def look_for(words, ends=()):
+    """Files with every one of these words in their name, the best and newest first."""
     wanted = links.tokens(words)
+    if not wanted:
+        return []
+    done = subprocess.run(["mdfind", "-onlyin", str(HOME), " && ".join(f'kMDItemFSName == "*{word}*"cd' for word in wanted)], capture_output=True, text=True)
     found = []
     for line in done.stdout.splitlines():
         path = Path(line)
-        if SKIP_FOLDERS.search(line + ("/" if path.is_dir() else "")) or not path.exists():
+        if SKIP_FOLDERS.search(line + ("/" if path.is_dir() else "")) or ends and path.suffix.lower() not in ends or not path.exists():
             continue
-        name = links.tokens(path.stem)
-        close = sum(w in name for w in wanted) / max(1, len(wanted)) - 0.03 * max(0, len(name) - len(wanted))
+        name = links.tokens(re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", path.stem))
+        if any(len(word) <= 3 and not any(part.startswith(word) for part in name) for word in wanted):
+            continue  # "CV" isn't in "recvlog"
+        close = sum(w in name for w in wanted) / len(wanted) - 0.03 * max(0, len(name) - len(wanted))
         found.append((round(close, 2), path.stat().st_mtime, path))
     return [path for _, _, path in sorted(found, reverse=True)]
 
 
+def by_its_sort(words):
+    """"The buffer ETF spreadsheet" may only be called "Buffer ETF.xlsx"."""
+    for sort, ends in SORTS:
+        name = re.sub(rf"\b(?:{sort})\b", " ", words, flags=re.I)
+        if name != words and any(len(word) > 2 for word in links.tokens(name)):
+            return look_for(name, ends)
+    return []
+
+
+RUNS = re.compile(  # opening one of these would run something or change the Mac
+    r"\.(?:app|command|tool|sh|bash|zsh|csh|ksh|fish|scptd?|applescript|workflow|action|terminal|shortcut|py[cw]?|rb|pl|php|js|jar|jnlp|pkg|mpkg|mcpb|dxt|mobileconfig|prefpane|osax|kext|plugin|saver|inetloc|fileloc|webloc|url)$", re.I)
+
+
 def show_file(path, how="open"):
+    controls.FOUND.update(path=str(path), when=time.time())
+    if how == "open" and RUNS.search(path.name):
+        tell(f"{path.name} is something that runs, so that one's yours to open. Here it is.", 6)
+        return subprocess.run(["open", "-R", str(path)], capture_output=True).returncode == 0
     tell(f"{'Opening' if how == 'open' else 'Here it is:'} {path.name}  ({str(path.parent).replace(str(HOME), '~')})")
     return subprocess.run(["open", str(path)] if how == "open" else ["open", "-R", str(path)], capture_output=True).returncode == 0
 
 
 def file(what):
     words, how = what
-    found = look_for(words)
+    found = look_for(words) or by_its_sort(words)
     if not found and how == "open":  # it could be a page instead: "pull up my practice test"
         import commands
         import safari
@@ -847,7 +891,7 @@ def file(what):
         looking_for = commands.maybe_open(f"pull up my {words}")
         if looking_for and safari.open_if_there(looking_for):
             return True
-    found = found or (look_for(words.split()[-1]) if len(words.split()) > 1 else [])
+    found = found or (look_for(words.split()[-1]) if len(words.split()) > 1 and len(words.split()[-1]) > 3 and not any(re.fullmatch(sort, words.split()[-1], re.I) for sort, _ in SORTS) else [])
     if not found:
         tell(f"I couldn't find a file with \"{words}\" in its name.")
         return False
@@ -856,7 +900,19 @@ def file(what):
     return show_file(found[0], how)
 
 
-PICTURES = (".jpg", ".jpeg", ".heic", ".png")
+def found_again(how):
+    """"Open it", about the file you were just shown."""
+    path = Path(controls.FOUND["path"])
+    if not path.exists():
+        tell("That file isn't there any more.")
+        return False
+    return show_file(path, how)
+
+
+COPY_PICTURE = """
+on run argv
+    set the clipboard to (read (POSIX file (item 1 of argv)) as \u00abclass PNGf\u00bb)
+end run"""
 
 
 def newest(kind):
@@ -868,6 +924,21 @@ def newest(kind):
         tell(f"I couldn't find a {kind}.")
         return False
     return show_file(max(found, key=lambda p: p.stat().st_mtime))
+
+
+def copy_newest(kind):
+    """"Copy my last screenshot", ready to paste anywhere."""
+    places = [picture_folder(), HOME / "Desktop", HOME / "Pictures" / "Screenshots"]
+    found = [p for place in places if place.is_dir() for p in place.iterdir() if p.suffix.lower() == ".png" and re.match(r"screen ?shot", p.name, re.I)]
+    if not found:
+        tell("I couldn't find a screenshot.")
+        return False
+    path = max(found, key=lambda p: p.stat().st_mtime)
+    if not run(COPY_PICTURE, str(path))[0]:
+        tell("I couldn't copy it.")
+        return False
+    tell(f"Copied {path.name}. Paste it wherever you like.")
+    return True
 
 
 def new_folder(what):
@@ -882,7 +953,27 @@ def new_folder(what):
     return show_file(path, "show")
 
 
+def note_this():
+    """"Save this to my notes": the words you have selected, or the page you're on, with its address."""
+    place = front()
+    if private(place):
+        tell("I don't copy from trading, banking or password apps.")
+        return False
+    picked, page = selection(), place["page"] if place["page"].startswith("http") else ""
+    title = re.sub(r"\s+[-|\u2013\u2014]\s+[^-|\u2013\u2014]{2,30}$", "", place["title"]).strip()
+    if not picked and not page:
+        tell("Select what you want to keep first, then say that again.")
+        return False
+    parts = [f"<div><b>{html.escape(title or 'Saved')}</b></div>"] if page else []
+    parts += [f"<div>{html.escape(line) or '<br>'}</div>" for line in picked.splitlines()[:400]]
+    parts += [f'<div><a href="{html.escape(page)}">{html.escape(page)}</a></div>'] if page else []
+    tell(f"Saved to Notes: {(' '.join(picked.split()) or title or page)[:70]}")
+    return script('on run argv\ntell application "Notes" to make new note with properties {body:(item 1 of argv)}\nend run', "".join(parts))[0]
+
+
 def note(words):
+    if words == "<this>":
+        return note_this()
     if not words:
         tell("A new note. Say \"start dictation\" to fill it in.")
         return script('tell application "Notes"\nactivate\nshow (make new note)\nend tell')[0]
@@ -1022,7 +1113,7 @@ def start_timer(length, label, made_for=None, does=""):
 def timers(what):
     how, name, amount = (what, "", 0) if isinstance(what, str) else (*what, 0)[:3]
     TIMERS[:] = [t for t in TIMERS if t[0] > time.time()]
-    if how == "resume" and PAUSED:
+    if (how == "resume" or how == "restart" and not TIMERS) and PAUSED:
         for left, label, made_for, *does in PAUSED:
             start_timer(left, label, made_for, *does)
         PAUSED.clear()
@@ -1046,10 +1137,16 @@ def timers(what):
             PAUSED.append((left, one[1], one[2].interval, one[2].does))
         elif how == "add" and left + amount > 0:
             start_timer(left + amount, one[1], one[2].interval, one[2].does)
+        elif how == "restart":
+            start_timer(one[2].interval, one[1], one[2].interval, one[2].does)
+        elif how == "resume":  # it's running already
+            start_timer(left, one[1], one[2].interval, one[2].does)
     write_down_plans()
     if how == "pause":
         return speak("Timer paused.")
-    if how == "add":
+    if how == "resume":
+        return speak("It's already running.")
+    if how in ("add", "restart"):
         return speak(f"{spoken_length(max(0, TIMERS[-1][0] - time.time() + 0.5))} left." if TIMERS else "Time's up.")
     if all(one[2].does for one in chosen):
         return speak("Okay, I won't." if len(chosen) == 1 else f"Okay, I won't do any of those {len(chosen)}.")
@@ -1197,6 +1294,14 @@ def hush():
 
 
 OUT_LOUD = True  # False while Claude is the one asking. Then the answer goes to Claude, and shows on the screen
+
+
+def say_again(what=None):
+    """"What did you say?" about the last thing Shannon told you."""
+    if not hud.SAID:
+        tell("I haven't said anything yet.")
+        return False
+    return speak(hud.SAID[-1])
 
 
 def speak(words):
@@ -1447,6 +1552,11 @@ def text_message(what):
             return False
         tell(f"The picture's copied. Press Cmd+V to put it in your text to {name}, then Return to send it.", 8)
         return True
+    if not words:  # "text mom": you write it
+        if subprocess.run(["open", f"sms:{number}"], capture_output=True).returncode:
+            return False
+        tell(f"Your texts with {name}. Say \u201ctype\u201d and then what you want to say. Return is yours to press.", 7)
+        return True
     pyperclip.copy(words)
     if subprocess.run(["open", f"sms:{number}&body={quote(words)}"], capture_output=True).returncode:
         return False
@@ -1528,6 +1638,6 @@ def show_help(_):
 DOES = {
     "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
     "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
-    "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "newest": newest, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder,
+    "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder,
     "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,
 }

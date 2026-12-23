@@ -20,6 +20,7 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Find me the book called Project Hail Mary", "look up the song Tennessee Whiskey", "find the TV show The Bear"
 - "Play Drake on Apple Music", "use Spotify to play some jazz", "let me hear some Drake". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too, and without a name it's YouTube
 - "Go to CNN", "open the New York Times", "go to MrBeast's channel", "show me the news about the Fed", or any site by name
+- Addresses said out loud: "go to github.com slash anthropics", "pull up the golf subreddit", "open localhost 3000"
 - "Open Spotify", "pull up my email", "open my downloads", "open sound settings", "make a new Google Doc", "new email"
 - "Pull up Nasdaq futures", "how are futures looking?", "how's the market doing?" shows every S&P 500 stock, green and red
 - "Open TradingView, Gmail and Notes" opens all of them. "Pull up Apple and Nvidia" is two charts, "open Gmail and MNQ" one of each
@@ -29,12 +30,13 @@ Anything Shannon doesn't recognize goes to Claude.
 
 ## Stocks and charts
 - "Let me see the daily on this", "what does this look like on the weekly", "the four hour", "go to the 30 second", "do the same for Apple", "same time frame on MCL", "go back to the last chart", "next chart", "full screen the chart"
-- "Compare Nvidia and AMD" puts two charts side by side. "Pull up four charts: ES, NQ, crude and gold" gives each its own tab
+- How far back: "show me Nvidia over the last five years", "year to date", "show me this week", "zoom out to ten years", "go back to 2008" switches to candles that fit it
+- "Compare Nvidia and AMD", or "compare it to the S&P" with a chart up, puts two charts side by side. "Pull up four charts: ES, NQ, crude and gold" gives each its own tab
 - About the one in front of you, or any other by name: "show me the options chain", "what's the P/E on this?", "pull up Nvidia's balance sheet", "who are the top holders?", "are insiders selling?", "what does this company do?", "when do they report?", "pull up the 10-K", "what's in SCHD?"
 - "Look this up on Finviz", "pull this up on StockTwits", "what does Reddit say about this?"
 - Buffer funds: "pull up the January power buffer", "First Trust's March fund", "what's the cap on PJAN?", "how much buffer does FJAN have left?", "pull this up on Innovator", "pull up the rate sheet"
 - "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
-- "What are the biggest movers?", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
+- "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
 - "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean
 - Change the ticker on TradingView yourself, and Shannon goes by what's on the chart now. It never presses anything there, so indicators, lines and alerts are yours to add
 
@@ -55,7 +57,7 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Accept the cookies", "reject the cookies", "get rid of this pop-up"
 - "Scroll down", "scroll to the bottom", "scroll to the reviews"
 - "Scroll slowly" keeps going by itself while you read. Tap the key or move the mouse to stop
-- "Zoom in", "refresh", "find gamma on this page", "copy the link", "bookmark this", "reader mode"
+- "Zoom in", "refresh", "find gamma on this page", "copy the link", "bookmark this", "show my bookmarks", "open my history", "reader mode"
 - "Open the link I copied", "Google what I copied". "Share this page" copies its link
 - "Send this to Katie", "text mom this article" gets a text ready with the link. "Email this to Keith" opens a new Gmail message with the link in it. Send is yours either way
 
@@ -84,7 +86,9 @@ Anything Shannon doesn't recognize goes to Claude.
 - "Make this full screen", "minimize it", "bring it back", "hide everything", "bring everything back", "show my desktop", "switch apps", "quit Spotify", "quit this app"
 - "Lock my screen", "put my computer to sleep", "dark mode", "do not disturb", "turn the brightness down"
 - "Keep my Mac awake", "don't let my computer sleep for 3 hours", "keep it awake until 8 AM", then "let it sleep". The lid has to stay open
-- "Take a screenshot", "open my last screenshot", "find the file called Series 65", "make a folder called Taxes"
+- "Take a screenshot", "screenshot this and copy it", "copy my last screenshot", "open my last screenshot", "make a folder called Taxes"
+- "Find the file called Series 65", "where's my resume?", then "open it". "Pull up the pitch deck slides", "open the Q3 earnings PDF"
+- "Switch to my AirPods", "change my wallpaper", "start the screen saver", "open my camera"
 - "Open the spreadsheet I was working on yesterday", "pull up the PDF from this morning", "open my recent files", "open this in Chrome"
 - In Gmail: "show me my unread emails", "go to my sent mail", "reply to this", "archive this", "mark this as unread", "next email", "back to my inbox". Deleting and sending are yours
 - "Find the email from Keith about the audit" (searches Gmail), "record my screen", "paste without formatting", "open Gmail and Google Calendar side by side", "make a Google Doc called meeting notes"
@@ -103,12 +107,13 @@ Anything Shannon doesn't recognize goes to Claude.
 ## Remember things
 - "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)
 - "Remind me 5 minutes before the close to check my position", "set a timer for the close"
-- "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer"
-- "Take a note that the audit is due Friday", "new note"
-- "Add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk". These are lists in Reminders, so they're on your phone too
+- "Wake me up at 6:30 tomorrow", "set an alarm for 6 and another for 6:30", "remind me to call mom at 5 and email Keith at 6"
+- "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer", "set a timer for 5 minutes and another for 10", "start a pomodoro", "snooze"
+- "Take a note that the audit is due Friday", "new note". "Save this to my notes" keeps what you have selected, with the page it came from
+- "Make a list called road trip", "add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk". These are lists in Reminders, so they're on your phone too
 - "Put lunch with Katie on my calendar tomorrow at noon", "schedule a 30 minute call with Keith Thursday at 2" fill in Google Calendar's form. You press Save
 - "Email Katie" starts a new Gmail message to them, with the address from your Contacts. "Write an email to Katie about Friday" is for Claude
-- "Text Katie I'm running late", or "tell Katie I'm on my way", gets the text ready in Messages. You press Return to send it
+- "Text Katie I'm running late", or "tell Katie I'm on my way", gets the text ready in Messages. You press Return to send it. "Text mom" opens the conversation
 - "Call mom", "FaceTime Katie". You press Call
 
 ## Quick answers
@@ -116,13 +121,14 @@ Anything Shannon doesn't recognize goes to Claude.
 - Futures: "how much is 20 points on MNQ?", "what's a tick worth on ES?", "what's my risk on 3 MNQ with a 15 point stop?", "how many can I trade risking 200 dollars with a 20 point stop?" (say which contract), "if I buy 2 MNQ at 21,500 and sell at 21,550". It's only the arithmetic, and nothing gets traded
 - Money: "percent change from 187 to 203", "85 basis points on 2 million", "10,000 at 7 percent for 30 years", "500 a month at 7 percent for 30 years", "how long to double at 8 percent?", "the payment on a 300,000 dollar loan at 6.5 percent for 30 years", "tax equivalent yield of 4 percent in the 24 percent bracket"
 - "How many days until Christmas?", "what day is January 5th?", "how long until 3?", "what time will it be in 45 minutes?"
-- "What's the weather?", "will it rain tomorrow?", "how cold will it get tonight?", "will there be a storm this weekend?", "what's the weather in Denver on Friday?", "what time is sunset?", "when's high tide?"
+- "What's the weather?", "will it rain tomorrow?", "how cold will it get tonight?", "will there be a storm this weekend?", "what's the weather in Denver on Friday?", "what time is sunset?", "when's high tide?", "how's the surf?"
 - "What's Nvidia trading at?", "how's gold doing?", "is the S&P up today?" bring up the chart. "When does Micron report?", "when is CPI?", "who's reporting this week?"
 - "Is the market open?", "what time does it close on Thursday?", "how long until the market opens?", "are futures open?" Holidays and half days are included
 - "Who won the Panthers game?", "when does Clemson play next?", "what NFL games are on tonight?", "PGA leaderboard"
 - "How do you say thank you in Spanish?", "define contango", "how do you spell entrepreneur?"
 - "What's the ticker for Taco Bell?", "who makes Ozempic?", "what company is CALY?", "is Chick-fil-A publicly traded?"
-- "Read this page to me", "read me the headlines", "stop reading"
+- "Flip a coin", "roll two dice", "pick a number between 1 and 20"
+- "Read this page to me", "read me the headlines", "stop reading". "What did you say?" says the last thing again
 
 ## Practice tests
 With a practice test in front of you in Safari:

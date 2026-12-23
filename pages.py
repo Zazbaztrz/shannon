@@ -223,6 +223,9 @@ NOT_A_PART = re.compile(  # places and things that aren't a link on the page
     r"computer|mac|volume|brightness|mute|sleep|bed|point|part where|house|kitchen|club|bar|restaurant|airport|code|report|reports|spread ?sheets?|sheets?|docs?|documents?|deck|slides?|presentation|e?-?mails?|memo|draft|pdf|resume|invoice|contract|clients?|project|script|readme|repo|plan|error|errors|bug|bugs|data|table|answer|list|difference|example|examples|idea|ideas|steps|math|work|conversation|transcript|recording|meeting|hospital|library|lake|pool|post office|grocery|time|minutes?|hours?|hourly|daily|weekly|monthly|yearly|weather|date|news|notes?|calendar|messages?|settings|wifi|clipboard|numbers|keyboard)\b", re.I)
 
 
+WATCH_LATER = r"(?:(?:open|show me|show|pull up|bring up|go to|take me to|play|check)(?: up)? )?(?:my |the )?(?:youtube )?watch later(?: list| playlist| videos)?(?: (?:on|in) youtube)?"
+
+
 ON_A_SITE = re.compile(  # what sites really have in their menus, so "show me the scores" is enough
     r"(?:(?:live|full|latest|current|today's|top|new|pga|lpga|nfl|nba|mlb|nhl|ncaa|college|fantasy|power|world|us|local|the) )*(?:leader ?boards?|scores?|score ?boards?|standings|schedules?|fixtures|rankings?|rosters?|stats|brackets?|odds|injur(?:y|ies)(?: report)?|depth charts?|box scores?|menu|pricing|careers?|job openings|openings|contact(?: us)?|about(?: us)?|blog|"
     r"documentation|locations|store locator|rooms|amenities|tickets|gallery|podcasts?|clearance|new arrivals|best sellers|gift cards?|syllabus|assignments?|grades|quizzes|modules|announcements|discussions?|sign ?up|log ?in|help center)", re.I)
@@ -245,6 +248,8 @@ def asked(text, front):
     """What to do for something about the page in front of you, or None."""
     page = front.get("page") or ""
     text = text.strip(" ,.?!")
+    if full(WATCH_LATER, text):
+        return "url", YOUTUBE + "/playlist?list=WL"
     if controls.CLAUDE_APP.search(front.get("app") or "") or not text or len(text.split()) > 18:
         return None
     if host(page) == "mail.google.com" or not host(page).endswith("youtube.com") and re.search(r"mail|inbox", text, re.I):

@@ -11,6 +11,23 @@ HINTS = (
 
 # Mishearings: "what it hears" (a regular expression) -> "what you mean".
 FIXES = {
+    r"^(?:joe|shoe|so|sho|chaud),? claude,? (?=my screen\b)": "Show Claude ",
+    r"\b(?:deep|dee|de)[ -]wave\b(?! (?:radio|therapy|heat))": "D-Wave",
+    r"((?:make|create|start|add)(?: me)? (?:a |another )(?:new )?(?:list|folder|note|doc|document|playlist)),? call (?=\w)": r"\1 called ",
+    r"^(?:then|sent|sand|sin|spend|set) a (?=(?:text|message|imessage) to\b)": "Send a ",
+    r"^(?:roll(?:ed)?|role) (?:to|too|2) (?:dice|die)\b": "Roll two dice",
+    r"\b(?:your|yer|ear|you're|years?) to[ -]date\b": "year to date",
+    r"(?<=chart of the )(?:arrow|yuro|eurow?|year ?o)\b": "euro",
+    r"(?:an? )?min[ -]?(?:queue|cue|kew|q)": "MNQ",
+    r"(?:E-?Z ?n ?Q|E-S-N-Q|ES ?NQ|easy ?NQ|E-?Z,? ?NQ)": "ES, NQ",
+    r"(?<=pull up )for (?=charts\b)": "four ",
+    r"black[ -]?(?:school|skull|shoal|shole|scholl|soul|sholl|jewel|shoulder|hole|shul|shawl)(?:'?e?s|s')?'? (?=(?:assumptions?|model|formula|equation|pricing|price|math|framework|world|options?|delta|gamma|greeks?|implied|vol)\b)": "Black-Scholes ",
+    r"buff(?:er|ery|rey|ry|a|e)[ -]?(?:hairs|hands|heads|ears|eats|ets|e\.? ?t\.? ?f\.? ?s|he tee effs|etiefs|e-?tfs)": "buffer ETFs",
+    r"(?:howie|howy|howee|howe|how ie|how e) test": "Howey test",
+    r"wiki[, ]+p\.? ?d\.? ?f\b\.?,?|wicked ?pedia|wiki pedia|wiki ?pdia|wick a pedia": "Wikipedia",
+    r"(?<=play )((?:some |the |a |that )?)(?:jack|zack|zac|sack|zach) (?:brian|bryan|bryant|brine)": r"\1Zach Bryan",
+    r"^(?:look at|look|hook|cook|took|brook|booked) (?:a )?table for(?= (?:\d|two|three|four|five|six|seven|eight|nine|ten)\b)": "Book a table for",
+    r"((?:look(?:ing)? for|find(?: me)?|book|get(?: me)?|check(?: for)?|search for|are there|show me|any)(?: the| some| a| any)?) (?:tetons|teetimes|tee-times|tea times|tea-times|teatimes|t times|t-times|tee tines|tetanus)(?= (?:at|for|in|near|on|this|tomorrow|today|under)\b)": r"\1 tee times",
     r"(?:trad(?:e|es|er|ing)|training|treading) ?-?(?:in )?views?": "TradingView",
     r"(?:think|thinker|thinkers) ?-?(?:or)? ?-?swim": "thinkorswim",
     r"(?<!the )tops? ?-?steps?": "Topstep",
@@ -408,6 +425,8 @@ FIRST_NAMES = set("""
 
 # What the speech model writes for some names. Only used after "a chart of ...", where nothing else makes sense.
 MISHEARD = {
+    **dict.fromkeys(("sophie", "sofie", "so fi", "so fee", "so fie", "sofi"), "SOFI"), **dict.fromkeys(("hymns", "hims", "him's", "hymn's"), "HIMS"),
+    **dict.fromkeys(("three images", "three ems", "three m's", "three m s", "3 m", "three am"), "MMM"), **dict.fromkeys(("kylie", "kayla", "k l a", "kay la"), "KLAC"),
     **dict.fromkeys(("raichi", "rajdhi", "raiji", "raji", "reisti", "reichty", "rijdhi", "regetti", "regetty", "righetti", "rigeti", "rigetty", "ricketti", "rigotti", "ri getty", "re getty", "ride jetty", "ryde she", "rijetti"), "RGTI"),
     "sails first": "CRM", "sales first": "CRM", "sales force": "CRM", "them in q": "CME_MINI:MNQ1!", "em in q": "CME_MINI:MNQ1!",
     "md": "AMD", "a m d": "AMD", "and d": "AMD", "four": "F", "4": "F", "yes": "CME_MINI:ES1!",
@@ -518,6 +537,7 @@ SITES = {
     "heatmap": "https://finviz.com/map.ashx", "barchart": "https://www.barchart.com",
     "sector heat map": "https://finviz.com/map.ashx", "market heat map": "https://finviz.com/map.ashx", "stock market heat map": "https://finviz.com/map.ashx", "stock heat map": "https://finviz.com/map.ashx",
     "top gainers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "biggest gainers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "top movers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "biggest movers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "market movers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers",
+    "the movers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "today's movers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "the big movers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "the gainers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "today's gainers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "the top gainers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "the biggest gainers": "https://finviz.com/screener.ashx?v=110&s=ta_topgainers", "the losers": "https://finviz.com/screener.ashx?v=110&s=ta_toplosers", "today's losers": "https://finviz.com/screener.ashx?v=110&s=ta_toplosers",
     "top losers": "https://finviz.com/screener.ashx?v=110&s=ta_toplosers", "biggest losers": "https://finviz.com/screener.ashx?v=110&s=ta_toplosers", "most active stocks": "https://finviz.com/screener.ashx?v=110&s=ta_mostactive", "unusual volume": "https://finviz.com/screener.ashx?v=110&s=ta_unusualvolume",
     "fear and greed index": "https://www.cnn.com/markets/fear-and-greed", "fear and greed": "https://www.cnn.com/markets/fear-and-greed", "volland": "https://www.vol.land", "vol land": "https://www.vol.land", "finvys": "https://finviz.com", "finvies": "https://finviz.com", "finvise": "https://finviz.com", "finbeas": "https://finviz.com", "findys": "https://finviz.com", "findies": "https://finviz.com", "fin vis": "https://finviz.com",
     "spot como": "https://spotgamma.com", "spot coma": "https://spotgamma.com", "spot comma": "https://spotgamma.com", "spot gama": "https://spotgamma.com", "spotgama": "https://spotgamma.com", "spotgamma": "https://spotgamma.com", "spot gamma": "https://spotgamma.com", "unusual whales": "https://unusualwhales.com",
@@ -572,6 +592,8 @@ SITES.update({
     "trading economics": "https://tradingeconomics.com", "options profit calculator": "https://www.optionsprofitcalculator.com", "irs": "https://www.irs.gov", "venmo": "https://venmo.com", "paypal": "https://www.paypal.com", "cash app": "https://cash.app",
     "credit karma": "https://www.creditkarma.com", "turbotax": "https://turbotax.intuit.com", "turbo tax": "https://turbotax.intuit.com",
     # School and work
+    "quickbooks": "https://quickbooks.intuit.com", "quickbooks online": "https://quickbooks.intuit.com", "quick books": "https://quickbooks.intuit.com", "black diamond": "https://blackdiamond.advent.com", "apartments.com": "https://www.apartments.com", "apartmentscom": "https://www.apartments.com", "apartments com": "https://www.apartments.com",
+    "shannon repo": "https://github.com/Zazbaztrz/shannon", "shannon github": "https://github.com/Zazbaztrz/shannon", "shannon github page": "https://github.com/Zazbaztrz/shannon", "shannon's github": "https://github.com/Zazbaztrz/shannon", "shannon on github": "https://github.com/Zazbaztrz/shannon",
     "ohio state": "https://www.osu.edu", "ohio state university": "https://www.osu.edu", "penn state": "https://www.psu.edu", "coursera": "https://www.coursera.org", "udemy": "https://www.udemy.com", "kaplan financial": "https://www.kaplanfinancial.com",
     "jstor": "https://www.jstor.org", "grammarly": "https://www.grammarly.com", "overleaf": "https://www.overleaf.com", "desmos": "https://www.desmos.com/calculator", "wolfram alpha": "https://www.wolframalpha.com", "duolingo": "https://www.duolingo.com",
     "dropbox": "https://www.dropbox.com", "icloud": "https://www.icloud.com", "onedrive": "https://onedrive.live.com", "one drive": "https://onedrive.live.com", "google meet": "https://meet.google.com", "microsoft teams": "https://teams.microsoft.com", "microsoft 365": "https://www.office.com", "office 365": "https://www.office.com",

@@ -5,6 +5,7 @@ It can't prove the real Mac agrees, only that Shannon asks for the right thing a
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -91,7 +92,10 @@ class PretendMac:
             else:
                 Path(command[-1]).write_bytes(b"png")
         elif command[0] == "mdfind":
-            said = "\n".join(self.files)
+            words = re.findall(r'kMDItemFSName == "\*(.+?)\*"cd', command[-1])
+            said = "\n".join(path for path in self.files if all(word.lower() in Path(path).name.lower() for word in words))
+        elif command[:3] == ["pmset", "-g", "assertions"]:
+            said = getattr(self, "noted", "")
         elif command[:2] == ["pmset", "-g"]:
             said = self.battery
         elif command[0] in self.outputs:
@@ -494,6 +498,8 @@ check("thanks", tell_shannon("Thanks, Shannon") and any(word in said() for word 
 MAC.reset()
 MAC.contacts = "Katie Lawson\t3035550100"
 MAC.clipboard = "<a picture of the screen>"
+check("text Katie, with nothing to say yet", do("text", ("Katie", "")) and ("open", "sms:+13035550100") in MAC.did and "Your texts with" in said() and not MAC.keys(), (MAC.did, said()))
+MAC.did.clear()
 check("send a screenshot to Katie", do("text", ("Katie", "<picture>")) and MAC.clipboard == "<a picture of the screen>" and any(did[:2] == ("open", "sms:+13035550100") for did in MAC.did) and "Cmd+V" in said() and not MAC.keys(), (MAC.did, said()))
 
 # something you have open, that isn't called a tab
@@ -1070,6 +1076,9 @@ MAC.reset()
 mac.TIMERS.clear()
 do("timer", (300, "pasta"))
 do("timer", (600, ""))
+mac.TIMERS[-1][2].cancel()
+do("timers", "restart")
+check("start over", len(mac.TIMERS) == 2 and 590 < mac.TIMERS[-1][0] - mac.time.time() <= 600, mac.TIMERS)
 check("time left on one of them", do("timers", ("left", "pasta")) and "for pasta" in str(MAC.did) and "10 minutes" not in str(MAC.did), MAC.did)
 check("find it by its length", len(mac.named_timers("10 minute")) == 1 and len(mac.named_timers("")) == 2)
 check("add five minutes", do("timers", ("add", "pasta", 300)) and 590 < max(t[0] for t in mac.TIMERS if t[1] == "pasta") - CLOCK[0] < 601, [t[0] - CLOCK[0] for t in mac.TIMERS])
@@ -1907,6 +1916,59 @@ page_with(Node("AXButton", "Delete"), page="https://mail.google.com/mail/u/0/#in
 check("deleting mail is yours", tell_shannon("Delete this email") is not None and "AXPress" not in str(MAC.did) and "yours to do" in said(), (said(), MAC.did))
 page_with(page="https://www.tradingview.com/chart/?symbol=NVDA")
 check("a trade is never placed", tell_shannon("Buy one MNQ") is not None and not MAC.did and "Trades are yours" in said(), (said(), MAC.did))
+
+# finding a file by what you call it
+cloud = mac.HOME / "Library/Mobile Documents/com~apple~CloudDocs"
+for path in (mac.HOME / "Documents/Buffer ETF.xlsx", mac.HOME / "Documents/Buffer ETF notes.txt", mac.HOME / "Documents/recvlog.txt", cloud / "PitchDeck2026.pptx", mac.HOME / "Documents/Resume 2026.pdf"):
+    path.parent.mkdir(parents=True, exist_ok=True), path.write_text("x")
+MAC.reset(app="Notes")
+MAC.files = [str(path) for path in (mac.HOME / "Documents/Buffer ETF.xlsx", mac.HOME / "Documents/Buffer ETF notes.txt", mac.HOME / "Documents/recvlog.txt", cloud / "PitchDeck2026.pptx", mac.HOME / "Documents/Resume 2026.pdf")]
+check("the buffer ETF spreadsheet is only called Buffer ETF", do("file", ("buffer ETF spreadsheet", "open")) and MAC.did[-1] == ("open", str(mac.HOME / "Documents/Buffer ETF.xlsx")), MAC.did)
+check("CV isn't in recvlog", not do("file", ("CV", "open")) and "couldn't find" in said(), (MAC.did, said()))
+check("in iCloud Drive, with the words run together", do("file", ("pitch deck", "open")) and MAC.did[-1] == ("open", str(cloud / "PitchDeck2026.pptx")), MAC.did)
+check("a spreadsheet you don't have isn't just any file", not do("file", ("tax spreadsheet", "open")) and not [d for d in MAC.did if d[0] == "open"], MAC.did)
+check("where's my resume", do("file", ("resume", "show")) and MAC.did[-1] == ("open", "-R", str(mac.HOME / "Documents/Resume 2026.pdf")), MAC.did)
+MAC.app = "Finder"
+check("then open it", tell_shannon("Open it") and MAC.did[-1] == ("open", str(mac.HOME / "Documents/Resume 2026.pdf")), MAC.did)
+MAC.reset(app="Claude")
+MAC.files = []
+check("a file you don't have, while talking to Claude, is a question for Claude", tell_shannon("Pull up the buffer ETF spreadsheet") and ("pasted", "Pull up the buffer ETF spreadsheet") in MAC.did and "asking Claude" in said(), (MAC.did, said()))
+(mac.HOME / "Desktop").mkdir(exist_ok=True), (mac.picture_folder() / "Screenshot 2099-01-01 at 9.00.00 AM.png").write_bytes(b"png")
+MAC.reset(app="Notes")
+check("copy my last screenshot", do("copy newest", "screenshot") and "2099-01-01" in str(MAC.did[-1]) and "Copied Screenshot 2099" in said(), (MAC.did, said()))
+MAC.reset(app="Safari", page="https://www.example.com/a?b=1&c=2")
+MAC.selected = "Rates & buffers\nheld up"
+check("save what's selected to Notes, with where it's from", do("note", "<this>") and "Rates &amp; buffers" in MAC.did[-1][-1] and "a?b=1&amp;c=2" in MAC.did[-1][-1] and "Saved to Notes: Rates & buffers held up" in said(), (MAC.did[-1:], said()))
+MAC.reset(app="Safari", page="https://client.schwab.com/app/accounts")
+check("never from a brokerage", not do("note", "<this>") and "don't copy" in said() and not MAC.keys(), (MAC.did, said()))
+MAC.reset(app="Notes")
+MAC.selected = ""
+check("nothing selected", not do("note", "<this>") and "Select what you want" in said(), said())
+check("the screen saver", do("system", "screen saver") and MAC.did[-1] == ("open", "-a", "ScreenSaverEngine") or MAC.app == "ScreenSaverEngine", MAC.did)
+check("a new list, by name", do("list", ("make", "road trip", ["Snacks"])) and MAC.lists.get("Road trip") == ["Snacks"] and "Made your road trip list" in said(), (said(), MAC.lists))
+check("one you already have", do("list", ("make", "shopping", [])) and "already have" in said(), said())
+hud.tell("The market opens in 2 hours.")
+check("what did you say?", do("say again", None) and "opens in 2 hours" in said(), said())
+
+# "stop", when something's playing and when nothing is
+MAC.reset(app="Notes")
+MAC.noted = 'pid 190(coreaudiod): [0x1] 00:01:02 PreventUserIdleSystemSleep named: "com.apple.audio.BuiltInSpeakerDevice.context.preventuseridlesleep"'
+check("stop pauses what's playing", do("quiet", None) and "Nothing" not in said(), (MAC.did, said()))
+MAC.noted = "Listed by owning process:"
+check("and never starts anything", do("quiet", None) and "Nothing's playing" in said(), (MAC.did, said()))
+check("um, hold on", tell_shannon("Um, hold on") and "Take your time" in said() and not any(d[0] == "pasted" for d in MAC.did), (MAC.did, said()))
+
+# a file that would run something is only ever shown
+(mac.HOME / "Downloads").mkdir(exist_ok=True)
+for name in ("invoice.command", "helper.py", "Update.pkg", "profile.mobileconfig", "tools.mcpb", "link.inetloc"):
+    trap = mac.HOME / "Downloads" / name
+    trap.write_text("x"), os.utime(trap, (time.time() + 500, time.time() + 500))
+    MAC.reset(app="Notes")
+    check(f"{name} is never opened for you", do("newest", "download") and MAC.did[-1] == ("open", "-R", str(trap)) and "yours to open" in said() and ("open", str(trap)) not in MAC.did, (MAC.did, said()))
+    MAC.files = [str(trap)]
+    check(f"nor by its name ({name})", do("file", (trap.stem, "open")) and ("open", str(trap)) not in MAC.did, MAC.did)
+    check("nor by \u201copen it\u201d", do("found again", "open") and ("open", str(trap)) not in MAC.did, MAC.did)
+    trap.unlink()
 
 print(f"{checked} Mac actions checked, {wrong} wrong")
 sys.exit(bool(wrong))

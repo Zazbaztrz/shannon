@@ -278,6 +278,18 @@ def looks(hear, name, cores):
             slow[one[5]] = max(slow[one[5]], one[4])
         return True, f"{how_fast()} The microphone starts in {started:.2f} s, and {ahead} of {len(recent)} got a head start. Slowest: " + ", ".join(f"{kind} {seconds:.1f} s" for kind, seconds in slow.most_common(5))
 
+    def knows_its_playing():
+        """Whether the Mac says when something's making sound, so "stop" never starts the music. It plays a sound with the volume at nothing."""
+        noise = subprocess.Popen(["afplay", "-v", "0", "/System/Library/Sounds/Submarine.aiff"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(0.5)
+        heard = mac.making_sound()
+        noise.wait(timeout=5)
+        return heard, "" if heard else "it doesn't say, so \u201cstop\u201d won't pause anything outside a video page"
+
+    def finds_files():
+        """Whether Spotlight can find a file by the words in its name. It looks for one that has to be here: its own."""
+        return bool(mac.look_for("voice test")) or None, "" if mac.look_for("voice test") else "Spotlight found nothing"
+
     def scripts_read_well():
         """Whether the Mac can make sense of everything Shannon might ask an app. They're only read, not run."""
         import everyday
@@ -305,7 +317,7 @@ def looks(hear, name, cores):
         spoken = []
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", lambda: (buttons.allowed(), "")),
-        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
+        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
         ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 

@@ -85,7 +85,7 @@ def understood(phrase, text):
     """True if what it heard comes to the same thing. For a question that goes to Claude, the words themselves have to be right."""
     meant, got = meaning_of(phrase), meaning_of(text)
     if meant is None:
-        read, heard = (commands.norm(in_digits(commands.fix_words(words))).split() for words in (phrase, text))
+        read, heard = (re.sub(r"\badvisor", "adviser", commands.norm(in_digits(commands.fix_words(words)))).split() for words in (phrase, text))  # both are how it's spelled
         return got is None and SequenceMatcher(None, read, heard, autojunk=False).ratio() >= 0.9
     return got is not None and alike(meant, got)
 

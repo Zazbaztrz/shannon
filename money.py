@@ -308,6 +308,7 @@ def shares(text):
 HOW_MANY = r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|another|some|more|half(?: of)?(?: (?:my|the|it))?|all(?: of)?(?: (?:my|the))?|a couple(?: of)?|me)"
 A_TRADE = [re.compile(ask, re.I) for ask in (  # these are said to a broker, not to Shannon
     rf"(?:buy|sell|short|long|go (?:long|short)(?: on)?|get (?:long|short)(?: on)?|add|cover|grab|scale (?:in|out)(?: of| to)?|dump)(?: {HOW_MANY})*(?: (?:contracts?|shares?|lots?|micros?|minis?|(?:[\d.,]+ )?(?:calls?|puts?)))?(?: (?:of|on|in|for|more))* (?:the |my )?(?P<n>[\w&.' -]{{1,30}}?)(?: (?:stock|shares?|contracts?|futures|calls?|puts?))?(?: (?:at (?:the )?(?:market|open|close|limit|[\d,.]+)|now|here|right (?:now|here)|market|limit|if .+|when .+|with .+|for me))*",
+    rf"(?P<sure>(?:buy|sell|short|grab|add|cover|trim|close|scale out of|scale into)(?: me)? {HOW_MANY}(?: more)? (?:shares?|contracts?|lots?|calls?|puts?|micros?|minis?)(?: (?:of|on) (?:it|this|that|this one))?(?: (?:now|here|right (?:now|here)|at (?:the )?(?:market|open|close|limit|[\d,.]+)|please))*)",
     r"(?P<sure>(?:flatten|liquidate)(?: (?:everything|me|it|out|now|all|this|my .+|the .+))*|(?:go|get|be|flip|stay) (?:long|short)(?: (?:here|now|right (?:here|now)|from here|at (?:the )?\w+))*|(?:get|take) me (?:out(?: of (?:this|it|the trade|my .+|everything))?|flat)(?: now)?|go flat|"
     r"(?:close|exit|cut|trim|reverse|cancel|kill|sell|dump|cover|get out of|get rid of)(?: (?:out|all|half))*(?: of)?(?: (?:my|the|this|that|all my|all the|these|those|every|any|all))* (?:open |working |pending )?(?:positions?|trades?|orders?|longs?|shorts?|contracts?|runners?)(?: (?:now|here|at (?:the )?(?:market|open|close)|on \w+))*|"
     r"(?:take|lock in|book)(?: (?:some|my|the|half|partial))* ?(?:profits?|gains?|partials?)(?: (?:here|now|at [\d,.]+|on (?:this|half)))*|(?:sell|dump|cover|short)(?: (?:it|this|everything|half|all of it|half of it|some|the rest|here|now|the (?:rip|top|open|close)))+|buy(?: (?:the dip|the open|the close|here|more|some more|the breakout|the pullback|at (?:the )?market))+(?: now| here)?|"
@@ -333,7 +334,7 @@ def a_trade(text, one_market, on_a_chart=False):
         if name and re.match(r"(?:add|cover|grab|dump|long|short)\b", said, re.I) and not re.search(r"\b(?:contracts?|shares?|lots?|calls?|puts?|micros?|minis?)\b", said, re.I) and not (re.match(r"(?:long|short)\b", said, re.I) and one_market(name)):
             continue  # "add VWAP" is an indicator
         symbol = name and one_market(name)
-        if found.get("sure") and (on_a_chart or SAID_OUTRIGHT.search(said)) or symbol and (on_a_chart or "!" in symbol or name.isupper() or re.search(r"\b(?:contracts?|shares?|stock|futures|calls?|puts?|micros?|long|short)\b", said, re.I)):
+        if found.get("sure") and (on_a_chart or SAID_OUTRIGHT.search(said) and not re.match(r"add\b", said, re.I)) or symbol and (on_a_chart or "!" in symbol or name.isupper() or re.search(r"\b(?:contracts?|shares?|stock|futures|calls?|puts?|micros?|long|short)\b", said, re.I)):
             return "Trades are yours to place. I never touch your broker, so nothing was bought, sold or changed."
     return None
 

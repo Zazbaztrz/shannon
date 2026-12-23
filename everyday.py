@@ -84,19 +84,7 @@ def split_time(text):
     return rest, found, False
 
 
-def clock_right(text):
-    """"At 9.25", "at 9, 30", "at 9 30" and "at 930" are all ways "at 9:30" gets written down."""
-    def past(t):
-        hour = controls.HOURS.get((t["h"] or "").lower()) or int(t["h"]) if t["h"].isdigit() or t["h"].lower() in controls.HOURS else 0
-        minutes = {"quarter": 15, "half": 30}.get(re.sub(r"^a ", "", t["m"].lower())) or controls.number(t["m"])
-        if not hour or not minutes or minutes >= 60:
-            return t.group()
-        before = re.match(r"to|till?|before|of", t["w"], re.I)
-        hour, minutes = (hour - 2) % 12 + 1 if before else hour, 60 - minutes if before else minutes
-        return f"{t['a']} {hour}:{int(minutes):02}"
-
-    text = re.sub(rf"\b(?P<a>at|by|around) (?P<m>(?:a )?quarter|half|{controls.NUMBER})(?: minutes?)? (?P<w>past|after|to|till|til|before|of) (?P<h>\d{{1,2}}|{'|'.join(controls.HOURS)})\b", past, text, flags=re.I)  # "at a quarter past nine"
-    return re.sub(r"\b(?P<a>at|by|around) (?P<h>1[0-2]|\d)(?:[.,:] ?| )?(?P<m>[0-5]\d)\b(?! (?:minutes?|seconds?|percent|dollars|times|points))", lambda t: f"{t['a']} {t['h']}:{t['m']}", text, flags=re.I)
+clock_right = controls.clock_right
 
 
 ROUND_THE_BELL = re.compile(  # "5 minutes before the close", "when the market opens tomorrow"
@@ -227,6 +215,10 @@ def items_in(said, which):
 def lists(text):
     """("list", (how, which list, what)): the lists in the Reminders app."""
     in_claude = controls.CLAUDE_APP.search(controls.FRONT["app"])
+    match = None if in_claude else full(r"(?:(?:can|could|will) you |please )*(?:make|create|start|add|set up)(?: me)?(?: up)? (?:a |an |another )?(?:new )?(?:(?:to[\s-]?do |reminders? |check)?list (?:called|named) (?:my |the )?(?P<a>[\w' \-]{2,30}?)|(?P<b>grocery|groceries|shopping|packing|christmas|gift|wish|reading|movie|watch|bucket|chores?|errands?|homework|study|party|camping|golf|work)(?: |-)?list)(?: (?:in|on) (?:my )?reminders)?(?: with (?P<i>\S.*?))?(?: (?:on|in) it)?(?: (?:please|for me))*", text)
+    if match:
+        which = (match["a"] or match["b"]).lower()
+        return "list", ("make", re.sub(r" list$", "", which), items_in(controls.spelled_right(match["i"]), which) if match["i"] else [])
     match = full(rf"(?:(?:can|could|will) you |please |also |and |i need (?:you )?to )*(?:add|put|throw|stick|toss|jot|write|include|pop)(?: down)? (?P<i>\S.*?) (?:to|on|onto|in|into|down on) (?:{A_LIST}|(?:my |the )?(?P<r>reminders|to[\s-]?dos?|tasks|groceries)(?: app)?)(?: (?:please|for me|too|as well|real quick))*", text)
     if match and not full(THEM, match["i"]) and len(match["i"].split()) <= 25 and not (in_claude and not IN_REMINDERS.search(match["l"] or match["r"])):
         which = (match["l"] or match["r"]).lower()
@@ -355,7 +347,7 @@ def events(text, now=None):
     if not match or full(THEM, match["t"]) or re.search(r"\b(?:every|each|weekly|daily|invite|with everyone|find (?:a )?time|free|available|zoom link)\b", text, re.I):
         return None
     now = now or datetime.now().replace(microsecond=0)
-    said = " ".join(part.strip(" ,") for part in (match["t"], match["r"]) if part.strip(" ,"))
+    said = controls.clock_right(" ".join(part.strip(" ,") for part in (match["t"], match["r"]) if part.strip(" ,")))
     length = re.search(rf"\s+for (?P<n>{controls.LENGTH})\b", said, re.I)
     minutes = 60
     long = re.match(rf"(?:a |an |the )?(?P<n>{controls.LENGTH})(?:[\s-]long)? (?=(?:\w+ )?(?:{MEETS})\b)", said, re.I)
@@ -372,7 +364,9 @@ def events(text, now=None):
         if first and last:
             minutes = round(((last - first).total_seconds() / 60) % 720) or 60
         said = f"{said[: span.start()]} at {start}{' ' + half if half else ''}{said[span.end():]}"
-    times, what = controls.when_and_what(said)
+    lunch = re.search(r"\b(?:at|from|around|by) (?:\d|noon|midnight|\w+ (?:thirty|fifteen|o'?clock))", said, re.I) and re.search(r"\blunch\b(?! ?time)", said, re.I)
+    times, what = controls.when_and_what(re.sub(r"\blunch\b", "lunchh", said, flags=re.I) if lunch else said)  # "lunch at 12:30": lunch is what, not when
+    what = re.sub(r"\blunchh\b", "lunch", what) if lunch else what or ("lunch" if (times or {}).get("named", "").lower().startswith("lunch") else what)
     when = controls.moment(times, now) if times else None
     what = re.sub(r"^(?:a|an|the|my|to|for)\s+|\s+(?:on|at|for|from|to)$", "", what.strip(" ,."), flags=re.I)
     if not when and what and controls.FRONT["app"] and len(what.split()) <= 8 and re.search(rf"\b(?:{MEETS})\b.*\bwith (?:[A-Z]|my |the )", what) and not re.match(r"(?:add|put)\b", text, re.I):  # "schedule a meeting with Keith": you pick when
@@ -407,6 +401,8 @@ def worked_on(text):
     if not match:
         return None
     kind = (match["k"] or "file").lower()
+    if kind == "thing" and not re.search(r"\b(?:work|edit|writ|open|sav|made|creat)", text, re.I):  # "go back to the last thing" is wherever you just were
+        return "tab", ("back", [], None)
     return "recent", (kind, (match["d"] or "").lower())
 
 
@@ -579,7 +575,11 @@ def small_things(text, apps):
         return ("open in", name) if name else None
     if full(rf"(?:(?:can you |could you |please )*(?:open|show|pull up|bring up|check|let me see|see|look at|go to|take me to)(?: me)?(?: up)? )(?:my |the )?(?:calendar|schedule|agenda)(?: (?:for |on |from )?(?:the )?(?:{right_now.WHEN}|(?:(?:rest of )?(?:the |this |next ))?(?:day|week|month|weekend|year)|{'|'.join(controls.MONTHS)}))+", text):
         return ("app", "Calendar") if apps("calendar") else None
-    if full(r"(?:open|show|pull up|find|see|let me see|go to|check|where are)(?: me)?(?: up)? (?:all )?(?:my |the )?(?:recent |latest |new )?downloads(?: (?:from|for) .{2,20})?", text):
+    if full(r"(?:start|turn on|run|show|open|activate)(?: up)? (?:the |my )?screen ?saver", text):
+        return "system", "screen saver"
+    if full(r"(?:open|turn on|start|launch|pull up|use)(?: up)? (?:my |the )?(?:camera|web ?cam)(?: app)?|(?:take|snap) (?:a |my )?(?:selfie|photo of me|picture of me|(?:photo|picture) with (?:my|the) (?:camera|web ?cam))", text):
+        return ("app", "Photo Booth") if apps("photo booth") else None
+    if full(r"(?:open|show|pull up|find|see|let me see|go to|check|where are)(?: me)?(?: up)? (?:all )?(?:my |the )?(?:recent |latest |new )?downloads(?: folder)?(?: (?:from|for) .{2,20})?", text):
         return "folder", "Downloads"
     if full(r"(?:(?:turn|switch) (?:on|off) (?:the |my )?(?:low power|battery saver|power saving)(?: mode)?|(?:turn|switch) (?:the |my )?(?:low power|battery saver|power saving)(?: mode)? (?:on|off)|(?:low power|battery saver) mode(?: (?:on|off))?)", text):
         return "settings", "com.apple.Battery-Settings.extension"
@@ -624,7 +624,7 @@ def this_mac(text):
         return "answer", ("dark", "")
     if full(r"how long (?:has|have) (?:my|this|the) (?:mac|computer|laptop) been (?:on|up|running|awake)|when did (?:i|my (?:mac|computer|laptop)) last (?:restart|reboot|turn on)(?: (?:my|the|this) (?:mac|computer|laptop))?|(?:what(?:'s| is) )?(?:my |the )?(?:computer(?:'s)? |mac(?:'s)? )?uptime", text):
         return "answer", ("uptime", "")
-    if full(r"what(?:'s| is) (?:my|this) (?:mac|computer|laptop)(?:'s)? (?:name|called)|what(?:'s| is) the name of (?:my|this) (?:mac|computer|laptop)|what (?:version of )?(?:mac ?os|software|os|operating system)(?: version)? (?:am i|is this|is my (?:mac|computer)|do i have)(?: (?:on|running|using))*|what (?:kind of )?(?:mac|computer) (?:is this|do i have)", text):
+    if full(r"what(?:'s| is) (?:my|this) (?:mac|computer|laptop)(?:'s)? (?:name|called)|what(?:'s| is) the name of (?:my|this) (?:mac|computer|laptop)|(?:what|which) (?:version of )?(?:mac ?os|software|os|operating system)(?: version)? (?:am i|is this|is my (?:mac|computer)|do i have|does (?:this|my mac|my computer) have)(?: (?:on|running|using|mac|computer))*|(?:what|which) (?:mac ?os )?version (?:am i on|is this|do i have|of mac ?os do i have)|what (?:kind of )?(?:mac|computer) (?:is this|do i have)", text):
         return "answer", ("about", "")
     if full(r"(?:(?:check for|are there|is there|do i have|any|install|open)(?: any| an| a)? ?(?:(?:software|system|mac ?os|mac|computer) updates?(?: (?:for|on) (?:my|this) (?:mac|computer|laptop))?|updates? (?:for|on) (?:my|this) (?:mac|computer|laptop))(?: available)?|(?:does|do) my (?:mac|computer) need (?:an |to be )?updat(?:e|ed)|(?:update|upgrade) (?:my|this) (?:mac|computer|laptop)|is my (?:mac|computer|laptop) up to date)", text):
         return "settings", "com.apple.Software-Update-Settings.extension"
@@ -732,6 +732,13 @@ def reminders_list(what):
     name, new = which_list(said, [line.strip() for line in found.splitlines() if line.strip()])
     called = f"your {re.sub(r's$|ies$', lambda m: 'y' if m.group() == 'ies' else '', name.lower())} list" if name and not name.lower().endswith("list") else f"your {name.lower()}" if name else "your list"
     called = "your to-do list" if not name or re.match(r"to[\s-]?do|task|reminder", name, re.I) else called
+    if how == "make":
+        if not new and not things:
+            tell(f"You already have {called} in Reminders.")
+            return True
+        worked, where, _ = mac.run(ADD, name, *things)
+        tell(f"{'Made' if new else 'Added to'} {called} in Reminders{', with ' * new + (': ' * (not new)) + and_all(things) if things else ''}." if worked else NO_LISTS)
+        return worked
     if how == "add":
         worked, where, _ = mac.run(ADD, name, *things)
         tell(f"Added to {where.strip() or name or 'Reminders'}: {and_all(things)}" + ("  (a new list in Reminders)" if worked and new else "") if worked else NO_LISTS)

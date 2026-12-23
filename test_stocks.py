@@ -124,7 +124,7 @@ for text in ("Compare Nvidia and AMD", "Compare Nvidia to AMD", "Compare Nvidia 
     got = ask(text)
     check(text, got, ("two windows", [NVDA, AMD]))
 check("Compare Nvidia and AMD (no chart up)", ask("Compare Nvidia and AMD", "https://www.cnbc.com/", ""), None)
-check("Compare it with QQQ", (ask("Compare it with QQQ") or ("",))[0], "refuse")
+check("Compare it with QQQ", (ask("Compare it with QQQ") or ("",))[0], "two windows")
 for text in ("Next chart", "Go to the next chart"):
     check(text, ask(text), ("tab", ("next", [], None)))
 for text in ("Take the indicators off", "Take off the indicators", "Turn off the indicators", "Remove the indicators"):

@@ -166,6 +166,9 @@ def run_command(kind, target):
         return finish_setup()
     if kind == "define":  # not in the Mac's dictionary? Then it's one for Claude
         return IS_MAC and mac.define(target) or deliver(f"What does \"{target}\" mean?", True, SEND)
+    if kind == "nothing yet":  # "um, hold on"
+        tell("Take your time.", 2)
+        return True
     if kind == "leave it":  # "don't close that"
         tell("Okay, I won't.")
         return True
@@ -533,6 +536,9 @@ def respond(text, args, send):
             note_miss(text, f"{action[0]} didn't work")
             if learned:
                 tell("What I learned didn't work this time, so I'm asking Claude.")
+                return ask_claude(text, send)
+            if action[0] == "file" and controls.CLAUDE_APP.search(controls.FRONT["app"]):
+                tell("No file by that name on this Mac, so I'm asking Claude.")  # it may be something from this chat
                 return ask_claude(text, send)
         elif learned and learned["new"]:
             tell("I learned that one from Claude. Say \u201cno\u201d if it's wrong.", 5)

@@ -141,7 +141,6 @@ next tab
 close the YouTube tab
 close this tab
 close that
-stop
 keep going
 continue
 again
@@ -228,9 +227,7 @@ no
 thank you
 good night
 goodbye
-help
 help me study
-what can you do
 take the derivative of x squared
 write down the equation for call price
 scroll through my emails and find the one from Keith
@@ -331,7 +328,7 @@ VIDEO_PAGES = {  # (the page, what's said): what it means there
     ("youtube.com/shorts/x", "next|next short|next one|next video|swipe up|swipe|go to the next one"): ("media", "next"), ("youtube.com/shorts/x", "previous short|go back to the last one|last one|swipe down|previous video"): ("media", "previous"),
     ("tiktok.com/foryou", "next video|swipe|next one"): ("media", "next"), ("instagram.com/reels/x", "next reel|next one"): ("media", "next"), ("instagram.com/reels/x", "previous reel|last one"): ("media", "previous"),
     ("netflix.com/watch/1", "next episode|play the next episode|go to the next episode"): ("press", ("next episode", "button")),
-    ("nytimes.com/a", "next video|stop|swipe up|start over|next episode"): None,
+    ("nytimes.com/a", "next video|swipe up|start over|next episode"): None,
 }
 NOT_MORE = """what's on my list
 show me the answer
@@ -352,7 +349,6 @@ text size
 message for the client
 send Kyle the memo
 message Kyle about the dashboard
-text Kyle back
 send a message to the team about the outage
 read the messages
 what does Claude think about gold
@@ -472,6 +468,23 @@ def main():
     check("remind me when I get off work at 5 to call my mom", controls.reminders("remind me when I get off work at 5 to call my mom", NOW), ("reminder", ("Call my mom", datetime(2026, 12, 22, 17, 0))))
     check("put this side by side with Notes", controls.control("put this side by side with Notes", apps), ("side by side", ("", "Notes")))
     check("where did I save my resume", controls.control("where did I save my resume", apps), ("file", ("resume", "show")))
+    # NOW is a Tuesday afternoon. A time without a colon, and alarms for getting up
+    for text, name, when in (
+        ("set an alarm for 630 tomorrow morning", "Alarm", (23, 6, 30)), ("set an alarm for 6 30 am", "Alarm", (23, 6, 30)), ("set an alarm for 630 am", "Alarm", (23, 6, 30)), ("set an alarm for tomorrow at 6:30", "Alarm", (23, 6, 30)), ("set an alarm for tomorrow at 6 30", "Alarm", (23, 6, 30)), ("set my alarm for tomorrow at 7", "Alarm", (23, 7, 0)),
+        ("wake me up tomorrow at 6 15", "Wake up", (23, 6, 15)), ("wake me up at 630", "Wake up", (23, 6, 30)), ("set an alarm for Friday at 5 30", "Alarm", (25, 5, 30)), ("set an alarm for tomorrow at 7 pm", "Alarm", (23, 19, 0)), ("set an alarm for ten to nine", "Alarm", (22, 20, 50)), ("set an alarm for quarter to eight", "Alarm", (22, 19, 45)),
+        ("remind me tomorrow at 9 15 to check MNQ", "Check MNQ", (23, 9, 15)), ("remind me at 9 25 to check MNQ", "Check MNQ", (22, 21, 25)), ("remind me to call mom at 1130 tomorrow", "Call mom", (23, 11, 30)), ("remind me at 630 to eat", "Eat", (22, 18, 30)), ("remind me at ten past four to stretch", "Stretch", (22, 16, 10)), ("remind me at five to six to leave", "Leave", (22, 17, 55)),
+        ("set a reminder for 4 15 to check the oven", "Check the oven", (22, 16, 15))):
+        check(text, controls.reminders(text, NOW), ("reminder", (name, datetime(2026, 12, *when))))
+    for text in ("remind me to pay 630 dollars", "remind me to order 12 30 packs", "remind me to run 5 30 minute miles"):
+        check(text, controls.reminders(text, NOW)[1][1], None)
+    for text, wanted in {"at 5 10 minutes later": "at 5 10 minutes later", "at 930": "at 9:30", "at 9.25 pull up MNQ": "at 9:25 pull up MNQ", "for 4 15 dollars": "for 4 15 dollars", "for 20 to 9 people": "for 20 to 9 people", "at 1230": "at 12:30", "at 12 people": "at 12 people", "$6 30 am": "$6 30 am"}.items():
+        check(text, controls.clock_right(text), wanted)
+    for text, wanted in {"Text mom": ("mom", ""), "Text Kyle back": ("Kyle", ""), "Text my girlfriend": ("girlfriend", ""), "Text Kyle that Katie and I are late": ("Kyle", "Katie and I are late")}.items():
+        check(text, controls.control(text, lambda name: None), ("text", wanted))
+    for text in ("Text Kyle and Katie that lunch is at noon", "Text mom and dad that I landed", "Text me", "Text it"):
+        check(text, controls.control(text, lambda name: None), None)
+    for text, wanted in {"Set a timer for a minute thirty": ("timer", (90, "")), "Set a timer for two minutes thirty": ("timer", (150, "")), "Restart the timer": ("timers", "restart"), "Resume the timer": ("timers", "resume"), "New note called golf swing": ("note", "Golf swing")}.items():
+        check(text, controls.control(text, lambda name: None), wanted)
     check("set an alarm for 7 a.m.", controls.reminders("set an alarm for 7 a.m.", NOW), ("reminder", ("Alarm", datetime(2026, 12, 23, 7))))
     check("wake me up at 6:30", controls.reminders("wake me up at 6:30", NOW), ("reminder", ("Wake up", datetime(2026, 12, 23, 6, 30))))
     for text, wanted in ABOUT.items():

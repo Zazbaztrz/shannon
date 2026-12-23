@@ -1,5 +1,6 @@
 """Checks the everyday things: later, lists, calls, new documents, events and what you were working on. Run: python3 test_everyday.py"""
 
+import os
 import sys
 import tempfile
 from datetime import datetime, timedelta
@@ -14,6 +15,7 @@ import right_now
 lessons.FILE = Path(tempfile.mkdtemp()) / "my_lessons.json"  # yours is left alone
 commands.CAN_CLOSE = commands.CAN_SWITCH = commands.CAN_CLICK = commands.CAN_CONTROL = True
 APPS = ("Safari", "Notes", "Claude", "Google Chrome", "Messages", "Calendar", "Reminders", "Numbers", "Pages", "Keynote", "TextEdit", "Freeform", "Stickies", "Discord", "Weather", "Phone")
+REAL_APPS = commands.installed_apps
 commands.installed_apps = lambda: {name.lower(): name for name in APPS}
 PAGES = {"news": ("com.apple.Safari", "https://www.nytimes.com/a"), "chart": ("com.apple.Safari", "https://www.tradingview.com/chart/?symbol=NVDA"), "claude": ("com.anthropic.claudefordesktop", ""), "notes": ("com.apple.Notes", "")}
 NOW = datetime(2026, 12, 22, 14, 30)  # a Tuesday afternoon
@@ -359,6 +361,147 @@ for text in ("Compare Apple and Samsung", "Compare IRA and HSA", "Split the chec
 for text, words in {"Go back to my practice test": ["practice", "test"], "Pull up my sales dashboard": ["sales", "dashboard"], "Open that article about Nvidia I was reading": ["nvidia"], "Go to the practice test": None, "Find my phone": None, "Go back to sleep": None, "Go back to the part about gamma": None, "Go back to my essay and fix the intro": None, "Go back to the beginning": None, "Show me the math": None}.items():
     fresh()
     check(f"{text} (a tab you have open?)", commands.maybe_open(text), words)
+
+PAGES.setdefault("notes", ("com.apple.Notes", "")), PAGES.setdefault("texts", ("com.apple.MobileSMS", "")), PAGES.setdefault("finder", ("com.apple.finder", "")), PAGES.setdefault("inbox", ("com.apple.Safari", "https://mail.google.com/mail/u/0/#inbox"))
+for text, wanted in {
+        "Show me my downloads folder": ("folder", "Downloads"), "Copy my last screenshot": ("copy newest", "screenshot"), "Screenshot and copy it": ("screenshot", "clipboard"), "Search my Mac for memo": ("file", ("memo", "show")), "Search my computer for viruses": None,
+        "Pull up the buffer ETF spreadsheet": ("file", ("buffer ETF spreadsheet", "open")), "Open the Q3 earnings PDF": ("file", ("Q3 earnings PDF", "open")), "Open the first PDF": None, "Open the memo": None,
+        "Send Claude a screenshot": ("look", "look at my screen"), "Show Claude my screen": ("look", "look at my screen"), "Switch to my AirPods": ("settings", "com.apple.Sound-Settings.extension"), "Change my wallpaper": ("settings", "com.apple.Wallpaper-Settings.extension"), "Change the background to blue": None,
+        "Start the screen saver": ("system", "screen saver"), "Put it to sleep": ("system", "sleep"), "I want to go to sleep": None, "Which version of macOS is this": ("answer", ("about", "")), "Say that again": ("say again", None), "What did you say?": ("say again", None), "Help": ("help", None), "What can you do?": ("help", None),
+        "Make a new folder": ("key", "new folder"), "Write this down": ("note", ""), "Note to self": ("note", ""), "Save this to my notes": ("note", "<this>"), "Put this article in my notes": ("note", "<this>"), "Make a note of this": ("note", "<this>"), "Take a note of what they said": None,
+        "Send a text to mom": ("text", ("mom", "")), "Send Katie a message": ("text", ("Katie", "")), "Send her a text": None, "Send Kyle the memo": None, "Send it": None,
+        "Snooze": ("timer", (540, "Snooze is over")), "Snooze for five minutes": ("timer", (300, "Snooze is over")), "Start a pomodoro": ("timer", (1500, "Pomodoro")), "How do I get home?": ("url", "https://www.google.com/maps/dir/?api=1&destination=home"), "How long to get home?": ("url", "https://www.google.com/maps/dir/?api=1&destination=home"),
+        "What's the surf like?": ("url", "https://www.google.com/search?q=surf+report+near+me"), "Surf report for Virginia Beach": ("url", "https://www.google.com/search?q=surf+report+in+Virginia+Beach"), "What are waves": None,
+        "Make a list called packing": ("list", ("make", "packing", [])), "Create a grocery list": ("list", ("make", "grocery", [])), "Start a shopping list with milk and eggs": ("list", ("make", "shopping", ["Milk", "Eggs"])), "Make a list of the best ETFs": None}.items():
+    does(text, wanted, "notes")
+for text, wanted in {"Go to reddit.com slash r slash golf": "https://reddit.com/r/golf", "Go to r slash golf": "https://reddit.com/r/golf", "Pull up the golf subreddit": "https://reddit.com/r/golf", "Go to the wall street bets subreddit on Reddit": "https://reddit.com/r/wallstreetbets", "Open github.com slash anthropics": "https://github.com/anthropics",
+                     "Go to localhost colon 3000": "http://localhost:3000", "Open local host 8,080 slash admin": "http://localhost:8080/admin", "Go to example dot org slash about": "https://example.org/about", "Open watch later": "https://www.youtube.com/playlist?list=WL", "Go to Bose": "https://www.bose.com"}.items():
+    does(text, ("url", wanted), "news"), does(text, ("url", wanted), "claude")
+for text, wanted in {"Open my history": ("browser", "history"), "Show my bookmarks": ("browser", "bookmarks"), "Open my reading list": ("browser", "show reading list"), "What is a slash command": None, "Type reddit.com slash r slash golf": ("type", "reddit.com/r/golf")}.items():
+    does(text, wanted, "news")
+for text, wanted in {"Send it": "Return", "Okay, go ahead and send it": "Return", "Send": "Return"}.items():
+    fresh("texts")
+    got = commands.parse(text)
+    check(f"{text}  (a text is ready)", bool(got) and got[0] == "refuse" and wanted in got[1], True)
+does("Don't send it", ("leave it", None), "texts"), does("Make a new folder", None, "news")
+does("Make a new folder", ("key", "new folder"), "finder"), does("Snooze", ("press", ("snooze", "button")), "inbox"), does("Take me home", ("url", "https://www.google.com/maps/dir/?api=1&destination=home"), "notes"), does("Take me home", None, "news")
+for text in ("Write this down", "Save this to my notes", "Send a text to mom", "Create a grocery list", "Make a list called packing", "Say that again please", "What can you do?", "Help", "Put it to sleep", "Change my wallpaper", "Send it", "Take me home", "What's the surf like?"):
+    fresh("claude")
+    got = commands.parse(text)
+    check(f"{text}  (talking to Claude)", got if got and got[0] != "read" else None, None)
+does("Pull up the buffer ETF spreadsheet", ("file", ("buffer ETF spreadsheet", "open")), "claude")  # voice.py asks Claude when there's no such file
+for text, answers in {"Flip a coin": {"Heads.", "Tails."}, "Heads or tails": {"Heads.", "Tails."}, "Roll a die": {f"{n}." for n in range(1, 7)}, "Pick a number between three and five": {"3.", "4.", "5."}, "Give me a random number": {f"{n}." for n in range(1, 11)}, "Roll two dice": {f"{a} and {b}." for a in range(1, 7) for b in range(1, 7)}}.items():
+    fresh("notes")
+    got = commands.parse(text)
+    check(f"{text}  (by chance)", bool(got) and got[0] == "answer" and got[1][0] == "say" and got[1][1] in answers, True)
+fresh("notes")
+controls.FOUND.update(path="/Users/you/Documents/Resume.pdf", when=everyday.controls.time.time())
+for text, wanted in {"Open it": ("found again", "open"), "Pull it up": ("found again", "open"), "Show me it in Finder": ("found again", "show"), "Open that file": ("found again", "open")}.items():
+    does(text, wanted, "finder")
+controls.FOUND.update(path="", when=0.0)
+does("Open it", None, "finder")
+
+# how far back you want to see, on a chart of Nvidia and from anywhere else
+commands.LAST.clear()
+CHART = "https://www.tradingview.com/chart/?symbol="
+
+
+def on_a_chart(text, wanted, where="chart"):
+    fresh(where)
+    if where == "chart":
+        commands.remember(("url", PAGES["chart"][1]))
+    got = commands.parse(commands.fix_words(text))
+    check(f"{text}  (in {where})", got and (got[0], got[1] if isinstance(got[1], list) else got[1].replace(CHART, "") if got[0] == "url" else got[1][:14]), wanted)
+
+
+for text, wanted in {
+        "Show me the last five years": "NVDA&interval=W", "Show me the past year": "NVDA&interval=D", "Show me year to date": "NVDA&interval=D", "Show me the last month": "NVDA&interval=60", "Show me this week": "NVDA&interval=30", "Show me just today": "NVDA&interval=5", "Zoom out to five years": "NVDA&interval=W",
+        "Go back to 2008": "NVDA&interval=M", "Show me the whole history": "NVDA&interval=M", "Show me the one year chart": "NVDA&interval=D", "Make it a five year": "NVDA&interval=W", "How has Nvidia done this year?": "NVDA&interval=D", "Show me Apple over the last ten years": "AAPL&interval=M", "Show me the ten year chart": "TVC%3AUS10Y",
+        "Pull up the 5 year": "TVC%3AUS05Y", "What's the yield on the 10 year?": "TVC%3AUS10Y"}.items():
+    on_a_chart(text, ("url", wanted))
+for where in ("news", "claude"):
+    for text, wanted in {"Show me a five year chart of Nvidia": "NVDA&interval=W", "Pull up Tesla for the past month": "TSLA&interval=60", "Show me gold since 2008": "TVC%3AGOLD&interval=M", "Pull up a chart of the ten year": "TVC%3AUS10Y", "Pull up the 5 year": "TVC%3AUS05Y"}.items():
+        on_a_chart(text, ("url", wanted), where)
+    for text in ("Show me our revenue over the last year", "Show me the last five years of returns", "Show me what we did today", "How has Nvidia done this year?", "Show me the last five years", "Show me my spending this month"):
+        on_a_chart(text, None, where)
+for text in ("Compare it to the S&P", "Put the S&P next to it", "Compare this with the S&P"):
+    on_a_chart(text, ("two windows", [CHART + "NVDA", CHART + "SP%3ASPX"]))
+for text in ("Log scale", "Turn on extended hours", "Add this to my watchlist", "Next ticker", "Show me it in percent change"):
+    fresh("chart"), commands.remember(("url", PAGES["chart"][1]))
+    got = commands.parse(text)
+    check(f"{text}  (yours to press)", bool(got) and got[0] == "refuse" and "TradingView" in got[1], True)
+for text in ("Buy 10 shares", "Buy a call", "Sell two contracts", "Add two contracts", "Grab me 100 more shares at the market"):
+    fresh("chart"), commands.remember(("url", PAGES["chart"][1]))
+    got = commands.parse(text)
+    check(f"{text}  (never)", bool(got) and got[0] == "refuse" and "Trades are yours" in got[1], True)
+for text, wanted in {"Show me the movers": "topgainers", "Show me today's losers": "toplosers", "Find movers near me": "maps/search", "Show me Berkshire's holdings": "13F", "Show me Apple's latest earnings": "Apple+latest+earnings"}.items():
+    fresh("news")
+    got = commands.parse(text)
+    check(f"{text}  (a page for it)", bool(got) and got[0] == "url" and wanted in got[1], True)
+fresh("chart"), commands.remember(("url", PAGES["chart"][1]))
+check("What are the greeks?", commands.parse("What are the greeks?"), ("url", "https://www.barchart.com/stocks/quotes/NVDA/volatility-greeks"))
+does("Show me today's news", ("app", "News")), does("Go to TJ Maxx", ("url", "https://tjmaxx.tjx.com"))
+
+# several at once
+def at_once(text, wanted):
+    fresh("notes")
+    got = commands.parse(commands.fix_words(text))
+    short = [(one[1][0], f"{one[1][1]:%H:%M}") if one[0] == "reminder" and one[1][1] else (one[0], one[1][0]) if one[0] in ("timer", "reminder", "text") else one for one in (got[1] if got and got[0] == "steps" else [got] if got else [])]
+    check(text, short, wanted)
+
+
+for text, wanted in {
+        "Set an alarm for 6 and another for 6:30 tomorrow": [("Alarm", "06:00"), ("Alarm", "06:30")], "Wake me up at 6, 6:15 and 6:30": [("Wake up", "06:00"), ("Wake up", "06:15"), ("Wake up", "06:30")], "Set alarms for 6 and 6:30 AM": [("Alarm", "06:00"), ("Alarm", "06:30")],
+        "Please create an alarm for 5:45 am and an alarm for 6:15 am": [("Alarm", "05:45"), ("Alarm", "06:15")], "Set an alarm for noon and midnight": [("Alarm", "12:00"), ("Alarm", "00:00")],
+        "Set an alarm for 6:30 AM and text Katie good night": [("Alarm", "06:30"), ("text", "Katie")], "Set an alarm for 6:30 AM and open my notes": [("Alarm", "06:30"), ("app", "Notes")],
+        "Remind me to call mom at 5 PM and email Keith at 6 PM": [("Call mom", "17:00"), ("Email Keith", "18:00")], "Remind me at 5 PM to call mom and at 6 PM to email Keith": [("Call mom", "17:00"), ("Email Keith", "18:00")],
+        "Remind me to call mom and email Keith at 6 PM": [("Call mom and email Keith", "18:00")], "Remind me to buy milk and play golf at 5 PM": [("Buy milk and play golf", "17:00")], "Remind me to stretch at 3 PM and set a timer for 20 minutes": [("Stretch", "15:00"), ("timer", 1200)],
+        "Set a timer for 5 minutes and another for 10": [("timer", 300), ("timer", 600)], "Set a 5 minute and a 10 minute timer": [("timer", 300), ("timer", 600)], "Set timers for 5, 10 and 15 minutes": [("timer", 300), ("timer", 600), ("timer", 900)],
+        "Set a timer for 5 minutes and 30 seconds": [("timer", 330)], "Set a timer for an hour and 10 minutes": [("timer", 4200)], "Set a timer for an hour and a half": [("timer", 5400)], "Set a timer for 2 minutes and 5 seconds and another for 10 minutes": [("timer", 125), ("timer", 600)]}.items():
+    at_once(text, wanted)
+
+for where in ("news", "claude"):
+    for text, wanted in {"Pull up Nvidia": "NVDA", "Pull up Micron": "MU", "Bring up Palantir": "PLTR", "Pull up D-Wave": "QBTS", "Pull up Intel": "INTC"}.items():
+        on_a_chart(text, ("url", wanted), where)
+    for text, wanted in {"Pull up Starbucks": "https://www.starbucks.com", "Pull up Home Depot": "https://www.homedepot.com", "Pull up Bank of America": "https://www.bankofamerica.com", "Go to Nvidia": "https://www.google.com/search?q=Nvidia", "Pull up Disney": "https://www.google.com/search?q=Disney"}.items():
+        does(text, ("url", wanted), where)
+
+# newer Macs keep Safari somewhere else, and it's still an app
+somewhere, home = Path(tempfile.mkdtemp()), os.environ.get("HOME", "")
+(somewhere / "Applications" / "Chess.app").mkdir(parents=True)
+os.environ["HOME"] = str(somewhere)
+REAL_APPS.cache_clear()
+check("Safari is always there", {REAL_APPS().get("chess"), REAL_APPS().get("safari")}, {"Chess", "Safari"})
+os.environ["HOME"] = home
+REAL_APPS.cache_clear()
+
+# said to nobody in particular, or under your breath
+for text, wanted in {"Wait": ("nothing yet", None), "Hold on a second": ("nothing yet", None), "Um, let me think": ("nothing yet", None), "Just a minute": ("nothing yet", None), "My bad": ("answer", ("say", "No problem.")), "Yes": None, "No": None, "Okay": None, "Hold on to that thought": None,
+                     "Stop": ("quiet", None), "Shut that off": ("quiet", None), "That's enough": ("quiet", None), "Play it again": ("video", ("restart", None)), "Run it back": ("video", ("restart", None)), "Go back to the last thing": ("tab", ("back", [], None)), "Go back to the last thing I was working on": ("recent", ("thing", "")),
+                     "Turn this shit up": ("volume", ("by", 15)), "Turn the fucking volume down": ("volume", ("by", -15)), "Lock my shit": ("system", "lock"), "Text Kyle that it was fucking awesome": ("text", ("Kyle", "It was fucking awesome")), "Hold on, pull up the VIX": ("url", CHART + "TVC%3AVIX")}.items():
+    does(text, wanted, "notes")
+for text in ("Wait", "Hold on a second", "My bad", "Stop", "That's enough", "Play it again"):
+    does(text, None, "claude")
+    controls.SHOWING = "all"  # Claude just asked you something
+    does(text, ("quiet", None) if text in ("Stop", "That's enough") else ("video", ("restart", None)) if text == "Play it again" else None, "notes")
+    controls.SHOWING = ""
+
+# what those sound like through a microphone
+for text, wanted in {"Cool up the golf subreddit": ("url", "https://reddit.com/r/golf"), "Full up MNQ": ("url", CHART + "CME_MINI%3AMNQ1%21"), "Hold up MNQ": ("url", CHART + "CME_MINI%3AMNQ1%21"), "Pullup Broadcom": ("url", CHART + "AVGO"), "Pull up micron": ("url", CHART + "MU"), "Pull up deep wave": ("url", CHART + "QBTS"),
+                     "Hold up the sign": None, "Pull up recipes": ("url", "https://www.google.com/search?q=recipes"), "Make a list, call Road Trip.": ("list", ("make", "road trip", [])), "then a text to mom.": ("text", ("mom", "")), "Joe Claude, my screen": ("look", "look at my screen")}.items():
+    does(text, wanted, "notes")
+for text, wanted in {"Show me your to date": "NVDA&interval=D"}.items():
+    on_a_chart(text, ("url", wanted))
+on_a_chart("compared to the S&P", ("two windows", [CHART + "NVDA", CHART + "SP%3ASPX"]))
+at_once("Wake me up at six fifteen", [("Wake up", "06:15")]), at_once("Set an alarm for seven oh five PM", [("Alarm", "19:05")])
+fresh("notes")
+check("Roll to dice", (commands.parse(commands.fix_words("Roll to dice.")) or ("",))[0], "answer")
+
+for where in ("news", "claude"):
+    for text, wanted in {"Pull up Lowe's": "https://www.lowes.com", "Pull up Domino's for me": "https://www.dominos.com"}.items():
+        does(text, ("url", wanted), where)
+    for text, wanted in {"Pull up a chart of the Russell2000": "TVC%3ARUT", "Pull up the Russell 2000": "TVC%3ARUT", "Show me the Russell 2000 over the last five years": "TVC%3ARUT&interval=W", "Show me Apple since 2008": "AAPL&interval=M", "Pull up a chart of Booking Holdings": "BKNG"}.items():
+        on_a_chart(text, ("url", wanted), where)
 
 print(f"{checked} everyday things checked, {wrong} wrong")
 sys.exit(bool(wrong))

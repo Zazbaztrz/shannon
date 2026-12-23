@@ -148,6 +148,31 @@ text, _ = hears([(-0.4, "Let me see the end video.")], fits={"Let me see the end
 check("not a search for a video", text == "Let me see Nvidia", text)
 text, _ = hears([(-0.4, "Show me the menu.")], fits={"Show me the menu": -3.0, "Show me Tesla": -30.0})
 check("an ordinary sentence stays the way it is", text == "Show me the menu.", text)
+# big companies that sound like something else: the recording has the last word
+for front in ({"app": "com.apple.Safari", "page": "https://www.example.com/"}, {"app": "com.anthropic.claudefordesktop", "page": ""}):
+    controls.FRONT.update(front)
+    where = front["app"].split(".")[1]
+    for heard, name, near, far in (("Pull up a chart of comments", "Cummins", -12.0, -70.0), ("Show me a chart of insulip", "Insulet", -14.0, -90.0), ("Pull up a chart of them and teabank", "M&T Bank", -18.0, -120.0)):
+        better = heard.replace(heard.split(" of ")[1], name)
+        text, _ = hears([(-0.4, heard + ".")], fits={heard: -8.0, better: near})
+        check(f"{name}, heard as {heard!r} (in {where})", text.rstrip(".") == better, text)
+        text, _ = hears([(-0.4, heard + ".")], fits={heard: -8.0, better: far})
+        check(f"{heard!r} when the recording says so (in {where})", text == heard + ".", text)
+    text, _ = hears([(-0.4, "Show me a chart of copper.")], fits={"Show me a chart of copper": -8.0, "Show me a chart of Cooper": -36.0})
+    check(f"copper stays copper (in {where})", text == "Show me a chart of copper.", text)
+    text, _ = hears([(-0.4, "Show me a chart of the data.")], fits={"Show me a chart of the data": -8.0, "Show me a chart of the Toyota": -9.0, "Show me a chart of Toyota": -9.0})
+    check(f"the data isn't Toyota (in {where})", text == "Show me a chart of the data.", text)
+text, _ = hears([(-0.4, "Every weekday at 9.15, pull up them in queue.")], fits={"Every weekday at 9:15, pull up them in queue": -9.0, "Every weekday at 9.15, pull up them in queue": -9.0, "Every weekday at 9:15, pull up MNQ": -8.0})
+check("something for every day", (commands.parse(text) or ("",))[0] == "every" and commands.parse(text)[1][2].endswith("MNQ"), text)
+text, _ = hears([(-0.4, "Pull up a 15-minute chart of them in queue.")], fits={"Pull up a 15-minute chart of them in queue": -9.0, "Pull up a 15-minute chart of MNQ": -8.0})
+check("a time frame in the middle", text.rstrip(".") == "Pull up a 15-minute chart of MNQ", text)
+controls.FRONT.update(app="com.apple.Safari", page=ON_CHARTS)
+for heard, meant in {
+    "Line parking near the arena.": "Find parking near the arena.", "You know Kyle about the website.": "Email Kyle about the website.", "You know Kyle is great": "You know Kyle is great", "Look for Tetons at the club": "Look for tee times at the club", "Hotels near the Tetons": "Hotels near the Tetons",
+    "Which black school's assumptions break": "Which Black-Scholes assumptions break", "Pictures of black holes": "Pictures of black holes", "How do buffery hairs use options": "How do buffer ETFs use options", "What does the Howie test decide?": "What does the Howey test decide?", "Go to Wiki, PDF, and search for Shannon": "Go to Wikipedia, and search for Shannon",
+    "Pull up four charts, E-ZnQ, crude and gold": "Pull up four charts, ES, NQ, crude and gold", "Pull up a 15-minute chart of a min queue": "Pull up a 15-minute chart of MNQ", "Look at table for four at a steakhouse": "Book a table for four at a steakhouse", "Look at the table for me": "Look at the table for me", "Was Nvidia worth it?": "Was Nvidia worth it?",
+}.items():
+    check(f"{heard} (put right)", commands.fix_words(heard) == meant, commands.fix_words(heard))
 check("two it could be, so neither", not commands.fits_a_chart("nothing", -5, 0.4, 0.05) and commands.fits_a_chart("nothing", -5, 1.4, 0.05))
 check("another chart it knows needs a lot more", not commands.fits_a_chart("another", -14, 9, 0.05) and commands.fits_a_chart("another", -4, 9, 0.05))
 text, model = hears([(-0.1, "Now Nvidia.")], fits={})

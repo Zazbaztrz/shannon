@@ -91,6 +91,9 @@ SUN = {"sunset": "sunset", "sun set": "sunset", "sun go down": "sunset", "sun go
 
 
 def sun_and_tide(text):
+    match = full(rf"{ASK}(?:(?:what(?:'s| is| are)|how(?:'s| is| are)|check|show me|pull up|get me|look up) (?:the )(?:surf|waves|swell)(?: (?:report|forecast|conditions|like|looking|doing|good|size|height))*|(?:(?:what(?:'s| is)|check|show me|pull up|get me|look up) )?(?:the |a |my )?(?:surf|wave|swell) (?:report|forecast|conditions))(?: (?:{WHEN}|here|right now))*(?: {PLACE})?(?: (?:{WHEN}|here|right now))*", text)
+    if match:
+        return google(f"surf report {'in ' + match['p'].strip(' ,.') if match['p'] else 'near me'}")
     match = full(rf"{ASK}(?:(?:when|what time)(?:'s|s| is| are| does| do| will)?|how long (?:until|till|before)|show me|pull up|check|what(?:'s| is| are))(?: (?:the|it|is|next|today's|tonight's|tomorrow's|be))* (?P<w>{'|'.join(sorted(SUN, key=len, reverse=True))})(?: (?:{WHEN}|here|outside))*(?: {PLACE})?(?: (?:{WHEN}|here))*", text)
     if not match:
         return None
@@ -258,7 +261,7 @@ def in_the_news(text):
         if there and there.weekday() < 5 and (4, 0) <= (there.hour, there.minute) < (9, 30) and there.date().isoformat() not in CLOSED:
             return "url", "https://www.tradingview.com/markets/stocks-usa/market-movers-pre-market-gainers/"
         return "url", "https://finviz.com/screener.ashx?v=110&s=ta_topgainers"
-    if full(rf"{ASK}(?:what(?:'s|s| is)(?: all)? (?:going on|happening|new)|what (?:happened|did i miss)|catch me up(?: on what's (?:going on|happening))?|any (?:big )?news) (?:in|around|with) the (?:world|country|news|us|u\.?s\.?|united states|headlines)(?: {WHEN})*|{ASK}(?:what(?:'s|s| is| are)|show me|give me|check|see|pull up)(?: the| today's| the latest| the top| the big| this morning's)* (?:headlines|top stories|world news|news headlines|top news)(?: {WHEN})*|{ASK}(?:catch me up on|what's in) the news(?: {WHEN})*", text):
+    if full(rf"{ASK}(?:what(?:'s|s| is)(?: all)? (?:going on|happening|new)|what (?:happened|did i miss)|catch me up(?: on what's (?:going on|happening))?|any (?:big )?news) (?:in|around|with) the (?:world|country|news|us|u\.?s\.?|united states|headlines)(?: {WHEN})*|{ASK}(?:what(?:'s|s| is| are)|show me|give me|check|see|pull up)(?: the| today's| the latest| the top| the big| this morning's)* (?:headlines|top stories|world news|news headlines|top news)(?: {WHEN})*|{ASK}(?:catch me up on|what's in) the news(?: {WHEN})*|{ASK}(?:show me|give me|check|see|pull up|open|bring up|let me see) (?:today's|this morning's|tonight's|this week's) news(?: {WHEN})*", text):
         return "app", "News"
     if full(rf"{ASK}(?:(?:show me|pull up|what|which|how(?:'s| are| is)|check|see|let me see|give me|open|what(?:'s|s| is| are))(?: (?:the|are|is|all the|today's))* )?(?:(?:leading|best|worst|top|hottest|strongest|weakest|market|stock|s&p) )*(?:sectors?|industries|industry groups?)(?: (?:performance|is|are|doing|looking|up|down|leading|lagging|the most|the best|the worst|most|today|right now|this week|moving|hot|strongest|weakest|best|worst|performing|heat ?map|rotation))*", text) and re.search(r"sector|industr", text, re.I) and not re.search(r"\betf\b|\bin the\b.*sector", text, re.I):
         return "url", "https://finviz.com/groups.ashx?g=sector&v=210&o=-change"

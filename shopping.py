@@ -733,6 +733,8 @@ def named_food(text, found):
 
 def travel(text):
     """Flights, hotels, tickets, cars, homes and tables: each has its own best place to look."""
+    if re.search(r"\bcheck(?:ing|ed)? (?:me |us )?in\b.*\b(?:flight|hotel|airbnb|plane)\b", text, re.I):
+        return None  # that one's booked already
     asked = re.match(rf"^(?:{BUY}|{WANT}|{WHERE}|{COST}|book|reserve|rent|get me on|i need|we need|find|any)(?: me| us)?\s+(?P<q>.+)$", text, re.I)
     ride = RIDE.match(text)
     if ride:

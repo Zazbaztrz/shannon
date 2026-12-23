@@ -541,6 +541,9 @@ def more_about_charts(text):
     """Several charts at once, the one before this, seconds, and what only you can press on TradingView."""
     said = re.sub(r"^(?:now|then|okay|ok|and|so)[\s,]+", "", text.strip(" ,.?!"), flags=re.I)
     on_one = on_charts()
+    back = how_far_back(said)
+    if back:
+        return back
     if re.fullmatch(r"(?:open|launch|visit|(?:go|take me|head)(?: over)? to)(?: up)? (?:the )?bar ?chart(?:\.com|'s)?(?: (?:website|site))?", said, re.I):
         return "url", "https://www.barchart.com"  # "a bar chart" is a kind, and Barchart is a site
     if re.fullmatch(r"(?:(?:go|switch|jump|flip|take me) (?:back )?to|show me|pull up|back to|bring back|open|bring up) (?:the |my )?(?:last|previous|other) chart(?: (?:again|i was on|i had(?: up| open)?|up|back up))*|(?:the )?previous chart|(?:the )?last chart|go back (?:a|one) chart", said, re.I):
@@ -559,7 +562,11 @@ def more_about_charts(text):
         if found and all(found) and len(set(found)) == len(found):
             pages = [chart_url(symbol, LAST.get("frame") if on_one else None) for symbol in found]
             return ("two windows", pages) if together and len(pages) == 2 else ("urls", pages)
+    said = re.sub(r"^compared (?=(?:to|with|against) )", "compare it ", said, flags=re.I) if on_one else said  # "compare it to the S&P", run together
     against = on_one and re.fullmatch(r"(?:(?:can you |let's |please )*compare|(?:put|show me|pull up|give me)) (?:the )?(?P<a>.+?)(?: charts?)? (?:and|to|with|versus|vs\.?|against|next to|beside) (?:the )?(?P<b>.+?)(?: charts?)?", said, re.I)
+    with_this = against and LAST.get("symbol") and [LAST["symbol"] if re.fullmatch(r"(?:it|this|that|these)(?: (?:one|chart|stock))?|what i have up", against[side], re.I) else one_market(against[side]) for side in "ab"]
+    if with_this and LAST["symbol"] in with_this and all(with_this) and with_this[0] != with_this[1]:  # "compare it to the S&P": the one you're on stays on the left
+        return "two windows", [chart_url(symbol, LAST.get("frame")) for symbol in sorted(with_this, key=lambda symbol: symbol != LAST["symbol"])]
     if against and one_market(against["a"]) and one_market(against["b"]) and one_market(against["a"]) != one_market(against["b"]):
         return "two windows", [chart_url(one_market(against[side]), LAST.get("frame")) for side in "ab"]
     seconds = re.fullmatch(rf"(?:(?:go|switch|flip|jump|change|move|drop|take)(?: it| the chart| me)?(?: down| over| back)? to |make it |put it on |show me |pull up |give me |on )?(?:the |a )?(?P<n>1|5|10|15|30|45|one|five|ten|fifteen|thirty|forty[\s-]five)[\s-]seconds?(?: (?:charts?|time ?frame|candles?))?(?: (?:of|for|on) (?P<m>.+))?", said, re.I)
@@ -579,6 +586,12 @@ def more_about_charts(text):
         return "refuse", "I don't press anything on TradingView, so nothing gets traded by accident. On the chart, Command-S saves the layout with your drawings."
     if on_one and OFF_THE_CHART.match(said):
         return "refuse", "I don't press anything on TradingView, so nothing gets traded by accident. Right-click the chart and pick Remove, for the indicators or the drawings."
+    looks = on_one and re.fullmatch(r"(?:(?:turn|switch|put|set|change|make|use|show(?: me)?|give me|toggle|add|enable|disable|go to)(?: (?:it|this|the chart))?(?: (?:on|off|to|in|into|back to))? )?(?:the |a )?(?P<w>(?P<l>log(?:arithmic)?)(?: (?:scale|chart|mode|view))?|(?P<l2>lock|long|love|lab) scale|(?P<p>percent(?:age)?) (?:scale|chart|change|view)|(?P<i>invert(?:ed)?)(?: (?:scale|chart|it|the chart))?|(?P<e>(?:extended|electronic|overnight|after|regular) (?:trading )?(?:hours?|sessions?)|eth|rth))(?: (?:on|off|please|on this(?: chart)?))*", said, re.I)
+    if looks and not re.fullmatch(r"log", said, re.I):
+        key = "Option-L switches the log scale on and off" if looks["l"] or looks["l2"] else "Option-P switches to percent and back" if looks["p"] else "Option-I turns it upside down and back" if looks["i"] else "the switch for extended hours is in the bar under it"
+        return "refuse", f"I don't press anything on TradingView, so nothing gets traded by accident. On the chart, {key}."
+    if on_one and re.fullmatch(r"(?:add|put|save|throw|stick)(?: (?:this|it|that))?(?: (?:one|stock|ticker|symbol|chart|name))? (?:to|on|in|onto|into) (?:my |the )?(?:tradingview )?watch ?list", said, re.I):
+        return "refuse", "I don't press anything on TradingView, so nothing gets traded by accident. On the chart, Option-W adds it to your watchlist."
     by_hand = on_one and NOT_BY_HAND.match(said)
     if by_hand:
         key = "double-click a candle to change the colors" if by_hand["k"] and re.search(r"\b(?:colou?r|green|red|blue|white|black)\b", said, re.I) else "Option-T draws a trend line" if by_hand["t"] else "Option-H draws a line at a price" if by_hand["h"] else "Option-F draws the levels" if by_hand["f"] else "Option-A sets an alert" if by_hand["a"] else "Option-R resets the chart" if by_hand["r"] else "the chart types are in the bar along the top" if by_hand["k"] else f"press / and type {by_hand['w'].strip()}"
@@ -595,6 +608,8 @@ def on_the_chart(text):
     """While you're looking at a chart: "what about Apple", "back to the five minute", "bump it to the fifteen", "how about silver"."""
     if not on_charts() or controls.CLAUDE_APP.search(controls.FRONT["app"]) or len(text.split()) > (14 if re.search(r"\b(?:ratio|spread)\b", text, re.I) else 10) or re.search(r"\b(?:one|a|1) (?:minute|min|sec|second) please$|^(?:just|wait|give me|hold on) (?:a|one|1) (?:min|sec)", text, re.I):
         return None
+    if re.fullmatch(r"(?:(?:go|skip|move|switch|jump)(?: on)? to |show me |pull up )?(?:the )?(?:next|previous) (?:ticker|symbol|stock|name|one (?:on|in) (?:my|the) (?:watch ?)?list)(?: (?:on|in) (?:my|the) (?:watch ?)?list)?", text.strip(" ,.?!"), re.I):
+        return "refuse", "I don't press anything on TradingView, so nothing gets traded by accident. In your watchlist, the up and down arrows go from one to the next."
     alone = re.fullmatch(r"the (?P<m>2|3|5|10|15|30|45|five|ten|fifteen|thirty|forty[\s\-]five)(?: (?:now|please|again|instead))*", text, re.I)
     if alone and LAST.get("symbol"):  # "the five"
         return open_charts([LAST["symbol"]], str(int(controls.number(alone["m"].replace("-", " ")))))
@@ -637,6 +652,9 @@ def market_view(text):
     """Asking for a chart without saying "chart": "let me see the daily on Apple", "show me what SPY looks like", "how's the Nasdaq looking, pull it up"."""
     if len(text.split()) > 14 or re.match(r"(?:\w+ ){0,2}back (?:to|on)\b", text, re.I):  # "go back to the IonQ chart" is a tab
         return None
+    match = re.fullmatch(rf"(?:(?:{OPENING}|give me|let me see|see|who are|what are)(?: me)?(?: up)?\s+)?(?:(?:the|today'?s|this morning'?s|all the)\s+)+(?:(?:big|biggest|top|stock|market)\s+)*(?P<w>movers|gainers|losers|winners)(?: (?:today|right now|in the (?:market|s&p|nasdaq)|this morning|on the day))*", text, re.I)
+    if match:  # not the ones with a truck
+        return "url", SITES["top losers" if match["w"].lower() == "losers" else "top gainers"]
     match = FUTURES_OF.match(text)
     if match:  # "pull up Nasdaq futures"
         symbols, frame, extra = read_chart(match["n"], guess=False)
@@ -1161,7 +1179,7 @@ def on_the_map(text):
     market = MARKET_MAP.fullmatch(text)
     if market and (market["w"] or market["v"]):
         return SITES["heat map"]
-    if re.fullmatch(rf"{GETS}(?:the )?directions(?: back)? home|navigate(?: me)?(?: back)? home", text, re.I):
+    if re.fullmatch(rf"{GETS}(?:the )?directions(?: back)? home|navigate(?: me)?(?: back)? home|(?:how (?:do|can) i get|(?:what's|what is) the (?:fastest|quickest|best) way|show me the way|(?:what's|what is) the way|(?:how (?:long|far)(?: (?:is it|will it take(?: me)?|does it take(?: me)?|would it take(?: me)?|till i|until i|is the drive|'s the drive))?(?: to)?(?: get)?))(?: back)? home(?: (?:from here|right now|now|with traffic|tonight|today))*", text, re.I) or re.fullmatch(r"(?:please )?take me (?:back )?home(?: please)?", text, re.I) and not controls.FRONT["page"] and not controls.CLAUDE_APP.search(controls.FRONT["app"]):
         return shopping.directions("home")
     match = DIRECTIONS.fullmatch(text)
     if match:
@@ -1232,6 +1250,9 @@ def named_page(text, going=False):
         if key in SITES:
             return SITES[key]
     address = re.sub(r"^https?://", "", re.sub(r"\s+dot\s+", ".", text.strip(), flags=re.I), flags=re.I)
+    local = re.fullmatch(r"local ?host(?:(?: ?: ?| (?:colon |port |on port )?)(?P<n>\d[\d,]{3,5}))?(?P<p>/[\w\-./]*)?", address, re.I)
+    if local:  # something you're building
+        return f"http://localhost{':' + local['n'].replace(',', '') if local['n'] else ''}{local['p'] or ''}"
     if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[\w\-./]*)?", address, re.I):
         return "https://" + address.lower()
     spaced = re.fullmatch(r"(?:www\.? ?)?(?P<n>[a-z0-9][a-z0-9'’\- ]{1,40}?) ?\. ?(?P<t>com|org|net|edu|gov|io|co|ai|app|dev|us|tv|me|info)", address, re.I)
@@ -1245,7 +1266,10 @@ def named_page(text, going=False):
 def installed_apps():
     """Every app on this Mac, so "open Spotify" works without a list."""
     folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", Path.home() / "Applications"]
-    return {norm(app.stem): app.stem for folder in folders if Path(folder).is_dir() for app in Path(folder).glob("*.app")}
+    found = {norm(app.stem): app.stem for folder in folders if Path(folder).is_dir() for app in Path(folder).glob("*.app")}
+    if found:
+        found.setdefault("safari", "Safari")  # newer Macs keep it somewhere else
+    return found
 
 
 def closest(name, choices):
@@ -1386,9 +1410,15 @@ def fix_words(text):
     if ran_together:
         return f"Shannon, {'test' if ran_together['test'] else 'learn'} my voice"
     text = re.sub(r"\b(e)-(mail)", r"\1\2", text, flags=re.I)
+    text = re.sub(r"^((?:\W*(?:shannon|hey|okay|ok|now|can you|please|and)\b\W*)*)(?:full|fool|cool|hull|whole|cull|tool|puller|pool|paul|bull|poll|pole|pulp|pow) up(?= \w)", r"\1Pull up", text, flags=re.I)  # nobody starts with "cool up"
+    text = re.sub(r"^((?:(?:Shannon|Hey|Okay|Now)\W+)*)(?:Pull|Bring)-?up (?=(?:[A-Z]|the |a |an |my |some ))", r"\1Pull up ", text)  # "Pullup Broadcom"
+    text = re.sub(r"^((?:(?:Shannon|Hey|Okay|Now)\W+)*)(?:Hold|Fill|Fold|Old|Cold|Call) up (?=[A-Z]{2,5}\d?\b(?![\w']))", r"\1Pull up ", text)  # "Hold up MNQ"
     text = re.sub(r"^((?:hey |okay |ok )?(?:shannon[\s,]+)?)do not disturb(?: mode)?(?: (on|off))?(?=[\s.!,]*(?:please)?[\s.!]*$)", lambda match: f"{match[1]}turn {(match[2] or 'on').lower()} do not disturb", text, flags=re.I)  # "do not" usually means don't
     text = re.sub(r"^Open(?=[A-Z][a-z])(?!Table|Sea|Door|Office|Source|Weather|Claw|Secrets|Evidence)", "Open ", text)  # "OpenGmail"
     text = re.sub(r"^show media (?=\S)", "Show me the ", text, flags=re.I)
+    text = re.sub(r"^((?:Shannon[\s,]+)?)(?:You know|He mailed|We mailed|E-?mailed|Female|The mail) (?=[A-Z][a-z]+ (?:about|that|saying)\b)", r"\1Email ", text)  # "You know Keith about the website"
+    text = re.sub(r"^((?:Shannon[\s,]+)?)(?:Line|Lined|Fine|Mind|Kind|Bind|Signed) (?=(?:some )?parking (?:near|at|by|around|close|downtown|in|for|on)\b)", r"\1Find ", text)
+    text = re.sub(r"^Was (?=(?:[A-Z][\w&]*\s){1,3}worth(?: compared| right now| today|\W*$))", "What's ", text)
     text = re.sub(r"\b((?:show|give|get) me|pull up|bring up|open(?: up)?|let me see) (?:your|yet|you're|her) (chart|graph) (of|for)\b", r"\1 a \2 \3", text, flags=re.I)  # "a" is a short word
     text = re.sub(r"\bC ?(?:&|and|N) ?B[.,]? see\b", "CNBC", text, flags=re.I)
     for heard, meant in FIXES:
@@ -1418,8 +1448,32 @@ def tidy(text):
     return text
 
 
+OUT_LOUD = re.compile(  # an address said out loud: "reddit.com slash r slash golf"
+    r"\b(?P<h>(?:[a-z0-9\-]+(?: ?\. ?| dot ))+(?:com|org|net|edu|gov|io|co|ai|app|dev|us|tv|me|info|xyz)|local ?host(?:(?: ?: ?| (?:colon |port |on port )?)\d[\d,]{3,5})?|reddit|r)(?P<p>(?: ?(?:/|\b(?:forward |front )?slash\b) ?[\w\-]+)+)(?: (?:on|in) reddit)?\b", re.I)
+A_SUBREDDIT = re.compile(r"^(?P<v>(?:(?:can|could) you |please |shannon[, ]+)*(?:go to|open(?: up)?|pull up|show me|take me to|bring up|check(?: out)?|get me to))(?: the)? (?:(?P<r>(?!the\b)[\w'& ]{2,30}?) (?:sub ?-?reddit|reddit page|reddit community)|sub ?-?reddit (?:for|called|about) (?P<r2>[\w'& ]{2,30}?))(?: (?:on|in) reddit)?$", re.I)
+
+
+def as_an_address(match):
+    host = re.sub(r"\s*(?:\.|\bdot\b)\s*", ".", match["h"], flags=re.I)
+    local = re.fullmatch(r"local ?host\D*([\d,]*)", host, re.I)
+    host = f"localhost{':' + local[1].replace(',', '') if local[1] else ''}" if local else "reddit.com/r" if host.lower() == "r" else "reddit.com" if host.lower() == "reddit" else host
+    return "/".join([host, *(part for part in re.split(r"\s*(?:/|\b(?:forward |front )?slash\b)\s*", match["p"], flags=re.I) if part)])
+
+
+YOUR_OWN_WORDS = re.compile(r"^(?:\W*(?:shannon|hey|ok|okay|please|can you|and|now|just)\b[\s,]*)*(?:type|text|tell|write|send|message|say|note|take a note|make a note|jot|remind|reply|respond|email|e-mail|ask|dictate|add|put down|search|google|look up|play|spell|define|translate)\b", re.I)
+SWEARING = re.compile(r"\b(?:(?:mother ?)?fuck(?:ing|in'?|en)?|freak(?:ing|in'?)|frigg(?:ing|in'?)|(?:god ?)?damn(?:ed)?|bloody|goddamn|(?:the |a )?hell(?= (?:out|up|off|is|are|do|does|did)\b)|the fuck|the heck(?= (?:is|are|do|does|did)\b))\s+", re.I)
+
+
 def even_out(text):
     """Drop "um", repeated words and odd spellings."""
+    if not YOUR_OWN_WORDS.match(text):  # what you type and send stays as you said it
+        text = re.sub(r"\b(this|that|the|my) (?:shit|bitch|crap|motherfucker|mf|sucker|bad ?boy|puppy|bullshit)(?='?s?\b)(?! (?:is|was|in|on the|about|storm|show|hole|head)\b)", lambda match: "it" if match[1].lower() == "the" else match[1], SWEARING.sub("", text), flags=re.I)
+    if re.search(r"/|\bslash\b", text, re.I):
+        text = OUT_LOUD.sub(as_an_address, text)
+    text = re.sub(r"\byields? (?:on|of|for) (?:the |a )?((?:\d+|one|two|three|five|seven|ten|twenty|thirty)[\s-](?:year|month))(?:[\s-](?:treasury|note|bond|bill|t[\s-]?bill|t[\s-]?bond)s?)*(?!\s+(?:chart|bar|old))\b", r"\1 yield", text, flags=re.I)  # "the yield on the 10 year"
+    community = "reddit" in text.lower() and A_SUBREDDIT.match(text.strip(" .?!"))
+    if community:  # "pull up the golf subreddit"
+        text = f"{community['v']} reddit.com/r/{re.sub(r'[^a-z0-9_]', '', (community['r'] or community['r2']).lower())}"
     text = re.sub(r"[\"“”]", "", text.strip().replace("’", "'"))
     text = re.sub(r"\$(?= ?index\b)", "dollar", text)  # "the $ index"
     text = re.sub(r"[\s,]*\b(?:um+|uh+|erm*|hmm+|(?<!do )(?<!did )(?<!if )(?<!as )(?<!n't )(?<!to )(?<!that )you know(?! (?:where|what|how|who|why|when|if|of|a|any|the|that|it|him|her|them)\b)|like,)(?=[\s,.]|$)[,.]?", " ", text, flags=re.I)
@@ -1917,6 +1971,46 @@ PAGES = ("url", "urls")
 
 ASK_CLAUDE = re.compile(r"^(?:(?:then|and|also)\s+)*(?:ask|tell|message|have|get|send(?: this| a message)? to) claude\b(?:'s chat)?[\s,:]*(?:to\s+|that\s+|for\s+)?(?P<q>\S.*)$", re.I)
 OPENING = r"(?:(?:open|pull|bring|start|fire|boot|load|get|set)(?: me)? up|(?:open|launch|start|load|show|get|visit|check)(?: me)?|(?:go|head|hop|jump|switch|take me)(?: over)? to)"
+
+
+HOW_FAR_BACK = (  # how far back you want to see, and the candles that fit it on one screen
+    (r"(?:just |only )?today(?:'s)?(?: (?:session|action|move|candles))?|this morning|this afternoon|intraday|(?:the )?(?:last|past) (?:day|24 hours|few hours)", "5"),
+    (r"this week|(?:the )?(?:last|past) week|(?:the )?(?:last|past) (?:few|couple(?: of)?|two|three|four|five|seven|[2-7]) days|(?:five|5)[\s-]days?", "30"),
+    (r"this month|(?:the )?(?:last|past) month|(?:the )?(?:last|past) (?:few|couple(?: of)?|two|three|four|[2-4]) weeks|(?:the )?(?:last|past) (?:thirty|30) days", "60"),
+    (r"this quarter|(?:the )?(?:last|past) quarter|quarter[\s-]to[\s-]date|(?:the )?(?:last|past) (?:few|couple(?: of)?|two|three|[23]) months|(?:the )?(?:last|past) (?:60|90|sixty|ninety) days", "240"),
+    (r"this year|(?:the )?(?:last|past) year|year[\s-]to[\s-]date|y ?t ?d|(?:the )?(?:last|past) (?:four|five|six|seven|eight|nine|ten|eleven|twelve|[4-9]|1[0-2]|18|eighteen) months|(?:one|1|a)[\s-]year|(?:six|6|nine|9|twelve|12|eighteen|18)[\s-]months?|(?:the )?(?:last|past) (?:52|fifty[\s-]two) weeks", "D"),
+    (r"(?:the )?(?:last|past) (?:few|couple(?: of)?|two|three|four|five|six|[2-6]) years|(?:two|three|four|five|six|[2-6])[\s-]years?|since (?:covid|the pandemic|20(?:19|2\d))", "W"),
+    (r"(?:the )?(?:last|past) (?:seven|eight|nine|ten|fifteen|twenty|thirty|[7-9]|[1-9]\d) years|(?:the )?(?:last|past) decade|(?:seven|eight|nine|ten|fifteen|twenty|thirty|[7-9]|[1-9]\d)[\s-]years?|all[\s-]time(?: (?:chart|view|history))?|max(?:imum)? (?:chart|view|history|range)|(?:(?:the|its|their|all (?:of )?(?:the|its)) )?(?:whole|full|entire|complete|long[\s-]term) (?:history|picture|run|life)|since (?:(?:the|its|their) )?(?:ipo|inception|beginning|start)|since (?:it|they) (?:ipo'?d|went public|started trading)|(?:since|(?:all the way )?back (?:to|in)|in|from) (?:19\d\d|200\d|201[0-8])", "M"),
+)
+BACK_THAT_FAR = "|".join(f"(?:{words})" for words, _ in HOW_FAR_BACK)
+A_VIEW = r"(?:charts?|graphs?|view|look|performance|returns?|history|candles|price action)"
+OVER_THAT = re.compile(rf"^(?:(?:{OPENING}|give me|let me see|get me|what (?:does|do|did|has|have)|how(?:'s| has| have| did| is| are))(?: me)?(?: up)?\s+)(?:(?:the|a|an)\s+)?(?:(?P<t>{BACK_THAT_FAR})\s+{A_VIEW}\s+(?:of|for|on)\s+(?P<n>\S.{{0,40}}?)|(?P<n2>\S.{{0,40}}?)(?:'s|s')?(?: {A_VIEW})?(?: (?:look(?:s|ed)?(?: like)?|done?|doing|been doing|trad(?:e|ed|ing)))?\s+(?:(?:over|for|in|during|through|across|going back|from|back)\s+)?(?:the\s+)?(?P<t2>{BACK_THAT_FAR})(?: {A_VIEW})?)(?: (?:please|now|on tradingview))*$", re.I)
+JUST_THAT = re.compile(rf"^(?:(?:okay|now|and|please|can you|let's)\s+)*(?:(?:(?:{OPENING}|give me|let me see|get me|make it|put it on|do|see)(?: me)?(?: it)?|(?:zoom|pull|go|scroll|back)(?: (?:it|the chart|this))?(?: (?:out|back|in|over|up))*|(?:switch|change|set|take|move)(?: (?:it|the chart|this))?(?: back)?)\s+)(?:(?:to|over|for|through|across)\s+)?(?:(?:the|a|an|just|only)\s+)*(?P<t>{BACK_THAT_FAR})(?: {A_VIEW})?(?: (?:please|now|again|instead|on (?:this|the) chart|for (?:this|it)))*$|^(?:the )?(?P<t2>{BACK_THAT_FAR}) {A_VIEW}$", re.I)
+
+
+def fits_that(said):
+    """The candles that show that much on one screen."""
+    return next((frame for words, frame in HOW_FAR_BACK if re.fullmatch(words, said.strip(), re.I)), None)
+
+
+def how_far_back(text):
+    """"Show me Nvidia over the last five years", "pull up the one year chart", "zoom out to five years": bigger candles, so that much fits."""
+    match = OVER_THAT.match(text)
+    if match:
+        name, back = (match["n"] or match["n2"]), (match["t"] or match["t2"])
+        symbol = LAST.get("symbol") if on_charts() and re.fullmatch(r"(?:it|this|that)(?: (?:one|stock|chart))?", name, re.I) else one_market(name)
+        spoken_for = re.match(r"how|what", text, re.I) and (not on_charts() or controls.CLAUDE_APP.search(controls.FRONT["app"]))  # a question is for Claude, unless you're looking at a chart
+        if symbol and not spoken_for and not re.search(r"\bnews|earnings|headlines|results|report\b", name, re.I):
+            return open_charts([symbol], fits_that(back))
+    match = on_charts() and LAST.get("symbol") and not controls.CLAUDE_APP.search(controls.FRONT["app"]) and JUST_THAT.match(text)
+    if not match:
+        return None
+    back = (match["t"] or match["t2"]).strip()
+    if re.fullmatch(r"(?:one|1|two|2|three|3|five|5|seven|7|ten|10|twenty|20|thirty|30)[\s-]years?", back, re.I) and not re.search(r"\b(?:zoom|back|last|past|make|put|over|out)\b", text, re.I) and (re.fullmatch(r"(?:two|2|ten|10|thirty|30)[\s-]years?", back, re.I) or not re.search(rf"\b{A_VIEW}\b", text, re.I)):
+        return None  # "the ten year" is the Treasury
+    return open_charts([LAST["symbol"]], fits_that(back))
+
+
 SEVERAL = re.compile(rf"^(?P<verb>{OPENING})\s+(?P<names>\S.*)$", re.I)
 
 
@@ -1956,6 +2050,22 @@ def chart_by_name(name):
     return ("url", chart_url(symbol, None)) if symbol and (chart or called.isupper() or stocks.shares(symbol)) else None
 
 
+def ran_on(name, app_first):
+    """["TradingView", "Gmail"] for "TradingView Gmail". None when it's one name, or something else."""
+    said = name.split()
+    if not 2 <= len(said) <= 6 or opens(name, app_first) or simple_name(name) in SITES or app_named(name):
+        return None
+    for cut in range(len(said) - 1, 0, -1):
+        first, rest = " ".join(said[:cut]), " ".join(said[cut:])
+        if all(simple_name(each) in SITES or app_named(each) or simple_name(each) == "tradingview" for each in (first,)):
+            if simple_name(rest) in SITES or app_named(rest) or simple_name(rest) == "tradingview":
+                return [first, rest]
+            more = ran_on(rest, app_first)
+            if more:
+                return [first, *more]
+    return None
+
+
 def several(text):
     """"Open TradingView, Gmail and Notes" -> each of them, when every name is one Shannon knows."""
     text = tidy(POLITE.sub("", BY_NAME.sub("", text)))
@@ -1969,6 +2079,8 @@ def several(text):
         return charts
     names = [re.sub(rf"^(?:(?:also|then|both)\s+)*(?:{OPENING}\s+)?", "", name.strip(), flags=re.I) for name in re.split(r"\s*,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and then|and also|and|then|plus|&)\s+", match["names"], flags=re.I)]
     found, at, app_first = [], 0, bool(re.match(r"(?:open|launch|start|fire|boot|load|get|set)", text.lower()))
+    if len(names) > 1:  # "TradingView Gmail and Google Calendar", without its comma
+        names = [part for name in names for part in (ran_on(name, app_first) or [name])]
     while at < len(names):
         pair = opens(" and ".join(names[at : at + 2]), app_first) if at + 1 < len(names) else None  # "Target and Barnes and Noble"
         one_of_them = pair or opens(names[at], app_first) or len(names) > 1 and chart_by_name(names[at])
@@ -1983,6 +2095,9 @@ def several(text):
     if sum(str(step[1]).startswith(CHART_PAGE) for step in found) >= 2:
         return None  # those get a tab each
     return ("steps", found) if 2 <= len(found) <= 6 and len(set(found)) == len(found) else None
+
+
+AND_NOW = re.compile(r"(?:then )?(?:(?:set|start) (?:a|an|another|the|my) (?:[\w\-]+ ){0,4}?(?:timer|alarm)|pull up|open (?:my |the )?(?!garage|door|windows?|mail|letter|box|present|package|store|shop|gate)|play |pause|mute|go to (?:youtube|google|gmail|tradingview|amazon))\b", re.I)  # after a reminder, these are for now
 
 
 def steps(text):
@@ -2019,7 +2134,8 @@ def steps(text):
                 chain = [first] if first else None
                 remember(first)
             if chain:
-                if chain[-1][0] in ("type", "note", "reminder", "claude", "ask about") and not join["strong"] and not re.fullmatch(r"(?:press|hit) (?:enter|return)|send it", right, re.I):
+                an_alarm = chain[-1][0] == "reminder" and (chain[-1][1][0] in ("Alarm", "Wake up") or chain[-1][1][1] and AND_NOW.match(right))  # "set an alarm for 6:30 and text Katie good night"
+                if chain[-1][0] in ("type", "note", "reminder", "claude", "ask about") and not an_alarm and not join["strong"] and not re.fullmatch(r"(?:press|hit) (?:enter|return)|send it", right, re.I):
                     reset(state)  # the rest is part of what you're typing or noting down
                     continue
                 adding = shopping.CART.match(right) if chain[-1][0] == "url" else None
@@ -2060,7 +2176,7 @@ def steps(text):
         return None
 
     whole = one(text)
-    if whole and whole[0] in ("note", "reminder") and not re.search(r"\b(?:and then|after that)\b", text, re.I) or whole and whole[0] in ("steps", "screenshot", "look", "menu", "answer", "side by side", "reveal", "file", "new folder", "paste into"):
+    if whole and whole[0] in ("note", "reminder") and not re.search(r"\b(?:and then|after that)\b", text, re.I) and not (whole[0] == "reminder" and re.search(rf"\band {AND_NOW.pattern}", text, re.I)) or whole and whole[0] in ("steps", "screenshot", "look", "menu", "answer", "side by side", "reveal", "file", "new folder", "paste into"):
         return None
 
     def fits(first, second, strong, right):
@@ -2344,19 +2460,25 @@ def its_own_name(name, symbol):
     return name.replace(" ", "") in called.replace(" ", "") or any(len(word) > 3 and word in called.split() for word in name.split())
 
 
+ONLY_A_STOCK = {"d wave", "dwave", "super micro", "supermicro", "lam research", "taiwan semi", "taiwan semiconductor", "applied digital", "applied materials", "intel", "oracle", "texas instruments", "micron technology", "morgan stanley", "general electric", "lockheed martin", "lockheed", "archer aviation", "joby", "rocket lab", "arista", "first solar", "enphase"}  # nobody pulls these up for anything else
+
+
 def a_company(text):
     """"Take a look at IonQ", "check Palantir": a company you'd only look up for its stock."""
     match = A_LOOK_AT.match(text)
     if match and on_charts() and MISHEARD.get(norm(match["n"])) == "RGTI":  # "pull up Regetti"
         return open_charts(["RGTI"], None)
-    if not match or not match["see"] or match["the"] or not match["n"][:1].isupper() or len(match["n"].split()) > 3 or controls.CLAUDE_APP.search(controls.FRONT["app"]):
+    pulls_up = match and re.match(r"(?:pull|bring|put|throw)(?: me)? up\b", text, re.I)  # "pull up Micron", from anywhere
+    if not match or not match["see"] and not pulls_up or match["the"] or not match["n"][:1].isupper() and not (pulls_up and re.fullmatch(r"(?!snowflakes?|caterpillars?|robins?|lemonades?|roots?|chewy|zillow|unity)[a-z]{5,}", match["n"])) or len(match["n"].split()) > 3 or not pulls_up and controls.CLAUDE_APP.search(controls.FRONT["app"]):
         return None
     name = match["n"]
     if re.fullmatch(r"(?:i'?m|i|eye|ion|iron|i own|i am) ?(?:on )?(?:q|cue|queue|hue)", norm(name)):
         return open_charts(["IONQ"], None)
-    if simple_name(name) in SITES or norm(name) in COULD_BE_A_WORD or simple_name(name) in installed_apps() or shopping.KNOWN.get(shopping.squeeze(name)) or any(shopping.everyday(word) or word in lessons.PLAIN_WORDS for word in norm(name).split()):
+    plain, symbol = re.sub(r"[\s\-]+", " ", norm(name)), one_market(name)
+    if plain in ONLY_A_STOCK and symbol:
+        return open_charts([symbol], None)
+    if simple_name(name) in SITES or simple_name(text[match.start("n") :]) in SITES or norm(name) in COULD_BE_A_WORD or simple_name(name) in installed_apps() or shopping.KNOWN.get(shopping.squeeze(name)) or any(shopping.everyday(word) or word in lessons.PLAIN_WORDS for word in norm(name).split()):
         return None
-    symbol = one_market(name)
     return open_charts([symbol], None) if symbol and stocks.shares(symbol) and its_own_name(name, symbol) else None
 
 
@@ -2476,14 +2598,14 @@ def parse(text):
     MEANT_IT.clear()
     EXACT_TAB = GUESSED = False
     text = re.sub(r"(?<=\w)[\s,]+please and thank you[\s.!]*$", "", text.replace("\u2019", "'"), flags=re.I)
+    manners = CAN_CONTROL and good_manners(text)
+    if manners:
+        return manners
     if ABOUT_SHANNON.match(text) or NEXT_TIME.fullmatch(text.strip()) or ME_AWAKE.search(text):
         return None
     lesson = CAN_CONTROL and not TEACHING and (shortcuts.lesson(BY_NAME.sub("", text), bool(BY_NAME.match(text)), can_do) or lessons.about(BY_NAME.sub("", text), bool(BY_NAME.match(text))))
     if lesson:
         return lesson
-    manners = CAN_CONTROL and good_manners(text)
-    if manners:
-        return manners
     notice()
     see_the_chart()
     replying = bool(plainly.REPLY.match(text)) and (not controls.FRONT["app"] or controls.SHOWING)  # "yes, close it", right after Claude asked you something
@@ -2839,28 +2961,64 @@ def named_phrases(guesses, most=12):
 ODDLY = re.compile(r"\b(?:in|an|on|to|a|and|am|I'm|I'm in|at) [A-Z]{1,4}[.,?!]?(?: (?:on|in|under) (?:the |a )?(?:5|five)[\s-]minutes?)?[.?!]?$")  # nobody says "make it in Q"
 
 
+SAYS_CHART = re.compile(r"\b(?:pull|show|open|bring|see|give|get|put|look|take)\b.*\b(?:(?:charts?|graphs?) (?:of|for) \S|on trading ?view\W*$)", re.I)
+
+
+def by_company(guesses, choice, already):
+    """The sentences with a big company in them that sounds like what it heard, and a note of which those are."""
+    named = [(min(apart_by_ear(guess, phrase) for guess in guesses), phrase, symbol, False) for phrase, symbol in named_phrases(guesses)]
+    name = A_NAMED_CHART.match(choice.strip())
+    A_NAME_ITSELF["words"] = bool(name) and real_words(name["n"] or name["n2"])
+    name = norm((name["n"] or name["n2"]) if name else "")
+    BY_NAME_ALONE.clear()
+    A_NAME_ITSELF["is"] = bool(name) and (name in SYMBOLS or name.upper() in TICKERS or bool(companies.exactly(name)))  # whether what it heard is a name by itself. "EcoStar" isn't
+    for _, phrase, _, _ in named:
+        if phrase not in already:
+            found = A_NAMED_CHART.match(phrase)
+            BY_NAME_ALONE[phrase] = sum(len(word) > 1 for word in re.findall(r"[A-Za-z]+", (found["n"] or found["n2"]) if found else ""))
+    return named
+
+
 JUST_A_CHART = re.compile(r"(?:.*\b)?(?:charts?|graphs?|tradingview)[\s.?!,]*", re.I)  # "Pull up a chart", with no name after it
 
 
 def near_charts(guesses, choice):
     """What you may have asked for, with a chart in it: ("nothing", "letters", "oddly", "a video" or "another": what Shannon makes of what it heard, [(how far off by ear, the sentence, the chart, is it one of your usual ones)]). An empty list when it's clearly about something else."""
+    BY_NAME_ALONE.clear()
     if not CAN_CONTROL or not guesses:
         return "", []
+    def put_back(near, change):
+        """The same sentences with the part that was taken out."""
+        BY_NAME_ALONE.update({change(phrase): size for phrase, size in list(BY_NAME_ALONE.items())})
+        return [(away, change(phrase), symbol, yours) for away, phrase, symbol, yours in near]
+
     when, what = the_time_first(choice)
     if when:  # "At 9:25, pull up a min-Q": the same, for the part after the time
         made_of, near = near_charts([the_time_first(guess)[1] for guess in guesses], what)
-        return made_of, [(away, f"{when}{phrase[:1].lower()}{phrase[1:]}", symbol, yours) for away, phrase, symbol, yours in near]
+        return made_of, put_back(near, lambda phrase: f"{when}{phrase[:1].lower()}{phrase[1:]}")
     what, frame = the_frame_last(choice)
     if frame:  # "Pull up a main queue on the one minute"
         made_of, near = near_charts([the_frame_last(guess)[0] for guess in guesses], what)
-        return made_of, [(away, phrase + frame, symbol, yours) for away, phrase, symbol, yours in near]
+        return made_of, put_back(near, lambda phrase: phrase + frame)
+    inside = FRAME_INSIDE.search(choice)
+    if inside:  # "Pull up a 15-minute chart of them in queue"
+        without = [FRAME_INSIDE.sub(r"\g<a> \g<c>", each) for each in (*guesses, choice)]
+        made_of, near = near_charts(without[:-1], without[-1])
+        return made_of, put_back([one for one in near if A_CHART_OF.search(one[1])], lambda phrase: A_CHART_OF.sub(rf"a {inside['f']} \1", phrase, count=1))
     in_claude = bool(controls.CLAUDE_APP.search(controls.FRONT["app"]))
     about_charts = on_charts() and not in_claude
     done = would_do(choice)
+    done = None if done and done[0] == "refuse" and "no stock for" in str(done[1]) else done  # "a chart of Chanel" could be Ciena
     page = done[1] if done and done[0] == "url" else ""
     searching = page.startswith(("https://www.google.com/search?", "https://www.youtube.com/results?"))
     if in_claude or not about_charts and (searching or not A_CHART.search(choice)):  # "a chart of a main queue" is a web search so far
-        return near_your_charts(guesses, choice)
+        made_of, near = near_your_charts(guesses, choice)
+        if not SAYS_CHART.search(choice) or done and not searching and not page.startswith(CHART_PAGE) or cancelled(choice):
+            return made_of, near
+        heard = lessons.names_in(done) if page.startswith(CHART_PAGE) else []
+        if any(symbol in lessons.favorites() for symbol in heard):
+            return made_of, near
+        return made_of or ("another" if heard else "nothing"), near + by_company(guesses[:6], choice, {phrase for _, phrase, _, _ in near})
     if done and not (page.startswith(CHART_PAGE) or searching and about_charts) or cancelled(choice):
         return "", []  # it's something else, and Shannon knows what
     names, sounded = lessons.favorites(), HOW["sounded"]
@@ -2873,18 +3031,19 @@ def near_charts(guesses, choice):
     others = dict((phrase, symbol) for phrase, symbol in spelled_phrases(guesses) if (about_charts or A_CHART.search(phrase)) and phrase not in yours)
     near = sorted((min(apart_by_ear(guess, phrase) for guess in guesses), phrase, symbol, phrase in yours) for phrase, symbol in {**yours, **others}.items())
     most, mine = (14, 8) if made_of == "another" else (24, 16)  # it probably did mean that one, so don't spend long on it
-    named = [(min(apart_by_ear(guess, phrase) for guess in guesses), phrase, symbol, False) for phrase, symbol in named_phrases(guesses)]
-    name = A_NAMED_CHART.match(choice.strip())
-    name = norm((name["n"] or name["n2"]) if name else "")
-    BY_NAME_ALONE.clear()
-    A_NAME_ITSELF["is"] = bool(name) and (name in SYMBOLS or name.upper() in TICKERS or bool(companies.exactly(name)))  # whether what it heard is a name by itself. "EcoStar" isn't
-    BY_NAME_ALONE.update((phrase, sum(len(word) > 1 for word in re.findall(r"[A-Za-z]+", companies.name_of(symbol) or ""))) for _, phrase, symbol, _ in named if phrase not in yours and phrase not in others)
-    return made_of, list(dict.fromkeys(near[:most] + [one for one in near if one[3]][:mine] + named))
+    return made_of, list(dict.fromkeys(near[:most] + [one for one in near if one[3]][:mine] + by_company(guesses, choice, {*yours, *others})))
+
+
+FRAME_INSIDE = re.compile(r"\b(?P<a>an?|the|my) (?P<f>(?:\d{1,2}|one|two|three|four|five|ten|fifteen|thirty|forty[ -]five|sixty)[\s-]?(?:minutes?|mins?|hours?)|hourly|daily|weekly|monthly) (?P<c>charts?|graphs?)(?= (?:of|for)\b)", re.I)
+A_CHART_OF = re.compile(r"\b(?:a|the) (charts?|graphs?)\b", re.I)
 
 
 def the_time_first(text):
     """("At 9:25, ", "pull up MNQ") for "At 9:25, pull up MNQ". ("", text) when there's no time in front."""
     plain = everyday.clock_right(text.strip())
+    daily = re.match(rf"(?:{routines.DAYS}),? (?:{routines.CLOCK}|{routines.BELL}),? (?=\S+ \S)", plain, re.I)
+    if daily:  # "Every weekday at 9:15, pull up in queue"
+        return plain[: daily.end()], plain[daily.end() :]
     ring = everyday.BELL.match(plain)
     rest = plain[ring.end():].strip(" ,") if ring else everyday.split_time(plain)[0] if re.match(r"(?:at|in|by|around|tomorrow|tonight)\b", plain, re.I) and everyday.split_time(plain)[2] else ""
     return (plain[: len(plain) - len(rest)], rest) if rest and plain.endswith(rest) and len(rest.split()) >= 2 else ("", text)
@@ -2997,21 +3156,21 @@ def fits_a_question(margin, lead, away):
     return margin >= -32 and lead >= 1.8 and away <= 0.2
 
 
-A_NAME_ITSELF = {"is": False}
+A_NAME_ITSELF = {"is": False, "words": True}  # words: what it heard is made of ordinary ones
 BY_NAME_ALONE = {}  # the sentences that are only on the list because a big company's name sounds like it, and how many words that name has
 
 
 def fits_a_chart(made_of, margin, lead, away, phrase=""):
     """Whether to go with that chart over what the speech model heard. margin: how much better the recording fits it than the model's own guess, with the common phrases discounted. lead: how far ahead of the next chart."""
-    if made_of == "elsewhere":  # nowhere near a chart, so it has to fit well, or sound just like it. The closest of 188 traps ("show me the sale") was 4 short
-        return lead >= 1 and (margin >= -18 and away <= 0.2 or margin >= -27 and away <= 0.1)
     if phrase in BY_NAME_ALONE:  # there are 500 of those, so it has to fit well. "A chart of rainfall" is 17 short of Carnival, and real ones are rarely more than 12
         long_name = BY_NAME_ALONE[phrase] >= 2
         if made_of == "another" and A_NAME_ITSELF["is"]:  # copper is copper, unless the recording says Cooper just as clearly
             return away <= 0.25 and (margin >= -5 and lead >= 8 or long_name and margin >= -12 and lead >= 15)
         if made_of == "another":  # it took it for one, though not by its exact name
             return away <= 0.25 and margin >= -12.5 and lead >= 8
-        return away <= 0.25 and (margin >= -12.5 and lead >= 2.4 or long_name and margin >= -28 and lead >= 7)
+        return away <= 0.25 and (margin >= -12.5 and lead >= 2.4 or long_name and margin >= -28 and lead >= 7 or not A_NAME_ITSELF["words"] and margin >= -21 and lead >= 8)  # "insulip" is nothing, so it was a name
+    if made_of == "elsewhere":  # nowhere near a chart, so it has to fit well, or sound just like it. The closest of 188 traps ("show me the sale") was 4 short
+        return lead >= 1 and (margin >= -18 and away <= 0.2 or margin >= -27 and away <= 0.1)
     least, ahead, by_ear = {"nothing": (-26, 1, 0.25), "just a chart": (-9, 3, 0.25), "the something": (-12, 2, 0.2), "letters": (-26, 1, 0.25), "oddly": (-21, 1.5, 0.25), "a video": (-24, 8, 0.17), "another": (-10, 8, 0.25)}[made_of]  # nothing: it isn't a command. letters: a ticker Shannon doesn't know. another: one it does
     return margin >= least and lead >= ahead and away <= by_ear
 
@@ -3163,6 +3322,10 @@ THANKS = re.compile(
 HELLO = re.compile(r"(?:(?:hey|well|hi)[\s,]+)*good (?P<w>morning|afternoon|evening|night)(?:[\s,.!]+(?:shannon|to you|again|everyone))*[\s.!]*", re.I)
 
 
+SORRY = re.compile(r"(?:(?:oh|ah|no|oops|whoops)[\s,]+)*(?:my bad|sorry(?: about that)?|oops|whoops|my mistake|my fault)(?:[\s,]+(?:shannon|man|bro|dude))*[\s.!]*", re.I)
+THINKING = re.compile(r"(?:(?:um+|uh+|hmm+|er+|oh|ok|okay|so|well|no|nah|just)[\s,.]+)*(?:um+|uh+|hmm+|wait|hold on|hang on|hold up|(?:wait |hold on |hang on |give me |just )?(?:a|one|just a) (?:sec|second|minute|moment)|let me (?:think|think about it|see)|where was i|what was i (?:saying|doing|gonna say|going to say))(?:[\s,.]+(?:a (?:sec|second|minute|moment)|please|now|um+|uh+))*[\s.!?]*", re.I)
+
+
 def good_manners(text):
     """"Thanks", "good morning": a word back, instead of a trip to Claude."""
     text = text.strip()
@@ -3170,6 +3333,10 @@ def good_manners(text):
         return None  # you're talking to Claude
     if THANKS.fullmatch(text):
         return "answer", ("say", ("Anytime.", "You got it.", "Happy to help.")[time.localtime().tm_min % 3])
+    if SORRY.fullmatch(text):
+        return "answer", ("say", "No problem.")
+    if THINKING.fullmatch(text):  # nothing Claude needs to hear
+        return "nothing yet", None
     hello = HELLO.fullmatch(text)
     if not hello or hello["w"].lower() == "night" and re.search(r"\bshannon\b", text, re.I):
         return None  # "good night, Shannon" turns it off
@@ -3690,6 +3857,6 @@ def on_your_charts(name):
 
 def opens_a_chart(action):
     """True for a chart, now or at a time you named."""
-    if action and action[0] == "later":
-        action = would_do(action[1][1])
+    if action and action[0] in ("later", "every"):
+        action = would_do(action[1][-1] if action[0] == "every" else action[1][1])
     return bool(action) and action[0] == "url" and str(action[1]).startswith(CHART_PAGE + "?")

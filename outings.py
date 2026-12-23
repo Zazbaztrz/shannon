@@ -435,6 +435,8 @@ def look_up(text):
             continue
         sentence, found = ask
         before = sentence[:found.start()]
+        if re.search(r"\bcheck(?:ing|ed)? (?:me )?in\b", text, re.I):
+            continue  # you've already got the ticket
         if name == "train" and (re.search(r"\b(?:to|can|will|help me|how|help|i|we|you)\s*$", before, re.I) or not re.search(r"\b(?:an?|the|any|what|which|by|some|in|on|one|\d+|that|economy|value|find|book|for|of|premium|get|need|cheap|next|first|last|class|local|direct|express|purchase|buy|in|check)\s*$", before, re.I)):
             continue  # "train my dog"
         if name == "bus" and re.search(r"\b(?:school|tour|driver|magic|data|memory|serial|usb)\s*$", before, re.I) or re.search(r"\bbus (?:driver|stop|boy)|\btrain (?:of|my|the|your|a|an|for)\b(?! (?:trip|\d|one|two|three|me|us))", sentence, re.I):

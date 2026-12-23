@@ -338,7 +338,7 @@ STEPS = {
     "Open a new tab and go to ESPN": ("urls", ["https://www.espn.com"]),
     "Find towels at Target, new tab": ("urls", ["https://www.target.com/s?searchTerm=towels"]),
     # Claude has to do part of it, so Claude gets all of it
-    "Pull up Nvidia and tell me what you think": None,
+    "Pull up Nvidia and tell me what you think": ("steps", [("url", CHART + "?symbol=NVDA"), ("ask about", "Tell me what you think")]),
     "Pull up the memo and summarize it": None,
     "Search the web for Fed minutes and tell me what changed": None,
     "Compare Apple and Nvidia": None,
@@ -413,7 +413,7 @@ ON_A_CHART = {  # while you're looking at MNQ on the one minute
     "Give me the hourly": "?symbol=CME_MINI%3AMNQ1%21&interval=60", "Actually make it Google": "?symbol=GOOGL&interval=1", "Let me see Palantir now": "?symbol=PLTR&interval=1", "Same thing for Netflix": "?symbol=NFLX&interval=1", "Take it to the daily": "?symbol=CME_MINI%3AMNQ1%21&interval=D",
     "Switch it to coin": "?symbol=COIN&interval=1", "Switch it to Plug.": "?symbol=PLUG&interval=1", "Now hood": "?symbol=HOOD&interval=1", "What about snap?": "?symbol=SNAP&interval=1", "Show me Plug.": "?symbol=PLUG&interval=1", "Make it nvda": "?symbol=NVDA&interval=1", "Now tsla": "?symbol=TSLA&interval=1", "Change it to shop": "?symbol=SHOP&interval=1",
     "Show me the plug": None, "Show me the hood": None, "Make it snappy": None, "Make it pop": None, "Switch it to all": None, "Now add": None, "Now move": None, "Make it fast": None, "Now fix it": None, "Switch it to low": None, "What about the cat": None, "Now it has to": None,
-    "In 15 minutes": None, "What about tomorrow": None, "How about that": None, "One minute please": None, "What about the memo": None, "Make it better": None, "Try again": None, "Go to Amazon": "https://www.amazon.com",
+    "In 15 minutes": None, "What about tomorrow": None, "How about that": None, "What about the memo": None, "Make it better": None, "Try again": None, "Go to Amazon": "https://www.amazon.com",
 }
 for text, want in {**ASKED, **ON_A_CHART}.items():
     commands.LAST.clear()
@@ -500,7 +500,7 @@ for name, page in commands.SITES.items():  # a name Shannon knows opens that pag
 for text, want in {  # a name with nothing around it
     "YouTube": ("url", "https://www.youtube.com"), "Gmail.": ("url", "https://mail.google.com"), "Fear and greed index": ("url", "https://www.cnn.com/markets/fear-and-greed"), "The fear and greed index": ("url", "https://www.cnn.com/markets/fear-and-greed"), "MNQ": ("url", CHART + "?symbol=CME_MINI%3AMNQ1%21"),
     "Nvidia": ("url", CHART + "?symbol=NVDA"), "Heat map": ("url", "https://finviz.com/map.ashx"), "My charts": ("tab", ("find", ["tradingview.com/chart"], CHART)), "Notes": ("app", "Notes"), "Yahoo Finance": ("url", "https://finance.yahoo.com"), "Economic calendar": ("url", "https://www.forexfactory.com/calendar"),
-    "Perfect": None, "Target": None, "Indeed": None, "Yes": None, "Tomorrow": None, "Keith Keller": None, "Denver": None, "Nvidia?": None, "Option A": None, "Medium": None, "One sec": None, "The Fed": None, "Really": None, "Chase": None, "Pizza": None, "Series 65": None,
+    "Perfect": None, "Target": None, "Indeed": None, "Yes": None, "Tomorrow": None, "Keith Keller": None, "Denver": None, "Nvidia?": None, "Option A": None, "Medium": None, "One sec": ("nothing yet", None), "One minute please": ("nothing yet", None), "The Fed": None, "Really": None, "Chase": None, "Pizza": None, "Series 65": None,
 }.items():
     commands.controls.FRONT.update(app="com.apple.Safari", page="https://www.example.com/news")
     commands.LAST.clear(), commands.OPENED.clear()
@@ -544,7 +544,7 @@ HEARD = {  # what the speech model made of a short command: what you said
     "On YouTube can you search for how to hit a draw": ("url", YT + "how+to+hit+a+draw"), "I want sushi tonight find me a place": ("url", "https://www.google.com/maps/search/?api=1&query=sushi+place+near+me"), "Take me to the last tab I was on": ("tab", ("back", [], None)), "Play my liked songs on Spotify": ("url", "https://open.spotify.com/collection/tracks"),
     "Good luck with that": None, "Nice work closing that": None, "Zoom out and look at the big picture": None,
     # words that only look like it
-    "Next time.": None, "Those are great": None, "Plus the second one": None, "Quick question": None, "Which one is better": None, "So what do you think": None, "Roll the dice": None, "Hi there": None, "Check my email": None, "And you know what": None,
+    "Next time.": None, "Those are great": None, "Plus the second one": None, "Quick question": None, "Which one is better": None, "So what do you think": None, "Roll the idea around": None, "Hi there": None, "Check my email": None, "And you know what": None,
     "You remind me of my dad": None, "But the second one is better": None, "Like the first one": None, "Clothes for a wedding": None, "On the screen": None,
 }
 for text, want in HEARD.items():

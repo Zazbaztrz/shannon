@@ -57,6 +57,7 @@ K = r"[\s\-]?"
 PAGES = [  # what you'd call it, the page it's on, and True if the words alone are enough while you're looking at a stock
     (rf"options? chains?|(?:the )?chain|calls and puts|puts and calls|option(?:s)? prices", "options", True),
     (r"options|calls|puts", "options", False),
+    (r"(?:the )?(?:options? )?(?:greeks|greets|creeks)|(?:option(?:s)? )?(?:implied vol(?:atility)?|i\.?v\.?)(?: (?:rank|percentile))?", "greeks", True),
     (rf"(?:(?:latest|last|most recent|newest|recent|sec) )*(?:sec )?(?P<form>(?:10|ten){K}k|(?:10|ten){K}q|(?:8|eight){K}k|(?:def )?(?:14|fourteen){K}a|s{K}(?:1|one)|13{K}[fdg]|annual reports?|quarterly reports?|proxy(?: statements?)?|prospectus|sec filings?|filings?)s?", "filings", True),
     (r"balance sheets?|(?:total |net )?(?:debt|assets|liabilities)|cash on hand|cash position|debt load", "balance-sheet", True),
     (r"(?:free |operating )?cash ?flows?(?: statements?)?", "cash-flow", True),
@@ -103,7 +104,11 @@ def page_of(symbol, page, form=None):
         return f"https://finance.yahoo.com/quote/{quote(on_yahoo(symbol))}/options/" if shares(symbol) or on_yahoo(symbol) in ("^SPX", "^NDX", "^VIX", "^RUT") else None
     if not shares(symbol):
         return None
+    if page == "greeks":
+        return f"https://www.barchart.com/stocks/quotes/{quote(name)}/volatility-greeks"
     fund = name in companies.funds()
+    if page == "holdings" and not fund:  # what a company owns, from what it files each quarter
+        return "https://www.google.com/search?" + urlencode({"q": f"{companies.name_of(symbol) or name} 13F stock holdings"})
     if fund and page in ("key-statistics", "summary"):  # a fund's numbers are on its first page
         return f"https://finance.yahoo.com/quote/{quote(on_yahoo(symbol))}/"
     if (page in ("holdings", "summary")) != fund and page in ("holdings", "summary", "financials", "balance-sheet", "cash-flow", "analysis", "insider-transactions"):
@@ -243,6 +248,10 @@ def about(text, front, market, in_claude=False):
         page = symbol and on_site(symbol, re.sub(r"^people on ", "", match["s"], flags=re.I))
         if page:
             return "url", page
+    match = None if in_claude else full(rf"{SHOW} (?P<w>\S.{{0,40}}?)(?:'s|s') (?:(?:latest|last|recent|most recent|quarterly|new|this|quarter's) )*(?:earnings(?: (?:report|results|release|numbers|call))?|results|quarter){AFTER}", text)
+    symbol = match and (here if full(OWN, match["w"] + "'s") else which(match["w"]))
+    if symbol and shares(symbol):  # "show me Apple's earnings"
+        return "url", "https://www.google.com/search?" + urlencode({"q": f"{companies.name_of(symbol) or symbol.split(':')[-1]} latest earnings results"})
     for words, page, enough in PAGES:
         thing = rf"(?P<t>{words})"
         by_name = (
@@ -251,6 +260,8 @@ def about(text, front, market, in_claude=False):
             or full(rf"(?:{SHOW}|{WHATS})(?: me)? (?:the )?(?P<w>\S.{{0,40}}?(?:'s|s')?)(?: his| is)? {thing}{AFTER}", text)
             or page != "news" and full(rf"(?:the )?(?P<w>\S.{{0,30}}?(?:'s|s')?) {thing}{AFTER}", text)
         )
+        if by_name and page == "holdings" and (re.search(r"\b(?:charts?|graphs?|stock)\b", text, re.I) or not re.search(r"(?:'s|s')$|^(?:for|on|of|about|in) ", by_name["w"], re.I) and which(f"{by_name['w']} {by_name['t']}")):
+            by_name = None  # "Booking Holdings" is the company
         if by_name and page == "news" and not re.search(r"(?:'s|s')$|^(?:for|on|of|about) ", by_name["w"], re.I):
             by_name = None  # "Fox News" and "Yahoo News" are places of their own
         if by_name:
