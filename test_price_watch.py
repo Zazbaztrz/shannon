@@ -3,6 +3,7 @@
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 from datetime import datetime
@@ -54,6 +55,74 @@ for text, symbol, marks in (
     for where in ("notes", "claude", "chart"):
         got = ask(text, where)
         check(f"{text}  (in {where})", got and got[0] == "price watch" and (got[1][0], got[1][1], got[1][3]), ("set", symbol, marks))
+# two prices, two ways or two names in one sentence
+ABOVE, BELOW, HITS = (lambda price: ("above", price)), (lambda price: ("below", price)), (lambda price: ("hits", price))
+UP, DOWN = (lambda many, kind="points": (f"up {kind}", many)), (lambda many, kind="points": (f"down {kind}", many))
+for text, symbol, marks in (
+    ("Let me know when MNQ goes above 28,012 or below 28,002", MNQ, [ABOVE("28,012"), BELOW("28,002")]), ("Let me know when MNQ goes above 28,012, or below 28,002.", MNQ, [ABOVE("28,012"), BELOW("28,002")]),
+    ("Alert me if Nvidia goes over 200 or under 180", "NVDA", [ABOVE("200"), BELOW("180")]), ("Tell me when MNQ breaks above 28,012 or below 28,002", MNQ, [ABOVE("28,012"), BELOW("28,002")]),
+    ("Let me know if MNQ is above 28,012 or below 28,002", MNQ, [ABOVE("28,012"), BELOW("28,002")]), ("Let me know when MNQ goes below 28,002 or above 28,012", MNQ, [BELOW("28,002"), ABOVE("28,012")]),
+    ("Let me know when MNQ hits 28,012 and when it hits 28,002", MNQ, [HITS("28,012"), HITS("28,002")]), ("Let me know when MNQ hits 28,012 and 28,002", MNQ, [HITS("28,012"), HITS("28,002")]),
+    ("Let me know when MNQ hits either 28,012 or 28,002", MNQ, [HITS("28,012"), HITS("28,002")]), ("Let me know when MNQ goes above 28,012 and below 28,002", MNQ, [ABOVE("28,012"), BELOW("28,002")]),
+    ("Set alerts on MNQ at 28,012 and 28,002", MNQ, [HITS("28,012"), HITS("28,002")]), ("Set an alert on MNQ at 28,012 and another at 28,002", MNQ, [HITS("28,012"), HITS("28,002")]),
+    ("Set an alert on MNQ at 28,012 and one at 28,002", MNQ, [HITS("28,012"), HITS("28,002")]), ("Set two alerts on MNQ, 28,012 and 28,002", MNQ, [HITS("28,012"), HITS("28,002")]),
+    ("Set an alert for MNQ above 28,012", MNQ, [ABOVE("28,012")]), ("Set an alert for MNQ below 28,002", MNQ, [BELOW("28,002")]), ("Set an alert on MNQ above 28,012 or below 28,002", MNQ, [ABOVE("28,012"), BELOW("28,002")]),
+    ("Alert me on MNQ above 28,012 and below 28,002", MNQ, [ABOVE("28,012"), BELOW("28,002")]), ("Let me know when Nvidia hits 200, 210 or 220", "NVDA", [HITS("200"), HITS("210"), HITS("220")]),
+    ("Let me know if MNQ goes up or down 50 points", MNQ, [UP("50"), DOWN("50")]), ("Let me know if MNQ goes 50 points up or down", MNQ, [UP("50"), DOWN("50")]), ("Let me know if MNQ moves 50 points either way", MNQ, [UP("50"), DOWN("50")]),
+    ("Let me know if MNQ goes up 50 points or down 30 points", MNQ, [UP("50"), DOWN("30")]), ("Let me know if MNQ goes up 50 or down 30 points", MNQ, [UP("50"), DOWN("30")]),
+    ("Let me know if Nvidia is up 5 percent or down 5 percent", "NVDA", [UP("5", "percent"), DOWN("5", "percent")]), ("Let me know if Nvidia is up or down 5 percent", "NVDA", [UP("5", "percent"), DOWN("5", "percent")]),
+    ("Let me know if Nvidia moves 5 percent either way", "NVDA", [UP("5", "percent"), DOWN("5", "percent")]), ("Let me know if Nvidia moves 5 percent", "NVDA", [UP("5", "percent"), DOWN("5", "percent")]),
+    ("Let me know if Nvidia drops 5 percent or gains 5 percent", "NVDA", [DOWN("5", "percent"), UP("5", "percent")]), ("Let me know if Nvidia moves more than 5% today", "NVDA", [UP("5", "percent"), DOWN("5", "percent")]),
+    ("Let me know when MNQ crosses 28,000 in either direction", MNQ, [HITS("28,000")]), ("Let me know when MNQ reclaims 28,000", MNQ, [ABOVE("28,000")]),
+    ("Let me know when MNQ breaks out of 28,000 to 28,100", MNQ, [ABOVE("28,100"), BELOW("28,000")]), ("Let me know when MNQ leaves the 28,000 to 28,100 range", MNQ, [ABOVE("28,100"), BELOW("28,000")]),
+    ("Let me know if MNQ goes outside of 28,100 and 28,000", MNQ, [ABOVE("28,100"), BELOW("28,000")]), ("Let me know when gold goes above 4,000 or below 3,900", "TVC:GOLD", [ABOVE("4,000"), BELOW("3,900")]),
+    ("Ping me when Bitcoin goes over 100k or under 90k", "COINBASE:BTCUSD", [ABOVE("100k"), BELOW("90k")]), ("Let me know when MNQ gets back above 28,000 or loses 27,900", MNQ, [ABOVE("28,000"), BELOW("27,900")]),
+    ("Give me a heads up when MNQ is over twenty eight one hundred or under twenty eight thousand", MNQ, [ABOVE("twenty eight one hundred"), BELOW("twenty eight thousand")]),
+):
+    for where in ("notes", "claude", "chart"):
+        got = ask(text, where)
+        check(f"{text}  (in {where})", got and got[0] == "price watch" and (got[1][0], got[1][1], got[1][3]), ("set", symbol, marks))
+for text, marks in (
+    ("Alert me above 200 or below 180", [ABOVE("200"), BELOW("180")]), ("Alert me above 200", [ABOVE("200")]), ("Alert me below 180", [BELOW("180")]), ("Let me know if it goes over 200 or under 180", [ABOVE("200"), BELOW("180")]),
+    ("Set an alert at 200 and 180", [HITS("200"), HITS("180")]), ("Alert me if it breaks 200 or 180", [HITS("200"), HITS("180")]), ("Let me know at 190.50", [HITS("190.50")]), ("Ping me at 190.50 and 185", [HITS("190.50"), HITS("185")]),
+    ("Give me a heads up at 190.50 or 185.25", [HITS("190.50"), HITS("185.25")]),
+):
+    got = ask(text, "chart")
+    check(f"{text}, on a chart", got and got[0] == "price watch" and (got[1][1], got[1][3]), ("NVDA", marks))
+for text, each in (
+    ("Let me know when MNQ hits 28,012 and when Nvidia hits 200", [(MNQ, [HITS("28,012")]), ("NVDA", [HITS("200")])]), ("Let me know when MNQ hits 28,012 and Nvidia hits 200", [(MNQ, [HITS("28,012")]), ("NVDA", [HITS("200")])]),
+    ("Let me know when Nvidia hits 200 or Tesla drops below 380", [("NVDA", [HITS("200")]), ("TSLA", [BELOW("380")])]), ("Set alerts on MNQ at 28,012 and Nvidia at 200", [(MNQ, [HITS("28,012")]), ("NVDA", [HITS("200")])]),
+    ("Let me know when MNQ goes above 28,012 or below 28,002, or Nvidia hits 200", [(MNQ, [ABOVE("28,012"), BELOW("28,002")]), ("NVDA", [HITS("200")])]),
+):
+    for where in ("notes", "claude", "chart"):
+        got = ask(text, where)
+        check(f"{text}  (in {where})", got and got[0] == "steps" and [(kind, one[1], one[3]) for kind, one in got[1]], [("price watch", symbol, marks) for symbol, marks in each])
+for text, marks in (("Let me know when MNQ gets up to 28,100 or down to 27,900", [HITS("28,100"), HITS("27,900")]), ("Let me know if MNQ breaks 28,100 to the upside or 27,900 to the downside", [HITS("28,100"), HITS("27,900")]),
+    ("Alert me on MNQ at 28,100 on the upside and 27,900 on the downside", [HITS("28,100"), HITS("27,900")]), ("Let me know when MNQ hits 28,100 then 28,200", [HITS("28,100"), HITS("28,200")]),
+    ("Set an alarm when MNQ hits 28,100", [HITS("28,100")]), ("Set an alarm for MNQ at 28,100", [HITS("28,100")])):
+    for where in ("notes", "claude", "chart"):
+        got = ask(text, where)
+        check(f"{text}  (in {where})", got and got[0] == "price watch" and (got[1][0], got[1][1], got[1][3]), ("set", MNQ, marks))
+for text, wanted in (
+    ("Move my MNQ alert to 28,200", ("change", MNQ, "28,200", "")), ("Change my alert to 28,200", ("change", "", "28,200", "")), ("Raise the alert on MNQ to 28,200", ("change", MNQ, "28,200", "")), ("Change the MNQ alert from 28,100 to 28,200", ("change", MNQ, "28,200", "28,100")),
+    ("Move the 28,100 alert to 28,200", ("change", "", "28,200", "28,100")), ("Bump my alert up to 28,200", ("change", "", "28,200", "")),
+    ("Cancel the alert at 28,100", ("stop", "", "28,100")), ("Cancel the 28,100 alert", ("stop", "", "28,100")), ("Take off the MNQ alert at 28,100", ("stop", MNQ, "28,100")), ("Cancel the alert on MNQ at 28,100", ("stop", MNQ, "28,100")),
+    ("Cancel both alerts", ("stop", "")), ("Cancel both of my alerts", ("stop", "")), ("Never mind the alert", ("stop", "")), ("Never mind that MNQ alert", ("stop", MNQ)),
+    ("How many alerts do I have?", ("list",)), ("What are my alerts?", ("list",)), ("Is my alert still on?", ("list",)), ("Is the MNQ alert still on?", ("list",)), ("Are my alerts on?", ("list",)), ("Are you still watching MNQ?", ("list",)),
+):
+    for where in ("notes", "claude", "chart"):
+        check(f"{text}  (in {where})", ask(text, where), ("price watch", wanted))
+for text in ("Are you still watching the kids?", "Is the alert banner still on?", "Change my alarm to 7", "Move my meeting to 3", "Set an alarm for 7", "Set an alarm for Target at 5", "Set an alarm for work at 7", "Cancel my 7 AM alarm", "Change the alert text to red", "How many alerts did the system send?", "Never mind the error"):
+    for where in ("notes", "claude"):
+        check(f"not a price alert: {text}  (in {where})", (ask(text, where) or [""])[0] != "price watch")
+for text in (  # these are for Claude, or for something else
+    "Let me know when MNQ is above 28,000 and below 28,100", "Tell me if MNQ is above 28,000 or below 27,900", "Let me know if revenue is above 100 or below 50", "Let me know when the function returns more than 5 or less than 2",
+    "Let me know if my score is over 90 or under 70", "Alert me if the temperature goes above 100 or below 32", "Tell me if Nvidia is up or down", "Let me know if you want more or less than 5", "Let me know when you're done and 5 more things",
+    "Let me know if x is greater than 5 or y is less than 3", "Let me know which stocks are up or down 5 percent", "Warn me if the user enters a number above 100 or below 0", "Let me know if it's over 9 or under 5",
+):
+    for where in ("notes", "claude"):
+        got = ask(text, where)
+        check(f"not a price alert: {text}  (in {where})", not (got and ("price watch" in (got[0], *(step[0] for step in got[1] if got[0] == "steps")))))
 for text, marks in (("Let me know when it hits 200", [("hits", "200")]), ("Tell me when this gets above 190", [("above", "190")]), ("Set a price alert at 190", [("hits", "190")]), ("Alert me at 187.50", [("hits", "187.50")]), ("Set an alert at 200", [("hits", "200")]), ("Alert me at 200", [("hits", "200")])):
     got = ask(text, "chart")
     check(f"{text}, on a chart", got and got[0] == "price watch" and (got[1][1], got[1][3]), ("NVDA", marks))
@@ -110,7 +179,16 @@ mac.speak = lambda text: SPOKEN.append(text) or True
 mac.run = lambda *_: (True, "", "")
 safari.open_page = lambda page, new_tab=False: OPENED.append((page, new_tab)) or NOW.update({"NVDA": (187.54, 1.2)}) or True
 price_watch.looked_at = lambda: dict(NOW)
-begin, price_watch.begin = price_watch.begin, lambda: None
+begin, price_watch.begin, real_sleep = price_watch.begin, lambda: None, time.sleep
+maybe_late, price_watch.maybe_late = price_watch.maybe_late, lambda *_: False  # as if you pay for live futures. The other way is further down
+
+
+def wait_until(it_is):
+    until = time.time() + 5
+    while not it_is() and time.time() < until:
+        real_sleep(0.01)
+
+
 subprocess.run = lambda *_, **__: None
 price_watch.time.sleep = lambda _: None
 
@@ -123,7 +201,7 @@ def fresh(**prices):
 
 
 fresh(MNQ=(21987.25, 0.46))
-check("set", price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")])) and SAID, ["I'll tell you when MNQ hits 22,000. It's at 21,987.25 now. Keep its chart in sight, because Safari stops updating the ones you can't see. I'll keep your screen on."])
+check("set", price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")])) and SAID, ["I'll tell you when MNQ hits 22,000. It's at 21,987.25 now. Keep its chart open, and I'll keep your screen on."])
 check("nothing yet", price_watch.look({"MNQ1!": (21999.75, 0.5)}), [])
 ready = price_watch.look({"MNQ1!": (22000.0, 0.51)})
 check("there", [(watch["said"], price) for watch, price in ready], [("hit 22,000", 22000.0)])
@@ -132,7 +210,7 @@ check("and it says so", (SPOKEN, "MNQ hit 22,000. It's at 22,000." in SAID), (["
 check("only once", (price_watch.look({"MNQ1!": (22010.0, 0.52)}), price_watch.WATCHING), ([], []))
 fresh(MNQ=(21987.25, 0.46))
 price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000"), ("hits", "21,900")]))
-check("either side", (len(price_watch.WATCHING), "hits 22,000 or hits 21,900" in SAID[-1]), (2, True))
+check("either side", (len(price_watch.WATCHING), "hits 22,000 or 21,900" in SAID[-1]), (2, True))
 check("the lower one", [watch["said"] for watch, _ in price_watch.look({"MNQ1!": (21899.0, 0.1)})], ["hit 21,900"])
 check("the other one stays", [watch["said"] for watch in price_watch.WATCHING], ["hit 22,000"])
 fresh(MNQ=(21987.25, 0.46))
@@ -140,7 +218,7 @@ price_watch.do(("set", MNQ, "MNQ", [("up points", "50"), ("down points", "50")])
 check("50 points either way", sorted(watch["at"] for watch in price_watch.WATCHING), [21937.25, 22037.25])
 fresh(NVDA=(187.54, 1.2))
 price_watch.do(("set", "NVDA", "NVIDIA", [("up percent", "5")]))
-check("up 5 percent today", (SAID[-1], price_watch.look({"NVDA": (195.0, 4.9)}), len(price_watch.look({"NVDA": (195.8, 5.0)}))), ("I'll tell you when NVIDIA is up 5 percent. It's at 187.54 now. Keep its chart in sight, because Safari stops updating the ones you can't see. I'll keep your screen on.", [], 1))
+check("up 5 percent today", (SAID[-1], price_watch.look({"NVDA": (195.0, 4.9)}), len(price_watch.look({"NVDA": (195.8, 5.0)}))), ("I'll tell you when NVIDIA is up 5 percent. It's at 187.54 now. Keep its chart open, and I'll keep your screen on.", [], 1))
 fresh(NVDA=(187.54, 1.2))
 price_watch.do(("set", "NVDA", "NVIDIA", [("above", "180")]))
 check("it's already there", (SAID, price_watch.WATCHING), (["NVIDIA is already above 180. It's at 187.54."], []))
@@ -170,7 +248,7 @@ def pass_time(prices, seconds, begin):
     return begin + seconds
 
 
-ASLEEP = "MNQ's chart stopped updating, so I can't watch its price. Click on the chart to wake it up, and keep it in sight."
+ASLEEP = "MNQ's chart stopped updating, so I can't watch its price. Click on it, and reload the page if the price still doesn't move."
 OWN = "MNQ's chart stopped updating. For a price you can't miss, use TradingView's own alert: click on the chart, then press the left Option key and A."
 WAITING = "MNQ's chart stopped updating, so that alert is waiting. Click on the chart to wake it up."
 SIGHT = {}  # which charts you can see
@@ -219,15 +297,15 @@ price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
 pass_time({"MNQ1!": (21987.25, 0.46)}, 90, start)
 check("a new alert on another day starts over", SPOKEN, [ASLEEP])
 
-# two charts, which can't both show in one window
+# two charts at once
 BOTH = {"MNQ1!": (21987.25, 0.46), "NVDA": (187.54, 1.2)}
 fresh(MNQ=(21987.25, 0.46), NVDA=(187.54, 1.2))
 price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")])), price_watch.do(("set", "NVDA", "NVIDIA", [("hits", "190")]))
-check("a second one: it says how to keep both in sight", SAID[-1], "I'll tell you when NVIDIA hits 190. It's at 187.54 now. Keep both charts in sight, because Safari stops updating the ones you can't see: say \u201ccompare MNQ and NVIDIA\u201d to put them side by side. I'll keep your screen on.")
+check("a second one", SAID[-1], "I'll tell you when NVIDIA hits 190. It's at 187.54 now. Keep both charts open, and I'll keep your screen on.")
 now = pass_time(BOTH, 3, start)
 now = pass_time({**BOTH, "NVDA": (187.6, 1.2)}, 24, now)
 now = pass_time({**BOTH, "NVDA": (187.6, 1.2)}, 60, now)
-check("both stopped within half a minute: said together", SPOKEN, ["MNQ's and NVIDIA's charts stopped updating, so I can't watch their prices. Keep both in sight: say compare MNQ and NVIDIA to put them side by side."])
+check("both stopped within half a minute: said together", SPOKEN, ["MNQ's and NVIDIA's charts stopped updating, so I can't watch their prices. Click on each one, and reload the page if the price still doesn't move."])
 now = pass_time({"MNQ1!": (21988.0, 0.46), "NVDA": (187.7, 1.2)}, 0, now)
 check("and moving together", SAID[-1], "MNQ and NVIDIA are moving again, and I'm watching them.")
 fresh(MNQ=(21987.25, 0.46), NVDA=(187.54, 1.2))
@@ -241,9 +319,9 @@ check("which is said right after", SPOKEN, [ASLEEP])
 fresh(MNQ=(21987.25, 0.46), NVDA=(187.54, 1.2), TSLA=(400.0, 0.5))
 for symbol, name, mark in ((MNQ, "MNQ", "22,000"), ("NVDA", "NVIDIA", "190"), ("TSLA", "Tesla", "410")):
     price_watch.do(("set", symbol, name, [("hits", mark)]))
-check("three of them", SAID[-1], "I'll tell you when Tesla hits 410. It's at 400 now. Keep all the charts in sight, in windows side by side, because Safari stops updating the ones you can't see. I'll keep your screen on.")
+check("three of them", SAID[-1], "I'll tell you when Tesla hits 410. It's at 400 now. Keep all the charts open, and I'll keep your screen on.")
 pass_time({**BOTH, "TSLA": (400.0, 0.5)}, 66, start)
-check("all three stopped", SPOKEN, ["MNQ's, NVIDIA's and Tesla's charts stopped updating, so I can't watch their prices. Put them in windows side by side, because Safari stops updating the ones you can't see."])
+check("all three stopped", SPOKEN, ["MNQ's, NVIDIA's and Tesla's charts stopped updating, so I can't watch their prices. Click on each one, and reload the page if the price still doesn't move."])
 
 # a quiet market isn't a stopped chart
 fresh(ABCD=(14.2, 0.1))
@@ -277,6 +355,59 @@ price_watch.look({"NVDA": (187.54, 1.2)}, now + 7200)
 check("nor right after your Mac was asleep for two hours", SPOKEN, [])
 price_watch.look({}, now + 14400), price_watch.look({}, now + 14403)
 check("nor is a chart lost while the Mac slept", SPOKEN, [])
+
+for behind, better in ((0, "use TradingView's own alert: click on the chart, then press the left Option key and A"), (10, "set the alert on the platform you trade on")):
+    fresh(MNQ=(21987.25, 0.46))
+    price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+    price_watch.WATCHING[0]["behind"], price_watch.STATE["naps"] = behind, 1
+    price_watch.stopped(["MNQ"], False, 70)
+    check(f"the second time, what's better ({behind} minutes behind)", SPOKEN, [f"MNQ's chart stopped updating. For a price you can't miss, {better}."])
+
+tabs_first, safari.read_tabs = safari.read_tabs, lambda quietly=False: [{"address": CHART + name, "title": name} for name in ("MNQ", "NVDA", "TSLA")]
+for in_sight in (False, True):
+    fresh(MNQ=(21987.25, 0.46))
+    price_watch.STATE["naps"] = 0
+    price_watch.stopped(["MNQ"], in_sight, 70)
+    check(f"three charts open is one too many for the free plan (in sight: {in_sight})", SPOKEN, ["MNQ's chart stopped updating, so I can't watch its price. You have 3 charts open, and TradingView's free plan only keeps 2 going. Close one you don't need, then press Restore connection on MNQ's."])
+safari.read_tabs = tabs_first
+
+# closing the Mac: nothing can be watched then, so it says so once you're back
+fresh(MNQ=(21987.25, 0.46), NVDA=(187.54, 1.2))
+sys.modules.setdefault("checkup", __import__("checkup"))
+lid = {"open": True}
+awake_for_real, sys.modules["checkup"].awake = sys.modules["checkup"].awake, lambda: lid["open"]
+price_watch.STATE.update(ticked=None, blind=None)
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+price_watch.WATCHING[0]["since"] = start
+SAID.clear()
+for later in (0, 3, 6, 200, 203):
+    price_watch.after_sleep(start + later)
+check("a short nap isn't worth a word", SAID, [])
+lid["open"] = False
+for later in (4000, 4003, 7300, 7303):  # a closed Mac wakes up for a few seconds now and then
+    price_watch.after_sleep(start + later)
+check("nothing while it's still closed", SAID, [])
+lid["open"] = True
+price_watch.after_sleep(start + 7403)
+check("back again: what it missed", SAID, ["Your Mac was asleep for 2 hours, so I couldn't watch MNQ. I'm watching it again."])
+price_watch.after_sleep(start + 7406)
+check("only once", len(SAID), 1)
+price_watch.do(("set", "NVDA", "Nvidia", [("hits", "200")]))
+price_watch.WATCHING[1]["since"] = start + 7407
+SAID.clear()
+price_watch.after_sleep(start + 7409), price_watch.after_sleep(start + 7409 + 2700)
+check("two of them", SAID, ["Your Mac was asleep for 45 minutes, so I couldn't watch MNQ and Nvidia. I'm watching them again."])
+price_watch.WATCHING.clear()
+SAID.clear()
+price_watch.after_sleep(start + 20000)
+check("nothing to watch, nothing to say", SAID, [])
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+price_watch.WATCHING[0]["since"] = start + 20001
+SAID.clear()
+price_watch.after_sleep(start + 20003)
+check("one you set after the nap wasn't missed", SAID, [])
+sys.modules["checkup"].awake = awake_for_real
+price_watch.STATE.update(ticked=None, blind=None)
 fresh(MNQ=(21987.25, 0.46))
 hours(False, True)
 price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
@@ -337,7 +468,7 @@ hours(False, False)
 price_watch.stay_up()
 check("the market closed: your Mac can sleep", (STARTED[1].over, STARTED[1].pid in mac.ALSO_AWAKE, price_watch.STATE["awake"]), (-15, False, None))
 price_watch.do(("set", MNQ, "MNQ", [("hits", "21,000")]))
-check("so it doesn't say the screen stays on", SAID[-1], "I'll tell you when MNQ hits 21,000. It's at 21,987.25 now. Keep its chart in sight, because Safari stops updating the ones you can't see.")
+check("so it doesn't say the screen stays on", SAID[-1], "I'll tell you when MNQ hits 21,000. It's at 21,987.25 now. Keep its chart open.")
 hours()
 for watch in price_watch.WATCHING:
     watch["since"] -= 9 * 3600
@@ -365,19 +496,35 @@ for what, windows, tabs, wanted in (
 screen.CGWindowListCopyWindowInfo = lambda options, near: 1 / 0
 check("a chart, when the Mac won't say", safari.in_sight(tab), None)
 
-# a hidden chart can be showing an old price, so it's brought up before anything is worked out from it
+# a hidden chart can be showing an old price, so unless it's moving, it's brought up before anything is worked out from it
 BROUGHT, tabs_before, go_before, sight_before = [], safari.read_tabs, safari.go_to, safari.in_sight
 fresh(MNQ=(21987.25, 0.46))
 hidden = {"window": "7", "index": "3", "current": False, "address": CHART + "CME_MINI%3AMNQ1%21", "title": "MNQ1! 21,987.25 \u25b2 +0.46% Unnamed"}
 safari.read_tabs = lambda quietly=False: [dict(hidden)]
 safari.go_to = lambda tab, address="": BROUGHT.append(tab["index"]) or NOW.update({"MNQ1!": (22050.0, 0.75)}) or True
 price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
-check("the chart was hidden: it's brought up, and the new price counts", (BROUGHT, price_watch.WATCHING[0]["way"], SAID[0], SAID[-1].split(" Keep")[0]), (["3"], -1, "Bringing up MNQ's chart, because Safari stops updating the ones you can't see.", "I'll tell you when MNQ hits 22,000. It's at 22,050 now."))
+check("the chart was hidden and still: it's brought up, and the new price counts", (BROUGHT, price_watch.WATCHING[0]["way"], SAID[0], SAID[-1].split(" Keep")[0]), (["3"], -1, "Bringing up MNQ's chart, to be sure its price is up to date.", "I'll tell you when MNQ hits 22,000. It's at 22,050 now."))
+fresh(MNQ=(21987.25, 0.46))
+BROUGHT.clear()
+ticks = iter([(21987.25, 0.46), (21987.25, 0.46), (21988.5, 0.47)])
+steady, price_watch.looked_at = price_watch.looked_at, lambda: {"MNQ1!": next(ticks, (21988.5, 0.47))}
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+check("hidden but still moving: it's left where it is", (BROUGHT, len(SAID), SAID[0].split(" Keep")[0]), ([], 1, "I'll tell you when MNQ hits 22,000. It's at 21,988.50 now."))
+price_watch.looked_at = steady
 fresh(MNQ=(21987.25, 0.46))
 BROUGHT.clear()
 safari.go_to = lambda tab, address="": BROUGHT.append(tab["index"]) or True
+SLEPT, no_sleep = [], price_watch.time.sleep
+price_watch.time.sleep = SLEPT.append
 price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
-check("and when it doesn't move, the price it has will do", (BROUGHT, price_watch.WATCHING[0]["way"]), (["3"], 1))
+check("and when it doesn't move, the price it has will do", (BROUGHT, price_watch.WATCHING[0]["way"], sum(SLEPT)), (["3"], 1, 10))
+fresh(MNQ=(21987.25, 0.46))
+BROUGHT.clear(), SLEPT.clear()
+hours(False, False)
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+check("with the market closed there's no waiting for it to move first", (BROUGHT, price_watch.WATCHING[0]["way"], sum(SLEPT)), (["3"], 1, 3))
+hours()
+price_watch.time.sleep = no_sleep
 fresh(MNQ=(21987.25, 0.46))
 BROUGHT.clear()
 for sight in (True, None):
@@ -410,6 +557,219 @@ check("it looks until it's there, then rests", (SPOKEN, price_watch.WATCHING, 0 
 price_watch.time.sleep, price_watch.rest = lambda _: None, resting
 fresh(MNQ=(21987.25, 0.46))
 price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+
+# trying it out for the self-check, with the real loop
+fresh(MNQ=(21987.25, 0.46))
+hours()
+price_watch.time.sleep, usual, price_watch.EVERY, real = real_sleep, price_watch.EVERY, 0.02, subprocess.Popen
+price_watch.STATE.update(thread=None, awake=None)
+price_watch.begin, subprocess.Popen = begin, Awake
+STARTED.clear()
+check("it looks, keeps the screen on, and stops", price_watch.try_out("MNQ1!", 21987.25), (True, "it looks every 0.02 seconds, keeps your screen on, and stops when there's nothing to watch"))
+check("nothing's said, and nothing's left", (SAID, SPOKEN, price_watch.WATCHING, price_watch.STATE["awake"], [one.over for one in STARTED]), ([], [], [], None, [-15]))
+hours(False, False)
+check("with the market closed the screen's left alone", (price_watch.try_out("MNQ1!", 21987.25), len(STARTED)), ((True, "it looks every 0.02 seconds, lets your screen sleep while the market's closed, and stops when there's nothing to watch"), 1))
+hours()
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+written = scripts.settings()["watching"]
+check("with one of yours on, it doesn't try anything", (price_watch.try_out("NVDA", 187.54), len(price_watch.WATCHING), scripts.settings()["watching"]), ((True, "1 on"), 1, written))
+price_watch.WATCHING.append({**price_watch.WATCHING[0], "pretend": True, "said": "hit 21,987,250"})
+price_watch.write_down()
+check("a pretend one is never written down", scripts.settings()["watching"], written)
+price_watch.WATCHING.clear()
+looked, price_watch.look = price_watch.look, lambda prices: 1 / 0
+check("it says so when it can't look", price_watch.try_out("MNQ1!", 21987.25), (False, "it isn't looking"))
+price_watch.look = looked
+loops = [one for one in threading.enumerate() if one is not threading.main_thread()]
+resting, price_watch.rest = price_watch.rest, lambda: sys.exit()  # that ends the loop
+wait_until(lambda: not any(one.is_alive() for one in loops))
+check("one loop was enough for all of that, and it's over", (len(loops), any(one.is_alive() for one in loops)), (1, False))
+price_watch.begin = lambda: None
+check("it says so when it never starts", price_watch.try_out("MNQ1!", 21987.25), (False, "it isn't looking"))
+price_watch.rest, price_watch.begin, price_watch.EVERY, price_watch.time.sleep, subprocess.Popen = resting, lambda: None, usual, lambda _: None, real
+price_watch.STATE.update(thread=None, awake=None)
+fresh(MNQ=(21987.25, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+
+# setting two at once
+fresh(MNQ=(28021.0, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "28,100"), ("hits", "27,900")]))
+check("two prices, said once", SAID[-1].split(".")[0], "I'll tell you when MNQ hits 28,100 or 27,900")
+fresh(MNQ=(28021.0, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("above", "28,012"), ("below", "28,002")]))
+check("already past one of them: the other one's set, and it says so", (SAID[-1], [(watch["way"], watch["at"]) for watch in price_watch.WATCHING]), ("I'll tell you when MNQ is below 28,002. It's already above 28,012, at 28,021. Keep its chart open, and I'll keep your screen on.", [(-1, 28002.0)]))
+fresh(MNQ=(28021.0, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("above", "28,012"), ("above", "28,015")]))
+check("past both: nothing to set", (SAID, price_watch.WATCHING), (["MNQ is already above 28,012. It's at 28,021."], []))
+fresh(MNQ=(28021.0, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("up points", "50"), ("down points", "50")]))
+check("both ways", SAID[-1].split(". ")[0], "I'll tell you when MNQ hits 28,071 or 27,971")
+SPOKEN.clear()
+price_watch.do(("stop", ""))
+check("both off", SPOKEN, ["Both price alerts are off."])
+fresh(MNQ=(28021.0, 0.46), NVDA=(187.54, 1.2))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "28,100"), ("below", "27,900")]))
+price_watch.do(("set", "NVDA", "Nvidia", [("hits", "200")]))
+levels = lambda: sorted((watch["name"], watch["way"], watch["at"], watch["said"]) for watch in price_watch.WATCHING)
+price_watch.do(("change", MNQ, "28,200", ""))
+check("move it: the nearest one goes", levels(), [("MNQ", -1, 27900.0, "is below 27,900"), ("MNQ", 1, 28200.0, "hit 28,200"), ("Nvidia", 1, 200.0, "hit 200")])
+price_watch.do(("change", "", "27,800", ""))
+check("without a name, by the price", levels(), [("MNQ", -1, 27800.0, "is below 27,800"), ("MNQ", 1, 28200.0, "hit 28,200"), ("Nvidia", 1, 200.0, "hit 200")])
+price_watch.do(("change", "", "210", ""))
+check("which can be another chart's", levels(), [("MNQ", -1, 27800.0, "is below 27,800"), ("MNQ", 1, 28200.0, "hit 28,200"), ("Nvidia", 1, 210.0, "hit 210")])
+price_watch.do(("change", MNQ, "28,300", "28,200"))
+check("from one price to another", levels(), [("MNQ", -1, 27800.0, "is below 27,800"), ("MNQ", 1, 28300.0, "hit 28,300"), ("Nvidia", 1, 210.0, "hit 210")])
+SAID.clear()
+price_watch.do(("change", MNQ, "28,021", "28,300"))
+check("to where it is already: the old one stays", (SAID, len(price_watch.WATCHING)), (["MNQ is at 28,021 right now."], 3))
+SPOKEN.clear()
+price_watch.do(("change", "TSLA", "300", ""))
+check("one you don't have", (SPOKEN, len(price_watch.WATCHING)), (["You don't have a price alert on that."], 3))
+price_watch.do(("stop", "", "27,800"))
+check("off by its price", (SPOKEN[-1], levels()), ("Okay, I'm not watching for 27,800 on MNQ anymore.", [("MNQ", 1, 28300.0, "hit 28,300"), ("Nvidia", 1, 210.0, "hit 210")]))
+price_watch.do(("stop", "", "99"))
+check("none at that price", (SPOKEN[-1], len(price_watch.WATCHING)), ("You don't have an alert at 99.", 2))
+fresh(NVDA=(140.5, -0.9))
+price_watch.do(("set", "NVDA", "Nvidia", [("up percent", "5"), ("down percent", "5")]))
+check("up or down in percent", SAID[-1].split(". ")[0], "I'll tell you when Nvidia is up 5 percent or down 5 percent")
+fresh()
+
+# what TradingView says on the chart itself: how far behind its price is, and that it has been cut off
+LATE = "MNQ1!\n1m\n5m\n15m\nMicro E-mini Nasdaq-100 Index Futures \u00b7 5 \u00b7 CME\n10 min delayed\nGet real-time\nO28,022.25 H28,048.50 L28,015.75 C28,039.50 +17.25 (+0.06%)"
+CUT = LATE + "\nWe've closed this connection\nWe had to turn off this connection to us because it looks like you've exceeded your plan's limits. Good news though, you can always upgrade.\nCurrent plan\nBasic\n2\nRecommended\nEssential\n10\nRestore connection\nGet more connections"
+WORDS = {"1": LATE, "2": "NVIDIA Corporation \u00b7 1D \u00b7 NASDAQ\nCboe One\nO187.10 H188.00"}
+page_words_for_real, read_before, sight_first, go_first = safari.page_words, safari.read_tabs, safari.in_sight, safari.go_to
+a_tab = lambda title: {"address": CHART + "X", "title": title}
+safari.page_words = lambda tab: WORDS.get(tab["index"], "")
+safari.read_tabs = lambda quietly=False: [{**a_tab(title), "window": "7", "index": str(number), "current": number == 1} for number, title in enumerate(("MNQ1! 28,039.50 \u25b2 +0.46% Unnamed", "NVDA 187.54 +1.2%"), 1)]
+WENT = []
+safari.go_to = lambda tab, address="": WENT.append(tab["index"]) or True
+safari.in_sight = lambda tab: True
+check("read off the page", [price_watch.on_the_page(symbol) for symbol in (MNQ, "NVDA", "AMD")], [{"cut": False, "most": 0, "behind": 10, "live": False}, {"cut": False, "most": 0, "behind": 0, "live": True}, {"cut": False, "most": 0, "behind": 0, "live": False}])
+for words, behind in (("Delayed by 15 min", 15), ("15-min delay", 15), ("20 minutes delayed", 20), ("Data is delayed", 0), ("5 minutes", 0), ("in 30 min. Delayed flights", 0)):
+    WORDS["1"] = words
+    check(f"how far behind: {words}", price_watch.on_the_page(MNQ)["behind"], behind)
+WORDS["1"] = LATE
+fresh(MNQ=(28039.5, 0.46), NVDA=(187.54, 1.2))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "28,100")]))
+check("it says it'll be late", SAID, ["I'll tell you when MNQ hits 28,100, about 10 minutes late, because TradingView is that far behind on it. It was at 28,039.50 then. Keep its chart open, and I'll keep your screen on."])
+check("and remembers it", (price_watch.WATCHING[0]["behind"], scripts.settings()["watching"][0]["behind"]), (10, 10))
+SAID.clear()
+price_watch.ring({**price_watch.WATCHING[0]}, 28100.25)
+check("when it goes off", (SAID, SPOKEN), (["MNQ hit 28,100 about 10 minutes ago. TradingView is that far behind on it."], ["MNQ hit 28,100 about 10 minutes ago"]))
+SAID.clear(), SPOKEN.clear()
+price_watch.ring({**price_watch.WATCHING[0], "said": "is below 28,000"}, 27999.0)
+check("a level it's past", SPOKEN, ["MNQ was below 28,000 about 10 minutes ago"])
+nothing = {"cut": False, "most": 0, "behind": 0, "live": False}  # it couldn't read that much of the page
+check("futures on a page that doesn't say", [maybe_late(symbol, nothing) for symbol in (MNQ, "CME:BTC1!", "NYMEX:CL1!", "COMEX:GC1!", "CBOT_MINI:MYM1!", "NVDA", "SP:SPX", "COINBASE:BTCUSD")], [True] * 5 + [False] * 3)
+check("not when it does", (maybe_late(MNQ, {**nothing, "behind": 10}), maybe_late(MNQ, {**nothing, "live": True})), (False, False))
+price_watch.maybe_late, WORDS["1"] = maybe_late, "Upgrade"
+fresh(MNQ=(28039.5, 0.46), NVDA=(187.54, 1.2))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "28,100")]))
+check("then it says they usually are", SAID, ["I'll tell you when MNQ hits 28,100. It's at 28,039.50 on your chart, which is 10 minutes behind unless you pay TradingView for live futures. Keep its chart open, and I'll keep your screen on."])
+SAID.clear(), SPOKEN.clear()
+price_watch.ring({**price_watch.WATCHING[0]}, 28100.25)
+check("and when it goes off, that it's on your chart", (SAID, SPOKEN), (["MNQ hit 28,100 on your chart. That's 10 minutes behind unless you pay TradingView for live futures."], ["MNQ hit 28,100 on your chart"]))
+price_watch.maybe_late, WORDS["1"] = (lambda *_: False), LATE
+fresh(MNQ=(28039.5, 0.46), NVDA=(187.54, 1.2))
+price_watch.do(("set", "NVDA", "Nvidia", [("hits", "200")]))
+check("a live price says nothing about it", SAID, ["I'll tell you when Nvidia hits 200. It's at 187.54 now. Keep its chart open, and I'll keep your screen on."])
+SAID.clear(), SPOKEN.clear()
+price_watch.ring({**price_watch.WATCHING[0]}, 200.1)
+check("nor when it goes off", (SAID, SPOKEN), (["Nvidia hit 200. It's at 200.10."], ["Nvidia hit 200"]))
+WORDS["1"] = CUT
+check("a chart that's been cut off", price_watch.on_the_page(MNQ), {"cut": True, "most": 2, "behind": 10, "live": False})
+fresh(MNQ=(28021.0, -0.89))
+WENT.clear()
+price_watch.do(("set", MNQ, "MNQ", [("hits", "28,100")]))
+check("nothing's set on an old price: it shows you the chart and says what to press", (WENT, price_watch.WATCHING, SAID), (["1"], [], ["TradingView has cut off MNQ's chart, because your plan keeps 2 going at once. Press Restore connection on it, then ask me again."]))
+WORDS["1"] = LATE
+fresh(MNQ=(28039.5, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "28,100")]))
+SAID.clear()
+WORDS["1"], began = CUT, price_watch.WATCHING[0]["moved"]
+price_watch.notice_cut_off(began + 9)
+check("one that's still for a few seconds isn't looked into", (SPOKEN, "asleep" in price_watch.WATCHING[0]), ([], False))
+price_watch.notice_cut_off(began + 14)
+check("one that TradingView cut off is noticed within seconds", SPOKEN, ["TradingView has cut off MNQ's chart, because your plan keeps 2 going at once, so I can't watch its price. Close a chart you don't need, then press Restore connection on MNQ's."])
+price_watch.notice_cut_off(began + 30)
+now = pass_time({"MNQ1!": (28039.5, 0.46)}, 200, began + 30)
+check("once is enough", len(SPOKEN), 1)
+SAID.clear()
+price_watch.look({"MNQ1!": (28041.0, 0.46)}, now + 3)
+check("and it says when it's back", SAID, ["MNQ is moving again, and I'm watching it."])
+WORDS["1"] = LATE
+SPOKEN.clear()
+asked = []
+safari.page_words = lambda tab: asked.append(tab["index"]) or LATE
+for later in range(0, 60, 3):
+    price_watch.notice_cut_off(now + 3 + later)
+check("a quiet one is only looked at now and then", (SPOKEN, 2 <= len(asked) <= 5), ([], True))
+hours(False, False)
+asked.clear()
+price_watch.notice_cut_off(now + 500)
+check("and not at all while the market's closed", asked, [])
+hours()
+price_watch.WATCHING.clear()
+
+# a chart that's being watched keeps its tab
+charts = [{**a_tab("MNQ1! 28,039.50 +0.46%"), "address": "https://www.tradingview.com/chart/AbCd1234/?symbol=X", "window": "7", "index": "1", "current": True}, {**a_tab("NVDA 187.54 +1.2%"), "address": "https://www.tradingview.com/chart/AbCd1234/?symbol=NVDA", "window": "7", "index": "2", "current": False}]
+taken = lambda page, tabs: (safari.tab_to_reuse(page, tabs) or [{"index": None}])[0]["index"]
+check("nothing watched: the one in front changes", taken(CHART + "TSLA", charts), "1")
+price_watch.WATCHING.append({"symbol": MNQ, "name": "MNQ", "way": 1, "at": 29000.0, "kind": "price", "said": "hit 29,000", "since": time.time()})
+check("MNQ is watched: the other one changes", taken(CHART + "TSLA", charts), "2")
+check("the only one is watched: a new tab", taken(CHART + "TSLA", charts[:1]), None)
+check("the same stock on another timeframe is fine", taken(CHART + "CME_MINI%3AMNQ1%21&interval=60", charts), "1")
+check("just the chart page is fine too", taken("https://www.tradingview.com/chart/", charts), "1")
+price_watch.WATCHING.clear()
+safari.page_words, safari.read_tabs, safari.in_sight, safari.go_to = page_words_for_real, read_before, sight_first, go_first
+fresh(MNQ=(21987.25, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")]))
+
+# the self-check's line about it: how lively the prices are, in sight and hidden
+import checkup
+
+ticks = {"n": 0}
+OPEN_NOW = [("MNQ1! {:,} +0.46%", 1, True), ("NVDA {:,} +1.2%", 3, False), ("KO {:,} +0.1%", 99, False), ("Gmail", 1, True)]
+
+
+def their_tabs(quietly=False):
+    ticks["n"] += 1
+    return [{"address": "https://www.tradingview.com/chart/abc/?symbol=X" if "{" in name else "https://mail.google.com", "title": name.format(100 + ticks["n"] // slow), "sight": sight} for name, slow, sight in OPEN_NOW]
+
+
+SAYS, READ = {"title": "", "words": ""}, []
+patched = [(checkup.safari, "page_words", lambda tab: SAYS["words"] if SAYS["title"] in tab["title"] else "a page"), (checkup, "awake", lambda: True), (checkup.mac, "run", lambda *_: (True, "321", "")), (checkup.safari, "front_tab", lambda: None), (checkup.safari, "read_tabs", their_tabs), (checkup.safari, "in_sight", lambda tab: tab["sight"])]
+usual_ones = [(where, what, getattr(where, what)) for where, what, _ in patched]
+for where, what, instead in patched:
+    setattr(where, what, instead)
+
+
+def the_line():
+    ticks["n"] = 0
+    lines = dict(checkup.looks(None, "", 1))
+    lines["The screen"]()
+    fine, words = lines["Prices on your charts"]()
+    READ[:] = [words.partition(" On the page: ")[2]]
+    return fine, words.partition(" On the page: ")[0]
+
+
+hours(False, False)
+check("how often each one moved", the_line(), (True, "3 of 3 charts. In sight: 1, and 1 moved (12 times in 9 seconds). Hidden: 2, and 1 moved (4 times in 9 seconds)."))
+hours()
+check("while the market's open, one that doesn't move is named as a problem", the_line()[1].split(". ")[-1], "The market's open, so a chart that doesn't move has been stopped.")
+SAYS.update(title="KO", words=CUT)
+check("one that TradingView has cut off", the_line()[1].split("). ", 2)[-1], "Your plan keeps 2 charts going at once, so TradingView has cut off 1. 1 is 10 minutes behind.")
+check("and how much of the page it could read", READ, [f"6 and 6 and {len(CUT)} letters, 1 with the timeframe."])
+SAYS.update(title="MNQ1!", words=LATE)
+check("one that's behind", the_line()[1].split("). ", 2)[-1], "The market's open, so a chart that doesn't move has been stopped. 1 is 10 minutes behind.")
+SAYS.update(title="", words="")
+OPEN_NOW[1:3] = []
+check("nothing hidden", the_line(), (True, "1 of 1 charts. In sight: 1, and 1 moved (12 times in 9 seconds). Hidden: 0, and 0 moved."))
+OPEN_NOW[:1] = []
+check("no chart at all", the_line(), (None, "no chart open"))
+for where, what, usual_one in usual_ones:
+    setattr(where, what, usual_one)
 
 # it survives a restart, for the day
 check("written down", [watch["said"] for watch in scripts.settings()["watching"]], ["hit 22,000"])

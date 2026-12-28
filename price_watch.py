@@ -1,8 +1,8 @@
 """Tells you when a price gets there: "let me know when MNQ hits 22,000", "alert me if Nvidia drops below 180".
 
 It goes by the price in the name of that chart's tab in Safari, like "NVDA 187.54 +1.2%", and looks every few seconds. So the chart has to stay
-open and in sight (Safari stops updating pages you can't see), the price is only as fresh as TradingView's is for you, and it's a tap on the
-shoulder, never a stop. Nothing on the page is pressed. When a price stops moving, it says so.
+open, the price is only as fresh as TradingView's is for you, and it's a tap on the shoulder, never a stop. Nothing on the page is pressed. A page
+you haven't looked at for a while can stop updating, so when a price stands still for too long, it says so.
 
 parse(text) -> ("price watch", ("set", ticker, its name, [(which way, the price as you said it), ...]))
                ("price watch", ("stop", ticker or "")) or ("price watch", ("list",)), or None. do(what) does it on the Mac.
@@ -23,19 +23,21 @@ WATCHING = KEPT.get("WATCHING", [])  # [{"symbol", "name", "way": 1 up or -1 dow
 STATE = KEPT.get("STATE", {"thread": None, "awake": None})
 STATE.setdefault("naps", 0)  # how often it's had to say that a chart stopped
 EVERY = 3  # seconds between looks
+CUT_OFF = re.compile(r"closed this connection|exceeded your plan|\brestore connection\b|session (?:was |has been )?disconnected", re.I)  # TradingView, when more charts are open than your plan allows
+BEHIND = re.compile(r"\b(\d{1,3})[- ]min(?:ute)?s? delay(?:ed)?\b|\bdelayed (?:by )?(\d{1,3}) ?min", re.I)
 IN_THE_NAME = re.compile(r"^\W*(?P<s>[A-Z0-9][A-Z0-9.!/&_\-]{0,24}) (?P<p>[\u2212-]?[\d,]+(?:\.\d+)?)(?:\s+\S?\s*(?P<c>[+\u2212-]?[\d.]+)\s?%)?(?:\s|$)")
 
 FIRST = r"(?:(?:(?:can|could|would|will) you|please|hey|just|ok|okay|yo|and|then|i (?:want|need) you to|go ahead and)[\s,]+)*"
 TELL = (r"(?:let me know|give me (?:a (?:heads[- ]?up|shout|ping|holler|buzz|warning)|an alert)|(?:price )?alert(?: me)?|notify me|warn me|ping me|buzz me|holler(?: at me)?|(?P<t>tell me)|remind me|say something|wake me up"
-        r"|(?:set|make|create|add|put)(?: me)?(?: up)? (?:(?:an?|the|another|my) )?(?:new )?(?:price )?alerts?(?: for me)?|watch(?: out)? for|look out for|keep an eye out for)")
+        r"|(?:set|make|create|add|put)(?: me)?(?: up)? (?:(?:an?|the|another|my) )?(?:new )?(?:price )?(?:alerts?|(?P<alarm>alarm))(?: for me)?|watch(?: out)? for|look out for|keep an eye out for)")
 WHEN = r"(?:for )?(?:when(?:ever)?|if|once|as soon as|the (?:second|minute|moment)(?: that)?|in case)"
-PRICE = r"\$?(?:\d{1,3}:\d\d|\d[\d,]*(?:\.\d+)?(?: ?k\b| \d[\d.]*)?|(?!(?:a|an)\b(?! (?:hundred|thousand|million)))" + controls.NUMBER + r")(?: (?:dollars?|bucks|a share|even|flat|points?))*"
+PRICE = r"\$?(?:\d{1,3}:\d\d|\d(?:[\d,]*\d)?(?:\.\d+)?(?: ?k\b| \d[\d.]*)?|(?!(?:a|an)\b(?! (?:hundred|thousand|million)))" + controls.NUMBER + r")(?: (?:dollars?|bucks|a share|even|flat|points?))*"
 GOES = r"(?:goes?|gets?|is|trades?|moves?|comes?|pushes|closes?|crosses|pops?|breaks?)"
-ABOVE = rf"(?:(?:{GOES}|climbs|rises|rallies|runs)(?: back)?(?: up)? (?:above|over|past|higher than|more than)|tops|clears|takes out)"
+ABOVE = rf"(?:(?:{GOES}|climbs|rises|rallies|runs)(?: back)?(?: up)? (?:above|over|past|higher than|more than)|tops|clears|takes out|reclaims|retakes)"
 BELOW = rf"(?:(?:{GOES}|falls|drops|dips|slips|sinks)(?: back)?(?: down)? (?:below|under|beneath|lower than|less than)|loses)"
 HITS = r"(?:(?P<past>hit)|hits|reach(?:es)?|touch(?:es)?|tags?|crosses|breaks(?: through)?|(?:gets?|goes|comes|climbs|rises|rallies|runs|falls|drops|dips|pulls)(?: back)?(?: up| down)? to|(?:is|gets|trades)(?: back)? at|prints)"
 MOVE = rf"(?:(?P<up>{ABOVE})|(?P<down>{BELOW})|(?P<hits>{HITS}))"
-AFTER = r"(?:[\s,]+(?:again|today|tonight|please|for me|right away|on the chart|on trading ?view|this (?:morning|afternoon|week)|tomorrow|thanks|thank you|bro|man))*"
+AFTER = r"(?:[\s,]+(?:either way|in either direction|again|today|tonight|please|for me|right away|on the chart|on trading ?view|this (?:morning|afternoon|week)|tomorrow|thanks|thank you|bro|man))*"
 THE_ONE_UP = r"(?:it|this|that|we|they|price|the price|the chart|this chart|this one|that one|the stock|this stock|the contract)"
 NAME = r"(?P<n>(?:(?:the )?price (?:of|on|for) )?[\w&.' \-]{1,34}?)"
 SET = (
@@ -47,10 +49,34 @@ PERCENT = re.compile(
     rf"{FIRST}{TELL} {WHEN} {NAME} (?:(?:is|goes|gets|moves|trades)(?: back)? (?P<d>up|down)|(?P<u2>rises|climbs|gains|rallies|jumps|pops)|(?P<d2>falls|drops|loses|dips|sinks|slides|tanks)) (?:by |more than |over |at least )?(?P<p>{controls.NUMBER}) ?(?:%|percent)(?: (?:on the day|or more))?{AFTER}", re.I)
 POINTS = re.compile(
     rf"{FIRST}{TELL} {WHEN} {NAME} (?:(?:is|goes|gets|moves|runs|comes) (?P<d>up|down)|(?P<u2>rises|climbs|gains|rallies|jumps|pops)|(?P<d2>falls|drops|loses|dips|sinks|slides|tanks)|(?P<e>moves|runs)) (?:by |another |more than |at least )?(?P<p>{controls.NUMBER}) (?:more )?(?:points?|dollars|bucks|handles)(?: (?:from here|either way|in either direction|or more|lower|higher))*{AFTER}", re.I)
+# more than one price, way or name in a sentence
+UP, DOWN = r"(?:above|over|past|higher than|more than)", r"(?:below|under|beneath|lower than|less than)"
+OPENING = re.compile(rf"{FIRST}(?:{TELL}|(?P<some>(?:set|make|create|add|put)(?: me)?(?: up)? (?:(?:two|three|a couple(?: of)?|some|a few|both|my) )?(?:new )?(?:price )?alerts))(?=[\s,:])[\s,:]*", re.I)
+CLAUSE = re.compile(
+    rf"(?:{WHEN} )?(?:either )?(?:(?:(?P<on>on|for) )?(?P<n>(?!(?:{WHEN}|another|one|a|an|either|at|to)\b)[\w&.' \-]{{1,34}}?)[,:]? )??(?:either )?(?:(?:another|one|a second)(?: one| alert)? )?"
+    rf"(?:(?P<up>{ABOVE}|{UP})|(?P<down>{BELOW}|{DOWN})|(?P<hits>{HITS.replace('(?P<past>hit)|', '')}|at|to go off at|(?:back )?(?:up|down) to)|(?P<bare>)) ?(?:either )?(?P<p>{PRICE})(?: (?:to|on) the (?:up|down|high|low) ?side)?(?={AFTER}[.!]?$|,? (?:or|and|then)\b|, )", re.I)
+AND_THEN = re.compile(r",? (?:or|and|then)(?: also| then)? |, ", re.I)
+OUT_OF = re.compile(
+    rf"{FIRST}{TELL} {WHEN} {NAME} (?:(?:breaks?|gets?|goes?|comes?|moves?|runs?|trades?|is)(?: back)? (?:out(?:side)?(?: of)?)|leaves?|exits?) (?:the |its |a |this )?(?:range )?(?:of |from |between )?(?P<p>{PRICE})(?: ?[-\u2013] ?| (?:to|and|through|or) )(?P<p2>{PRICE})(?: (?:range|zone|area|box))?{AFTER}", re.I)
+EITHER = r"(?:up (?:or|and) down|down (?:or|and) up|either way|in either direction|one way or the other|both ways|in any direction)"
+ABOUT = r"(?:by )?(?:another |more than |over |at least |about )?"
+UNIT = r"(?:%|percent|(?:more )?(?:points?|dollars|bucks|handles))"
+ON_THE_DAY = r"(?: (?:on the day|or more|from here))*"
+SWING = re.compile(
+    rf"{FIRST}{TELL} {WHEN} {NAME} (?:(?:is|goes|gets|moves|trades|swings|runs|changes)(?: back)? {EITHER} {ABOUT}(?P<p>{controls.NUMBER}) ?(?P<u>{UNIT})|(?:(?:moves|swings|changes)|(?P<e>goes|gets|runs|is)) {ABOUT}(?P<p2>{controls.NUMBER}) ?(?P<u2>{UNIT})(?P<w>,? {EITHER})?){ON_THE_DAY}{AFTER}", re.I)
+A_MOVE = r"(?:(?:(?:is|goes|gets|moves|trades)(?: back)? )?(?:(?P<up{0}>up)|down)|(?P<rises{0}>rises|climbs|gains|rallies|jumps|pops|adds)|falls|drops|loses|dips|sinks|slides|tanks|sheds)"
+TWO_MOVES = re.compile(
+    rf"{FIRST}{TELL} {WHEN} {NAME} {A_MOVE.replace('{0}', '')} {ABOUT}(?P<p>{controls.NUMBER})(?: ?(?P<u>{UNIT}))? or (?:(?:if |when )?it )?{A_MOVE.replace('{0}', '2')} {ABOUT}(?P<p2>{controls.NUMBER}) ?(?P<u2>{UNIT}){ON_THE_DAY}{AFTER}", re.I)
+OFF = r"(?:stop|cancel|delete|remove|clear|turn off|shut off|take off|forget|get rid of|end|drop|kill|never ?mind)"
+STOP_ONE = re.compile(
+    rf"{FIRST}{OFF}(?: (?:my|the|that|this))?(?: (?P<n>(?!\d)[\w&.' \-]{{1,30}}?))? (?:(?P<p>{PRICE}) (?:price )?alert|(?:price )?alert(?: (?:on|for) (?P<n2>[\w&.' \-]{{1,30}}?))? (?:at|for) (?P<p2>{PRICE})){AFTER}", re.I)
+CHANGE = re.compile(
+    rf"{FIRST}(?:move|change|switch|update|raise|lower|bump|push|set|slide)(?: (?:my|the|that|this))?(?: (?P<n>(?!\d)[\w&.' \-]{{1,30}}?))?(?: (?P<old>{PRICE}))? (?:price )?alert(?: (?:on|for) (?P<n2>[\w&.' \-]{{1,30}}?))?(?: (?:from|at) (?P<old2>{PRICE}))?(?: up| down| over)? to (?P<p>{PRICE}){AFTER}", re.I)
 STOP = re.compile(
-    rf"{FIRST}(?:(?:stop|cancel|delete|remove|clear|turn off|forget|get rid of|end|drop|kill)(?: all(?: of)?)?(?: (?:my|the|that|those|these|your))?(?: (?P<n>[\w&.' \-]{{1,30}}?))? (?:price )?alerts?(?: (?:on|for|at) (?P<n2>[\w&.', \-]{{1,30}}?))?|(?:stop|quit) (?:watching|looking out for|keeping an eye (?:out for|on)) (?P<n3>[\w&.' \-]{{1,30}}?)){AFTER}", re.I)
+    rf"{FIRST}(?:{OFF}(?: (?:all|both|any)(?: of)?)?(?: (?:my|the|that|those|these|your))?(?: (?P<n>[\w&.' \-]{{1,30}}?))? (?:price )?alerts?(?: (?:on|for|at) (?P<n2>[\w&.', \-]{{1,30}}?))?|(?:stop|quit) (?:watching|looking out for|keeping an eye (?:out for|on)) (?P<n3>[\w&.' \-]{{1,30}}?)){AFTER}", re.I)
 LIST = re.compile(
-    rf"{FIRST}(?:(?:what|which)(?: price)? alerts? (?:do i have|are (?:set|on|there|running)|did i set)(?: (?:set|on|up|right now))*|(?:show|tell|read|give)(?: me)? (?:all )?(?:of )?my (?:price )?alerts|list (?:all )?(?:of )?my (?:price )?alerts|do i have any (?:price )?alerts(?: (?:set|on))?|what (?:are you|prices are you) watching(?: for)?(?: me)?)(?: right now)?", re.I)
+    rf"{FIRST}(?:(?:what|which)(?: price)? alerts? (?:do i have|are (?:set|on|there|running)|did i set)(?: (?:set|on|up|right now))*|(?:show|tell|read|give)(?: me)? (?:all )?(?:of )?my (?:price )?alerts|list (?:all )?(?:of )?my (?:price )?alerts|do i have any (?:price )?alerts(?: (?:set|on))?|what (?:are you|prices are you) watching(?: for)?(?: me)?|how many (?:price )?alerts (?:do i have|are (?:on|set))(?: (?:on|set|up))?|what are my (?:price )?alerts"
+    r"|(?:is|are) (?:my|the|that|those|all my) (?:(?P<n>[\w&.' \-]{1,30}?) )?(?:price )?alerts? (?:still )?(?:on|set|active|running|there|going|up)|are you (?:still )?watching (?P<w>[\w&.' \-]{1,30}?)(?: for me)?)(?: right now)?", re.I)
 
 
 def ticker_of(name):
@@ -86,11 +112,11 @@ def a_clock(said):
 
 def a_price(asked, said):
     """True when "alert me at 200" is about a price, with a chart in front of you, and not about the time."""
-    if not re.search(r"\balert|watch|look", asked, re.I):
-        return False
+    shown_now, value = IN_THE_NAME.match(controls.FRONT.get("title") or ""), controls.number(said) or 0
+    if not re.search(r"\balert|watch|look", asked, re.I):  # "let me know at 28,100", with its chart up
+        return bool(shown_now) and not a_clock(said) and 0.5 <= value / (float(shown_now["p"].replace(",", "").replace("\u2212", "-")) or 1) <= 2
     if not a_clock(said) or re.search(r"\bprice\b|\$|\d,\d{3}|\.\d|dollars|bucks", asked, re.I):
         return True
-    shown_now, value = IN_THE_NAME.match(controls.FRONT.get("title") or ""), controls.number(said) or 0
     if shown_now:
         now = float(shown_now["p"].replace(",", "").replace("\u2212", "-"))
         return 0.5 * now <= value <= 2 * now
@@ -110,12 +136,97 @@ def heard_right(text):
     return re.sub(r"\ban (NQ|ES)\b", r"M\1", text)  # "when MNQ" and "when an NQ" sound the same
 
 
+def as_number(said):
+    return float(run_together(said)) if run_together(said) else controls.number(re.sub(r"(?<=\d) ?k$", "000", said.replace("$", ""), flags=re.I))
+
+
+def moves(text):
+    """"Up or down 50 points", "up 5 percent or down 3", "out of 28,000 to 28,100": (the name, the marks), or None."""
+    match = SWING.fullmatch(text)
+    if match and not (match["e"] and not match["w"]):
+        kind = "percent" if re.match(r"%|percent", match["u"] or match["u2"], re.I) else "points"
+        return match["n"], [(f"up {kind}", match["p"] or match["p2"]), (f"down {kind}", match["p"] or match["p2"])]
+    match = TWO_MOVES.fullmatch(text)
+    if match:
+        kind = "percent" if re.match(r"%|percent", match["u2"], re.I) else "points"
+        return match["n"], [(f"{'up' if match['up'] or match['rises'] else 'down'} {kind}", match["p"]), (f"{'up' if match['up2'] or match['rises2'] else 'down'} {kind}", match["p2"])]
+    match = OUT_OF.fullmatch(text)
+    if match and as_number(match["p"]) and as_number(match["p2"]):
+        low, high = sorted((match["p"], match["p2"]), key=as_number)
+        return match["n"], [("above", high), ("below", low)]
+    return None
+
+
+def clauses(text):
+    """[(name, way, price), ...] for "when MNQ goes above 28,012 or below 28,002" and "when MNQ hits 28,012 and Nvidia hits 200". None when there's anything else in it."""
+    start = OPENING.match(text)
+    if not start:
+        return None
+    found, spot = [], start.end()
+    while len(found) < 4:
+        match = CLAUSE.match(text, spot)
+        if not match or not found and not match["n"] and match["hits"] and match["hits"].lower() not in ("at", "to go off at") and not re.match(WHEN, text[spot:], re.I):
+            return None
+        if found and match["n"] and not (match["up"] or match["down"] or match["hits"]):  # "and Nvidia 200"
+            return None
+        way = "above" if match["up"] else "below" if match["down"] else "hits"
+        found.append((match["n"] or "", way, match["p"], bool(match["bare"] is not None and not match["n"])))
+        spot = match.end()
+        if re.fullmatch(rf"{AFTER}[.!]?", text[spot:], re.I):
+            break
+        joined = AND_THEN.match(text, spot)
+        if not joined:
+            return None
+        spot = joined.end()
+    else:
+        return None
+    question = re.search(r"\btell me\b", start[0], re.I) and re.search(r"\btell me if\b.* (?:is|trades|gets) (?:back )?(?:at|above|over|below|under)\b", text, re.I)
+    return None if question or not start["some"] and len(found) == 1 and found[0][3] else [one[:3] for one in found]
+
+
+def several(text):
+    """The alerts in a sentence with more than one price, way or name in it: [(ticker, its name, marks), ...], or None."""
+    moved = moves(text)
+    if moved:
+        symbol, name = ticker_of(moved[0])
+        return [(symbol, name, moved[1])] if symbol else None
+    found = clauses(text)
+    if not found:
+        return None
+    alerts = []
+    for number, (called, way, price) in enumerate(found):
+        if number and (not called or re.fullmatch(THE_ONE_UP, called, re.I)):
+            alerts[-1][2].append((way, price))
+            continue
+        if not called and not a_price(text, price):
+            return None  # "remind me at 5 and 6"
+        symbol, name = ticker_of(called or None)
+        if not symbol:
+            return None
+        alerts.append((symbol, name, [(way, price)]))
+    for _, _, marks in alerts:
+        above, below = ([as_number(price) for way, price in marks if way == which] for which in ("above", "below"))
+        if re.search(r" and ", text) and above and below and None not in (*above, *below) and max(above) < min(below):
+            return None  # "above 28,000 and below 28,100" is a place to be, not two alerts
+    return alerts
+
+
 def parse(text):
     text = heard_right(re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!"))
     if len(text.split()) > 26:
         return None
-    if LIST.fullmatch(text):
+    asked = LIST.fullmatch(text)
+    if asked and all(ticker_of(name)[0] for name in (asked["n"], asked["w"]) if name):
         return "price watch", ("list",)
+    one = STOP_ONE.fullmatch(text) or CHANGE.fullmatch(text)
+    if one:
+        name = one["n"] or one["n2"] or ""
+        symbol = ticker_of(name)[0] if name and not re.fullmatch(r"(?:price|last|other|first)", name, re.I) else ""
+        if symbol is None:
+            return None
+        if one.re is CHANGE:
+            return "price watch", ("change", symbol, one["p"], one["old"] or one["old2"] or "")
+        return "price watch", ("stop", symbol, one["p"] or one["p2"])
     ends = STOP.fullmatch(text)
     if ends:
         name = ends["n"] or ends["n2"] or ends["n3"] or ""
@@ -123,6 +234,15 @@ def parse(text):
             return "price watch", ("stop", "")
         symbol = ticker_of(name)[0]
         return ("price watch", ("stop", symbol)) if symbol and (WATCHING or ends["n3"] is None) else None
+    one = single(text)
+    if one is not None:
+        return one or None
+    alerts = [("price watch", ("set", *alert)) for alert in several(text) or []]
+    return ("steps", alerts) if len(alerts) > 1 else alerts[0] if alerts else None
+
+
+def single(text):
+    """An alert for one thing: a price, or one of two, or a move one way. None when it isn't that, and False when it's a question for Claude."""
     for how, asks in (("percent", PERCENT), ("points", POINTS)):
         match = asks.fullmatch(text)
         if match:
@@ -139,9 +259,11 @@ def parse(text):
         if not match:
             continue
         if match["t"] and (match["past"] or a_clock(match["p"]) and re.search(r"\b(?:is|gets) (?:back )?at\b", text, re.I) or re.search(r"\btell me if\b.* (?:is|trades|gets) (?:back )?(?:at|above|over|below|under)\b", text, re.I)):
-            return None  # "tell me when Nvidia hit 200" and "tell me if it's above 200" are questions
+            return False  # "tell me when Nvidia hit 200" and "tell me if it's above 200" are questions
         if not match["n"] and not a_price(match[0], match["p"]):
-            return None  # "remind me at 5", "alert me at 930"
+            return False  # "remind me at 5", "alert me at 930"
+        if match["alarm"] and a_clock(match["p"]):
+            return False  # "set an alarm for work at 7"
         symbol, name = ticker_of(match["n"])
         if not symbol:
             return None
@@ -232,6 +354,37 @@ def looked_at():
     import safari
 
     return on_the_tabs(safari.read_tabs(quietly=True))
+
+
+def on_the_page(symbol):
+    """What TradingView says on that chart: whether it has cut it off, how many charts your plan allows, and how many minutes behind its price is."""
+    import safari
+
+    said = [safari.page_words(tab) for tab in safari.read_tabs(quietly=True) or [] if price_in(on_the_tabs([tab]), symbol)]
+    limit = next((found for found in (re.search(r"current plan\s+[\w ]+?\s+(\d+)\b", words, re.I) for words in said) if found), None)
+    behind = next((found for found in map(BEHIND.search, said) if found), None)
+    return {
+        "cut": bool(said) and all(CUT_OFF.search(words) for words in said), "most": int(limit[1]) if limit else 0, "behind": int(behind[1] or behind[2]) if behind else 0,
+        "live": not behind and any(safari.FRAME.search(words) for words in said),  # its name and timeframe are there to read, and nothing about a delay
+    }
+
+
+def maybe_late(symbol, page):
+    """True for futures when the page doesn't say: TradingView's are 10 minutes behind unless you pay for live ones."""
+    return bool(re.match(r"(?:CME|CBOT|NYMEX|COMEX)(?:_MINI)?:", symbol)) and not page["behind"] and not page["live"]
+
+
+def your_plan(page):
+    return f"because your plan keeps {page['most']} going at once" if page["most"] else "because it only keeps so many going at once"
+
+
+def needs(tab, page=""):
+    """True when that tab's price is being watched, so another chart shouldn't take its place. Another timeframe of the same one can."""
+    from urllib.parse import parse_qs
+
+    wanted = parse_qs(page.partition("?")[2]).get("symbol", [""])[0]
+    prices = on_the_tabs([tab])
+    return bool(wanted) and any(price_in(prices, watch["symbol"]) for watch in WATCHING if watch["symbol"].split(":")[-1] != wanted.split(":")[-1])
 
 
 BUSY = set("SPY QQQ IWM DIA TQQQ SQQQ SOXL SPX NDX IXIC DJI RUT NVDA TSLA AAPL AMD MSFT AMZN META GOOGL GOOG PLTR AVGO MU NFLX INTC SMCI COIN MSTR IONQ HOOD".split())
@@ -352,9 +505,32 @@ def standing_still(watches, now):
         stopped(names_of(asleep), all(sight[watch["symbol"]] for watch in asleep), max(now - watch["moved"] for watch in asleep))
 
 
+def notice_cut_off(now=None):
+    """A chart TradingView has cut off says so on its page, so there's no need to wait and see whether its price is only quiet."""
+    import mac
+
+    now = now or time.time()
+    still = [watch for watch in WATCHING if not (watch.get("asleep") or watch.get("gone") or watch.get("pretend")) and now - max(watch.get("moved", now), watch.get("asked", 0)) > 12 and can_move(watch["symbol"])]
+    cut = []
+    for watch in still:
+        watch["asked"] = now
+        page = on_the_page(watch["symbol"])
+        if page["cut"]:
+            watch["asleep"] = True
+            cut.append((watch["name"], page))
+    if cut:
+        names = list(dict.fromkeys(name for name, _ in cut))
+        whose, many = together([f"{name}'s" for name in names]), len(names) > 1
+        mac.wait_for_your_hand()
+        mac.speak(f"TradingView has cut off {whose} chart{'s' if many else ''}, {your_plan(cut[0][1])}, so I can't watch {'their prices' if many else 'its price'}. Close a chart you don't need, then press Restore connection on {whose}.")
+
+
 def stopped(names, in_sight, still):
     """These charts aren't updating, so their alerts can't be trusted. Out loud the first two times, and on the screen after that."""
     import mac
+    import safari
+
+    open_now = sum("tradingview.com/chart" in tab["address"] for tab in safari.read_tabs(quietly=True) or [])
 
     STATE["naps"] += 1
     many, whose = len(names) > 1, together([f"{name}'s" for name in names])
@@ -363,13 +539,14 @@ def stopped(names, in_sight, still):
         tell(f"{charts}, so {'those alerts are' if many else 'that alert is'} waiting. Click on {'each' if many else 'the'} chart to wake it up.", 12)
         return
     minutes = "a minute" if still < 90 else f"{round(still / 60)} minutes"
+    late = any(watch.get("behind") for watch in WATCHING if watch["name"] in names)  # then TradingView's own alert would be late too
+    better = "set the alert on the platform you trade on" if late else "use TradingView's own alert: click on the chart, then press the left Option key and A"
     mac.wait_for_your_hand()
     mac.speak(
-        f"{charts}. For a price you can't miss, use TradingView's own alert: click on the chart, then press the left Option key and A." if STATE["naps"] == 2 else
+        f"{charts}. For a price you can't miss, {better}." if STATE["naps"] == 2 else
+        f"{charts}, so I can't watch {'their prices' if many else 'its price'}. You have {open_now} charts open, and TradingView's free plan only keeps 2 going. Close one you don't need, then press Restore connection on {whose}." if open_now > 2 else
         f"{whose} price{'s haven' if many else ' hasn'}'t moved in {minutes}, so {'their charts' if many else 'its chart'} may be stuck. Reload the page{'s' if many else ''} to be sure." if in_sight else
-        f"{charts}, so I can't watch their prices. Keep both in sight: say compare {together(names)} to put them side by side." if len(names) == 2 else
-        f"{charts}, so I can't watch their prices. Put them in windows side by side, because Safari stops updating the ones you can't see." if many else
-        f"{charts}, so I can't watch its price. Click on the chart to wake it up, and keep it in sight.")
+        f"{charts}, so I can't watch {'their prices' if many else 'its price'}. Click on {'each one' if many else 'it'}, and reload the page if the price still doesn't move.")
 
 
 def trading():
@@ -398,35 +575,64 @@ def ring(watch, price):
     import mac
 
     mac.wait_for_your_hand()
-    said = f"{watch['name']} {watch['said']}"
-    hud.show(f"{said}. It's at {shown(price)}.", 25)
+    said, late = f"{watch['name']} {watch['said']}", watch.get("behind")
+    if late == "maybe":
+        said, whole = f"{said} on your chart", f"{said} on your chart. That's 10 minutes behind unless you pay TradingView for live futures."
+    elif late:
+        said = f"{said.replace(' is ', ' was ', 1)} about {late} minutes ago"
+        whole = f"{said}. TradingView is that far behind on it."
+    else:
+        whole = f"{said}. It's at {shown(price)}."
+    hud.show(whole, 25)
     for _ in range(2):
         subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
-    mac.run('on run argv\ndisplay notification (item 1 of argv) with title "Shannon"\nend run', f"{said}. It's at {shown(price)}.")
+    mac.run('on run argv\ndisplay notification (item 1 of argv) with title "Shannon"\nend run', whole)
     mac.speak(said)
 
 
 def keep_looking():
     while True:
         time.sleep(EVERY)
-        if not WATCHING:
-            rest()
-            continue
         try:
             import mac
 
+            after_sleep()
+            if not WATCHING:
+                rest()
+                continue
             stay_up()
             if mac.your_turn():  # what you're saying comes first
                 continue
             for watch, price in look(looked_at()):
                 write_down()
                 ring(watch, price)
+            notice_cut_off()
         except Exception as error:  # Safari was busy, or closed. It looks again in a moment
             print(f"I couldn't check the prices: {error}")
 
 
+def after_sleep(now=None):
+    """Nothing can be watched while your Mac's closed or asleep, so it says so once you're back."""
+    import checkup
+    import mac
+
+    now = now or time.time()
+    before, STATE["ticked"] = STATE.get("ticked") or now, now
+    if now - before > 300 and WATCHING and not STATE.get("blind"):  # it comes by every few seconds, so your Mac stood still
+        STATE["blind"] = before
+    if not STATE.get("blind") or not checkup.awake():  # a closed Mac wakes up for a moment now and then, with nobody there
+        return
+    since, STATE["blind"] = STATE["blind"], None
+    names = names_of([watch for watch in WATCHING if watch.get("since", 0) <= since])
+    if names:
+        length = now - since
+        length = mac.spoken_length(round(length / 60) * 60 if length < 3 * 3600 else round(length / 3600) * 3600)
+        tell(f"Your Mac was asleep for {length}, so I couldn't watch {together(names)}. I'm watching {'them' if len(names) > 1 else 'it'} again.", 12)
+
+
 def begin():
     if not STATE["thread"] or not STATE["thread"].is_alive():
+        STATE.update(ticked=None, blind=None)
         STATE["thread"] = threading.Thread(target=keep_looking, daemon=True)
         STATE["thread"].start()
 
@@ -462,7 +668,36 @@ def rest():
 def write_down():
     """Keeps the list in my_speed.json, so it's still there if Shannon starts over."""
     if WATCHING or scripts.settings().get("watching"):
-        scripts.remember(watching=[{key: watch[key] for key in ("symbol", "name", "way", "at", "kind", "said", "since")} for watch in WATCHING] or None)
+        scripts.remember(watching=[{key: watch[key] for key in ("symbol", "name", "way", "at", "kind", "said", "since", "behind") if key in watch} for watch in WATCHING if not watch.get("pretend")] or None)
+
+
+def try_out(symbol, price):
+    """For the self-check: watches an open chart for a price it can't reach, for a few seconds. Nothing is opened or said. Returns (whether it all worked, what it did)."""
+    if WATCHING:  # yours are left alone
+        return True, f"{len(WATCHING)} on"
+    start = time.time()
+
+    def soon(it_is):
+        until = time.time() + EVERY * 2 + 4  # it doesn't look while you're talking
+        while not it_is() and time.time() < until:
+            time.sleep(EVERY / 10)
+        return it_is()
+
+    pretend = {"symbol": symbol, "name": symbol, "way": 1, "at": price * 1000, "kind": "price", "said": "", "since": start, "last": price, "moved": start, "pretend": True}
+    WATCHING.append(pretend)
+    try:
+        begin()
+        looks, lit = soon(lambda: STATE.get("looked", 0) > start), bool(STATE["awake"] and STATE["awake"].poll() is None)
+    finally:
+        WATCHING[:] = [watch for watch in WATCHING if watch is not pretend]
+    if not looks:
+        return False, "it isn't looking"
+    if lit != can_move(symbol):
+        return False, "it left your screen on for nothing" if lit else "it couldn't keep your screen on"
+    if not soon(lambda: WATCHING or not STATE["awake"]):
+        return False, "it didn't let go of your screen afterwards"
+    screen = "keeps your screen on" if lit else "lets your screen sleep while the market's closed"
+    return True, f"it looks every {EVERY} seconds, {screen}, and stops when there's nothing to watch"
 
 
 def pick_up():
@@ -478,20 +713,30 @@ def pick_up():
 
 
 def price_now(symbol, name):
-    """(price, percent today) from its tab. Opens the chart if it isn't open, and brings it up if it's hidden, because then the price can be an old one."""
+    """(price, percent today) from its tab. Opens the chart if it isn't open. A hidden one that isn't moving is brought up, because that can be an old price."""
     import commands
     import safari
 
     found = price_in(looked_at(), symbol)
-    mine = [tab for tab in safari.read_tabs(quietly=True) or [] if price_in(on_the_tabs([tab]), symbol)]
-    if found and mine and all(safari.in_sight(tab) is False for tab in mine):
-        tell(f"Bringing up {name}'s chart, because Safari stops updating the ones you can't see.")
-        safari.go_to(mine[0])
-        for _ in range(12):  # it catches up in a second or two
+
+    def next_one(seconds):
+        """The new price, as soon as it changes."""
+        for _ in range(int(seconds * 2)):
             time.sleep(0.5)
             fresh = price_in(looked_at(), symbol)
             if fresh and fresh != found:
                 return fresh
+        return None
+
+    mine = [tab for tab in safari.read_tabs(quietly=True) or [] if price_in(on_the_tabs([tab]), symbol)]
+    if found and mine and all(safari.in_sight(tab) is False for tab in mine):
+        trades = can_move(symbol)
+        moving = next_one(4) if trades else None
+        if moving:
+            return moving
+        tell(f"Bringing up {name}'s chart, to be sure its price is up to date.")
+        safari.go_to(mine[0])
+        return next_one(6 if trades else 3) or found
     if found:
         return found
     tell(f"Opening {name}'s chart. That's where I read the price.")
@@ -504,13 +749,26 @@ def price_now(symbol, name):
     return None
 
 
+def in_a_row(parts):
+    """["hits 28,100", "hits 27,900"] -> "hits 28,100 or 27,900"."""
+    first = parts[0].split()[0]
+    return " or ".join([parts[0], *(part[len(first) + 1:] if part.startswith(first + " ") else part for part in parts[1:])])
+
+
 def set_up(symbol, name, marks):
+    page = on_the_page(symbol)
+    if page["cut"]:  # the price on it is an old one
+        import safari
+
+        safari.go_to(next(tab for tab in safari.read_tabs(quietly=True) if price_in(on_the_tabs([tab]), symbol)))
+        tell(f"TradingView has cut off {name}'s chart, {your_plan(page)}. Press Restore connection on it, then ask me again.", 12)
+        return True
     now = price_now(symbol, name)
     if not now:
         tell(f"I can't see a price for {name} yet. Say that again once its chart has loaded.", 8)
         return True
     price, percent = now
-    added = []
+    added, there = [], []
     for way, said in marks:
         kind = "price"
         if way.endswith("percent"):
@@ -531,25 +789,36 @@ def set_up(symbol, name, marks):
                 return True
             up = way == "above" or way == "hits" and at > price
             words, value = f"{'is above' if way == 'above' else 'is below' if way == 'below' else 'hit'} {shown(at)}", price
-        if way in ("above", "below", "up percent", "down percent") and (value >= at if up else value <= at):
-            tell(f"{name} {words.replace('is ', 'is already ', 1)}. It's at {shown(price)}.", 8)
-            return True
-        if way == "hits" and at == price:
-            tell(f"{name} is at {shown(price)} right now.", 8)
-            return True
+        if way in ("above", "below", "up percent", "down percent") and (value >= at if up else value <= at) or way == "hits" and at == price:
+            there.append(f"at {shown(price)} right now" if way == "hits" else words.replace("is ", "already ", 1))
+            continue
         added.append({"symbol": symbol, "name": name, "way": 1 if up else -1, "at": at, "kind": kind, "said": words, "since": time.time(), "last": price, "moved": time.time()})
+    if not added:
+        tell(f"{name} is {there[0]}." + ("" if there[0].endswith("right now") else f" It's at {shown(price)}."), 8)
+        return True
     if not WATCHING:
         STATE["naps"] = 0
     for one in added:
         WATCHING[:] = [watch for watch in WATCHING if (watch["symbol"], watch["way"], watch["at"], watch["kind"]) != (one["symbol"], one["way"], one["at"], one["kind"])] + [one]
     write_down()
     begin()
-    when = " or ".join(re.sub(r"^hit ", "hits ", one["said"]) for one in added)
-    charts, why = names_of(WATCHING), ", because Safari stops updating the ones you can't see"
-    keep = f"its chart in sight{why}" if len(charts) == 1 else f"both charts in sight{why}: say \u201ccompare {together(charts)}\u201d to put them side by side" if len(charts) == 2 else f"all the charts in sight, in windows side by side{why}"
-    screen = " I'll keep your screen on." if can_move(symbol) else ""
-    tell(f"I'll tell you when {name} {when}. It's at {shown(price)} now. Keep {keep}.{screen}", 12)
+    when = in_a_row([re.sub(r"^hit ", "hits ", one["said"]) for one in added])
+    page = page if page["behind"] or page["live"] else on_the_page(symbol)  # it may only just have opened
+    behind, maybe = page["behind"], maybe_late(symbol, page)
+    charts = len(names_of(WATCHING))
+    keep = "its chart" if charts == 1 else "both charts" if charts == 2 else "all the charts"
+    and_lit = ", and I'll keep your screen on" if can_move(symbol) else ""
+    late = f", about {behind} minutes late, because TradingView is that far behind on it. It was at {shown(price)} then." if behind else f". It's {there[0]}, at {shown(price)}." if there and "right now" not in there[0] else f". It's at {shown(price)} on your chart, which is 10 minutes behind unless you pay TradingView for live futures." if maybe else f". It's at {shown(price)} now."
+    if behind or maybe:
+        for one in added:
+            one["behind"] = behind or "maybe"
+        write_down()
+    tell(f"I'll tell you when {name} {when}{late} Keep {keep} open{and_lit}.", 14 if behind or maybe else 10)
     return True
+
+
+def same_one(watch, symbol):
+    return watch["symbol"].split(":")[-1] == symbol.split(":")[-1]
 
 
 def do(what):
@@ -559,13 +828,36 @@ def do(what):
         WATCHING[:] = [watch for watch in WATCHING if watch["symbol"] != what[1] or time.time() - watch["since"] > 180]
     if what[0] in ("set", "instead"):
         return set_up(*what[1:])
+    if what[0] == "change":  # "move my alert to 28,200": of two, the nearest one
+        mine = [watch for watch in WATCHING if watch["kind"] == "price" and (not what[1] or same_one(watch, what[1]))]
+        new = [meant(what[2], watch["last"]) for watch in mine]
+        near = [(price != as_number(what[2]), abs(price - watch["at"]) / watch["at"], place) for place, (watch, price) in enumerate(zip(mine, new)) if price is not None and (not what[3] or meant(what[3], watch["at"]) == watch["at"])]
+        if not near:
+            return mac.speak("You don't have any price alerts." if not WATCHING else "You don't have a price alert on that." if what[1] and not mine else "I couldn't tell which alert you meant.")
+        old = mine[min(near)[2]]
+        before = [watch for watch in WATCHING if watch is not old]
+        WATCHING[:] = before
+        done = set_up(old["symbol"], old["name"], [("above" if old["said"].startswith("is above") else "below" if old["said"].startswith("is below") else "hits", what[2])])
+        if len(WATCHING) == len(before):  # that one couldn't be set, so the old one stays
+            WATCHING.append(old)
+            write_down()
+        return done
+    if what[0] == "stop" and len(what) > 2:  # "cancel the 28,100 alert"
+        gone = [watch for watch in WATCHING if watch["kind"] == "price" and (not what[1] or same_one(watch, what[1])) and meant(what[2], watch["at"]) == watch["at"]]
+        if not gone:
+            return mac.speak(f"You don't have an alert at {what[2]}.")
+        WATCHING[:] = [watch for watch in WATCHING if watch not in gone]
+        write_down()
+        if not WATCHING:
+            rest()
+        return mac.speak(f"Okay, I'm not watching for {shown(gone[0]['at'])} on {gone[0]['name']} anymore.")
     if what[0] == "stop":
         gone = [watch for watch in WATCHING if not what[1] or watch["symbol"].split(":")[-1] == what[1].split(":")[-1]]
         WATCHING[:] = [watch for watch in WATCHING if watch not in gone]
         write_down()
         if not WATCHING:
             rest()
-        return mac.speak((f"Okay, I'm not watching {gone[0]['name']} anymore." if len(gone) == 1 else f"All {len(gone)} price alerts are off.") if gone else "You don't have any price alerts." if not WATCHING else "I wasn't watching that one.")
+        return mac.speak((f"Okay, I'm not watching {gone[0]['name']} anymore." if len(gone) == 1 else f"{'Both' if len(gone) == 2 else f'All {len(gone)}'} price alerts are off.") if gone else "You don't have any price alerts." if not WATCHING else "I wasn't watching that one.")
     dark = list(dict.fromkeys(watch["name"] for watch in WATCHING if watch.get("asleep") or watch.get("gone")))
     blind = f" I can't see {' or '.join(dark)}'s price right now, so click on {'its chart' if len(dark) == 1 else 'their charts'}." if dark else ""
     return mac.speak(". ".join(f"I'll tell you when {watch['name']} {re.sub(r'^hit ', 'hits ', watch['said'])}" for watch in WATCHING) + "." + blind if WATCHING else "You don't have any price alerts.")

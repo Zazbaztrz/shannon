@@ -35,6 +35,7 @@ TYPED = KEPT.get("TYPED", 0.0)  # when Shannon last typed for you, so "scratch t
 DICTATING = KEPT.get("DICTATING", False)
 HOLDING = KEPT.get("HOLDING", False)  # True while you hold the talk key
 LET_GO = KEPT.get("LET_GO", 0.0)  # when you last let go of it. 0 once Shannon has done what you said
+CAME_UP = KEPT.get("CAME_UP", {})  # {"Claude": "asking"}: what brought an app up last time, when opening it didn't
 CAME_FROM = KEPT.get("CAME_FROM", "")  # the app you asked Claude something from, when Shannon left you in Claude
 QUITTING = False
 GLIDING = 0.0  # when the slow scrolling started, or 0
@@ -472,7 +473,14 @@ def browser(what):
         pyperclip.copy(place["page"])
         tell(f"Copied {place['page'][:80]}")
         return True
-    to_browser()
+    place = to_browser()
+    if what == "reload" and "tradingview.com/chart" in place["page"]:
+        import safari
+
+        tab = safari.front_tab()
+        again = safari.same_chart(tab) if tab else ""
+        if again:
+            return safari.go_to(tab, again)
     much = 3 if what.endswith("a lot") else 1
     what = what.replace(" a lot", "")
     key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "history": ("y", "command"), "bookmarks": ("b", "command", "option"), "show reading list": ("2", "command", "control"), "address bar": ("l", "command"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
@@ -657,15 +665,81 @@ end run
 """
 
 
-def bring_up(name):
-    """Opens an app, or brings it forward, and waits until it's in front."""
-    if subprocess.run(["open", "-a", name], capture_output=True).returncode:
-        return False
-    for _ in range(20):
-        time.sleep(0.15)
-        if links.likeness(name, front()["name"]) > 0.6:
-            break
+def number_of(name):
+    """The number your Mac gave an app, or 0 if nothing's open under that name."""
+    name = name.replace('"', "")
+    found = run(f'tell application "System Events" to if exists process "{name}" then return unix id of process "{name}"')[1].strip()
+    return int(found) if found.isdigit() else 0
+
+
+def is_up(name, seen=True):
+    """True when it's the app you're in. With seen, also that one of its windows is showing, if it has any."""
+    here = front()
+    if links.likeness(name, here["name"]) <= 0.6 or not seen:
+        return links.likeness(name, here["name"]) > 0.6
+    try:
+        return not here["pid"] or buttons.showing(here["pid"]) is not None or buttons.window(buttons.program(here["pid"], here["name"]))[0] is None
+    except Exception:
+        return True
+
+
+def comes_up(name, seconds, seen):
+    until = time.time() + seconds
+    while not is_up(name, seen):
+        if time.time() > until:
+            return False
+        time.sleep(0.1)
     return True
+
+
+def ask_to_come_up(name, number):
+    """Asks the app and its window themselves, the way VoiceOver does."""
+    from ApplicationServices import AXUIElementPerformAction, AXUIElementSetAttributeValue
+
+    app = buttons.program(number, name)
+    AXUIElementSetAttributeValue(app, "AXFrontmost", True)
+    main = buttons.window(app)[0]
+    if main:
+        AXUIElementPerformAction(main, "AXRaise")
+    return True
+
+
+def press_in_the_dock(name, number):
+    """Presses its picture in the Dock, like you would. None if it doesn't have one."""
+    from ApplicationServices import AXUIElementPerformAction
+
+    there = next((one for one in buttons.walk(buttons.program(number_of("Dock"), "Dock"), most=300) if one.role == "AXDockItem" and one.title.lower() == name.lower()), None)
+    return AXUIElementPerformAction(there.element, "AXPress") == 0 if there else None
+
+
+def bring_up(name, seen=True):
+    """Opens an app, or brings it forward, and makes sure you're in it. None if there's no such app, and False if it stays behind, which one in full screen on its own desktop can.
+    seen=False is for typing into it: being in it is enough, whether or not its window shows."""
+    running = number_of(name)
+    if subprocess.run(["open", "-a", name], capture_output=True).returncode:
+        return None
+    usual = CAME_UP.get(name)
+    if comes_up(name, 0.15 if usual and running else 1.0 if running else 3.0, seen) or not running:  # not running: it's still starting, or it goes by another name
+        return True
+    story, shy = [f"Opening it left {front()['name']} in front."], False
+    for how, way in sorted([("asking", ask_to_come_up), ("the Dock", press_in_the_dock)], key=lambda each: each[0] != usual):
+        try:
+            tried = way(name, running)
+        except Exception as reason:
+            tried = False
+            story.append(f"{how.capitalize()} didn't work ({type(reason).__name__}).")
+        shy = shy or tried is None
+        if tried and comes_up(name, 1.2, seen):
+            CAME_UP[name] = how
+            scripts.remember(came_up={**(scripts.settings().get("came_up") or {}), name: " ".join([*story, f"{how[:1].upper()}{how[1:]} worked."])})
+            return True
+        if tried:
+            story.append(f"{how[:1].upper()}{how[1:]} left {front()['name']} in front.")
+    if shy or is_up(name, False):  # shy: it lives in the menu bar, so it never comes to the front
+        return True
+    CAME_UP.pop(name, None)
+    scripts.remember(came_up={**(scripts.settings().get("came_up") or {}), name: " ".join(story)})
+    return False
 
 
 def next_screen():

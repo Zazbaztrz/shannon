@@ -38,11 +38,13 @@ Anything Shannon doesn't recognize goes to Claude.
 - About the one in front of you, or any other by name: "show me the options chain", "what's the P/E on this?", "pull up Nvidia's balance sheet", "who are the top holders?", "are insiders selling?", "what does this company do?", "when do they report?", "pull up the 10-K", "what's in SCHD?"
 - "Look this up on Finviz", "pull this up on StockTwits", "what does Reddit say about this?"
 - Buffer funds: "pull up the January power buffer", "First Trust's March fund", "what's the cap on PJAN?", "how much buffer does FJAN have left?", "pull this up on Innovator", "pull up the rate sheet"
-- "Let me know when MNQ hits 22,000", "alert me if Nvidia drops below 180", "tell me when it moves 50 points", "let me know if Tesla is up 5 percent". Said short works too: "when it hits nine fifty".
-  Shannon reads the price in the name of that chart's tab, and Safari stops updating pages you can't see, so keep at least some of the chart in sight. A hidden one is brought up when you set the alert, and your screen stays on while the market's open, for up to eight hours. To watch two, put them in windows side by side
-  If a price stops moving while it trades, Shannon says so: within about a minute for futures and the busy names, and five for a quiet one
-  It's a heads-up, not a stop, and only as fresh as TradingView's price is for you. For a price you can't miss, use TradingView's own alert, which works with your Mac closed: click on the chart, then press the left Option key and A
-- "What alerts do I have?", "cancel the alert on Nvidia", "cancel my price alerts"
+- "Let me know when MNQ hits 22,000", "alert me if Nvidia drops below 180", "tell me when it moves 50 points", "let me know if Tesla is up 5 percent". Said short works too: "when it hits nine fifty"
+  Two at once: "when MNQ goes above 22,100 or below 21,900", "if it's up or down 2 percent", "when MNQ hits 22,000 and Nvidia hits 200"
+  Shannon reads the price in the name of that chart's tab, so keep the chart open. It can be behind other windows. Your screen stays on while the market's open, for up to eight hours, or until you say "cancel my price alerts"
+  It's a heads-up, not a stop, and only as fresh as TradingView's price is for you. Futures are 10 minutes behind there unless you pay for live ones, and Shannon tells you when the price you're watching is
+  TradingView only keeps so many charts connected (2 on the free plan) and cuts off the oldest one when you open more. If a price you're watching stops moving while it trades, Shannon tells you: within about a minute for futures and the busy names, and five for a quiet one
+  Nothing is watched while your Mac is closed, and Shannon says so when you open it again. For a price you can't miss, use the platform you trade on
+- "What alerts do I have?", "move my MNQ alert to 22,100", "cancel the 21,900 alert", "cancel my price alerts"
 - "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
 - "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
 - "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean

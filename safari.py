@@ -8,11 +8,13 @@ import re
 import subprocess
 import time
 from difflib import SequenceMatcher
+from urllib.parse import parse_qs
 
 import buttons
 import commands
 import links
 import mac
+import price_watch
 import scripts
 from hud import tell
 
@@ -261,7 +263,7 @@ def tab_to_reuse(page, tabs, exact=False):
     if page.startswith(commands.CHART_PAGE):
         for tab in tabs:
             match = CHART_TAB.match(tab["address"])
-            if match:  # keep your saved layout: /chart/AbCd1234/
+            if match and not price_watch.needs(tab, page):  # keep your saved layout: /chart/AbCd1234/
                 layout = f"{commands.CHART_PAGE}{match[1]}/" if match[1] else commands.CHART_PAGE
                 return tab, "" if page == commands.CHART_PAGE else page.replace(commands.CHART_PAGE, layout, 1)
         return None
@@ -300,6 +302,13 @@ PAGE_SOURCE = """
 on run argv
     tell application "Safari"
         return source of tab ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
+    end tell
+end run
+"""
+PAGE_WORDS = """
+on run argv
+    tell application "Safari"
+        return text of tab ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
     end tell
 end run
 """
@@ -359,6 +368,35 @@ def front_tab():
 def page_source(tab):
     worked, said, _ = mac.run(PAGE_SOURCE, tab["window"], tab["index"])
     return said if worked else ""
+
+
+def page_words(tab):
+    """The words on its page as they are now, whether or not you can see it."""
+    worked, said, _ = mac.run(PAGE_WORDS, tab["window"], tab["index"])
+    return said if worked else ""
+
+
+FRAME = re.compile(r"\u00b7\s*(?P<n>\d+)?(?P<u>[smhDWM])?\s*\u00b7")  # "Micro E-mini Nasdaq-100 Index Futures \u00b7 5 \u00b7 CME"
+
+
+def same_chart(tab):
+    """The address that brings back the chart you're on, or "" when reloading does. Change the chart on the page and the address can still have the one it was opened with."""
+    named = price_watch.IN_THE_NAME.match(tab["title"])
+    if not CHART_TAB.match(tab["address"]) or not named:
+        return ""
+    asked = {key: found[0] for key, found in parse_qs(tab["address"].partition("?")[2]).items()}
+    ticker, shown = named["s"], FRAME.search(page_words(tab))
+    frame = ""
+    if shown and (shown["n"] or shown["u"]):
+        many, unit = int(shown["n"] or 1), shown["u"] or "m"
+        frame = str(many * 60) if unit == "h" else str(many) if unit == "m" else f"{many}{unit}".replace("s", "S")
+    elif (commands.LAST.get("symbol") or "").split(":")[-1] == ticker:  # the page doesn't say, so it's the one you asked for
+        frame = commands.LAST.get("frame") or ""
+    if asked.get("symbol", "").split(":")[-1] == ticker and (not frame or frame == asked.get("interval", frame)):
+        return ""
+    known = commands.one_market(re.sub(r"\d?!$", "", ticker)) or ticker
+    page = commands.chart_url(known if known.split(":")[-1] == ticker else ticker, frame)
+    return page.replace(commands.CHART_PAGE, tab["address"].partition("?")[0], 1)
 
 
 def in_view(tab):

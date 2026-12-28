@@ -281,10 +281,15 @@ def looks(hear, name, cores):
 
     def knows_its_playing():
         """Whether the Mac says when something's making sound, so "stop" never starts the music. It plays a sound with the volume at nothing."""
-        noise = subprocess.Popen(["afplay", "-v", "0", "/System/Library/Sounds/Submarine.aiff"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(0.5)
-        heard = mac.making_sound()
-        noise.wait(timeout=5)
+        heard = False
+        for _ in range(3):  # a speaker that's been quiet takes a moment to start
+            noise = subprocess.Popen(["afplay", "-v", "0", "/System/Library/Sounds/Submarine.aiff"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            while not heard and noise.poll() is None:
+                time.sleep(0.2)
+                heard = mac.making_sound()
+            noise.wait(timeout=5)
+            if heard:
+                break
         return heard, "" if heard else "it doesn't say, so \u201cstop\u201d won't pause anything outside a video page"
 
     def prices():
@@ -295,15 +300,35 @@ def looks(hear, name, cores):
         before = price_watch.on_the_tabs(charts)
         if not before:
             return False, "there's no price in the tab's name"
-        showing, last, moved = {name for one in charts if safari.in_sight(one) for name in price_watch.on_the_tabs([one])}, dict(before), set()
-        for _ in range(6):
-            time.sleep(1.5)
+        showing, last, moved = {name for one in charts if safari.in_sight(one) for name in price_watch.on_the_tabs([one])}, dict(before), Counter()
+        for _ in range(12):
+            time.sleep(0.75)
             now = price_watch.on_the_tabs(safari.read_tabs(quietly=True))
-            moved |= {name for name, price in now.items() if name in last and price != last[name]}
+            moved.update(name for name, price in now.items() if name in last and price != last[name])
             last.update(now)
-        hidden = set(before) - showing
-        still = " The market's open, so a chart that doesn't move has been stopped." if price_watch.trading() and len(moved) < len(before) else ""
-        return True, f"{len(before)} of {len(charts)} charts. In sight: {len(showing)}, and {len(moved & showing)} moved in 9 seconds. Hidden: {len(hidden)}, and {len(moved & hidden)} moved.{still}"
+
+        def lively(names):
+            """"2, and 1 moved (11 times in 9 seconds)"."""
+            times = [moved[name] for name in names if moved[name]]
+            return f"{len(names)}, and {len(times)} moved" + (f" ({'up to ' if len(times) > 1 else ''}{max(times)} time{'' if max(times) == 1 else 's'} in 9 seconds)" if times else "" if not names else " in 9 seconds")
+
+        pages = [price_watch.on_the_page(name) for name in list(before)[:6]]
+        words = [safari.page_words(tab) for tab in charts[:6]]
+        cut, behind = [page["most"] for page in pages if page["cut"]], [page["behind"] for page in pages if page["behind"]]
+        still = f" Your plan keeps {cut[0] or 'only so many'} charts going at once, so TradingView has cut off {len(cut)}." if cut else " The market's open, so a chart that doesn't move has been stopped." if price_watch.trading() and len(moved) < len(before) else ""
+        still += f" {len(behind)} {'is' if len(behind) == 1 else 'are'} {behind[0]} minutes behind." if behind else ""
+        still += f" On the page: {' and '.join(str(len(one)) for one in words)} letters, {sum(bool(safari.FRAME.search(one)) for one in words)} with the timeframe."
+        return True, f"{len(before)} of {len(charts)} charts. In sight: {lively(showing)}. Hidden: {lively(set(before) - showing)}.{still}"
+
+    def alerts():
+        """Whether "let me know when MNQ hits 22,000" runs here, tried on the chart that's open for a price it can't reach."""
+        charts = price_watch.on_the_tabs(safari.read_tabs(quietly=True)) if pid else {}
+        return price_watch.try_out(*[(symbol, price) for symbol, (price, _) in charts.items()][0]) if charts else (None, "no chart open")
+
+    def comes_forward():
+        """How it went the last time opening an app left it behind something else."""
+        story = scripts.settings().get("came_up") or {}
+        return True, " ".join(f"{name}: {words}" for name, words in story.items())
 
     def finds_files():
         """Whether Spotlight can find a file by the words in its name. It looks for one that has to be here: its own."""
@@ -336,7 +361,7 @@ def looks(hear, name, cores):
         spoken = []
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", lambda: (buttons.allowed(), "")),
-        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
+        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Bringing an app forward", comes_forward), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("Price alerts", alerts), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
         ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 

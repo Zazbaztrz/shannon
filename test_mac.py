@@ -60,6 +60,8 @@ class PretendMac:
         self.volume, self.clipboard, self.pointer = 50, "what I had copied", (5, 5)
         self.tabs, self.sources, self.blocked, self.selected, self.text = [["1", "1", True, page, "A page"]], {}, False, "", ""
         self.song, self.asleep, self.locked = "", False, False
+        self.words = ""  # what's on a chart's page now
+        self.stuck, self.dock = {}, Node("AXApplication", "Dock", inside=[Node("AXList", inside=[Node("AXDockItem", "Finder"), Node("AXDockItem", "Claude"), Node("AXDockItem", "Bin")])])  # stuck: {"Claude": the ways that leave it behind}
         self.open, self.contacts = ["Safari", "Claude", "Terminal"], ""
         self.login = []
         self.claudes = [{"kCGWindowLayer": 0, "kCGWindowOwnerName": "Claude", "kCGWindowOwnerPID": 501, "kCGWindowBounds": {"X": 0, "Y": 0, "Width": 900, "Height": 800}}]  # in view, beside what you're doing
@@ -80,7 +82,7 @@ class PretendMac:
             if command[1] == "-a" and command[2] in self.refuses:
                 worked = False
             elif command[1] == "-a":
-                self.app = command[2]
+                self.app = "Safari" if "opening" in self.stuck.get(command[2], ()) else command[2]
                 if len(command) > 3 and command[2] == "Safari":
                     self.go(command[3])
             elif command[1] == "-b":
@@ -187,8 +189,11 @@ class PretendMac:
             return "ok", ""
         if "return text of current tab" in code:
             return self.text, ""
+        if "return text of tab" in code:
+            return self.words, ""
         if "exists process" in code:
-            return "501" if re.search(r'exists process "([^"]+)"', code)[1] in self.open else "", ""
+            process = re.search(r'exists process "([^"]+)"', code)[1]
+            return "77" if process == "Dock" else "501" if process in self.open else "", ""
         if re.fullmatch(r'application "\w+" is running', code):
             return str(code.split('"')[1] in self.open).lower(), ""
         if "player state is playing" in code:
@@ -264,7 +269,18 @@ def facts(node, names, _, __):
 
 def pressed(node, action):
     MAC.did.append((action, node.title or node.about or node.value))
+    if node.role == "AXDockItem" and "the Dock" not in MAC.stuck.get(node.title, ()):
+        MAC.app = node.title
     return 0 if action == "AXScrollToVisible" or node.role not in ("AXRow", "AXStaticText") else -25206
+
+
+def set_to(node, name, value):
+    if name == "AXFocused":
+        MAC.did.append(("cursor in", node.hint or node.title or node.about))
+    if name == "AXFrontmost":
+        MAC.did.append(("asked",))
+        MAC.app = next((app for app, ways in MAC.stuck.items() if "asking" not in ways), MAC.app)
+    return 0
 
 
 class Board:
@@ -283,8 +299,8 @@ class Item:
 pretend("pyperclip", copy=lambda words: setattr(MAC, "clipboard", words), paste=lambda: None if MAC.clipboard.startswith("<") else MAC.clipboard)
 pretend("pynput", keyboard=pretend("pynput.keyboard", Controller=lambda: Bag(tap=lambda key: MAC.did.append(("media key", key))), Key=Bag(media_play_pause="play", media_next="next", media_previous="previous")), mouse=pretend("pynput.mouse", Controller=Mouse, Button=Bag(left="left")))
 pretend(
-    "ApplicationServices", AXUIElementCopyMultipleAttributeValues=facts, AXUIElementCopyAttributeValue=lambda node, name, _: (0, node.get(name)), AXUIElementPerformAction=pressed, AXIsProcessTrusted=lambda: True, AXUIElementCreateApplication=lambda pid: MAC.program,
-    AXUIElementSetMessagingTimeout=lambda *_: 0, AXUIElementSetAttributeValue=lambda node, name, value: MAC.did.append(("cursor in", node.hint or node.title or node.about)) or 0 if name == "AXFocused" else 0, AXValueGetType=lambda value: value.kind, AXValueGetValue=lambda value, kind, _: (True, value.pair))
+    "ApplicationServices", AXUIElementCopyMultipleAttributeValues=facts, AXUIElementCopyAttributeValue=lambda node, name, _: (0, node.get(name)), AXUIElementPerformAction=pressed, AXIsProcessTrusted=lambda: True, AXUIElementCreateApplication=lambda pid: MAC.dock if pid == 77 else MAC.program,
+    AXUIElementSetMessagingTimeout=lambda *_: 0, AXUIElementSetAttributeValue=set_to, AXValueGetType=lambda value: value.kind, AXValueGetValue=lambda value, kind, _: (True, value.pair))
 frame = lambda x, y, w, h: Bag(origin=Bag(x=x, y=y), size=Bag(width=w, height=h))
 pretend("AppKit", NSPasteboard=Bag(generalPasteboard=Board), NSPasteboardItem=Item, NSScreen=Bag(screens=lambda: [Bag(frame=lambda: frame(0, 0, 1440, 900), visibleFrame=lambda: frame(0, 70, 1440, 805))]))
 pretend("Quartz", CGEventSourceSecondsSinceLastEventType=lambda state, kind: MAC.untouched if (state, kind) == (0, 4294967295) else 1 / 0, kCGEventSourceStateCombinedSessionState=0, kCGAnyInputEventType=4294967295, CGMainDisplayID=lambda: 1, CGDisplayIsAsleep=lambda screen: MAC.asleep, CGSessionCopyCurrentDictionary=lambda: {"CGSSessionScreenIsLocked": True} if MAC.locked else {}, CGEventPost=lambda *_: None, kCGHIDEventTap=0, kCGScrollEventUnitPixel=0, CGEventCreateScrollWheelEvent=lambda *_: None, CGPreflightScreenCaptureAccess=lambda: MAC.screen_allowed, CGRequestScreenCaptureAccess=lambda: False, kCGNullWindowID=0, kCGWindowListExcludeDesktopElements=16, kCGWindowListOptionOnScreenOnly=1, CGWindowListCopyWindowInfo=lambda *_: [{"kCGWindowLayer": 25, "kCGWindowOwnerName": "Dock"}, *MAC.claudes, *({"kCGWindowLayer": 0, "kCGWindowOwnerName": n} for n in ("Safari", "Terminal", "Notes"))])
@@ -849,6 +865,27 @@ before = mac.PACE
 check("faster, then slower", do("scroll", ("down", "faster")) and mac.PACE > before and do("scroll", ("down", "slower")) and mac.PACE < before * 1.1)
 do("scroll", ("down", "stop"))
 check("close the other tabs", do("browser", "close others") and any("close tab i of w" in str(d) or d[0] == "script" for d in MAC.did))
+CHARTS = "https://www.tradingview.com/chart/AbCd1234/?symbol="
+LEGEND = "\nMNQ1!\n5m\nMicro E-mini Nasdaq-100 Index Futures \u00b7 {} \u00b7 CME\n10 min delayed\nO28,022.25"
+for address, title, words, wanted in (
+    ("IONQ", "MNQ1! 28,021.00 \u25bc \u22120.89% Unnamed", LEGEND.format("5"), CHARTS + "CME_MINI%3AMNQ1%21&interval=5"), ("IONQ", "NVDA 187.54 +1.2%", "NVIDIA Corporation \u00b7 1D \u00b7 NASDAQ", CHARTS + "NVDA&interval=1D"),
+    ("NVDA&interval=5", "NVDA 187.54 +1.2%", "NVIDIA Corporation \u00b7 1h \u00b7 NASDAQ", CHARTS + "NVDA&interval=60"), ("IONQ", "NVDA 187.54 +1.2%", "nothing about it", CHARTS + "NVDA"),
+):
+    MAC.reset(page=CHARTS + address)
+    MAC.tabs[0][3:] = [CHARTS + address, title]
+    MAC.words = words
+    check(f"reloading a chart keeps {title.split()[0]}, not what the address says", do("browser", "reload") and MAC.did == [("go", wanted)], (MAC.did, wanted))
+MAC.reset(page=CHARTS + "IONQ")
+MAC.tabs[0][3:] = [CHARTS + "IONQ", "MNQ1! 28,021.00 -0.89%"]
+commands.LAST.update(symbol="CME_MINI:MNQ1!", frame="5", time=time.time())
+check("the timeframe you asked for, when the page doesn't say", do("browser", "reload") and MAC.did == [("go", CHARTS + "CME_MINI%3AMNQ1%21&interval=5")], MAC.did)
+commands.LAST.clear()
+for address, title, words in ((CHARTS + "NVDA&interval=5", "NVDA 187.54 +1.2%", "NVIDIA Corporation \u00b7 5 \u00b7 NASDAQ"), (CHARTS + "NVDA", "NVDA 187.54 +1.2%", "nothing about it"), ("https://www.cnbc.com/", "CNBC", "News"), (CHARTS + "IONQ", "Loading", "")):
+    MAC.reset(page=address)
+    MAC.tabs[0][3:] = [address, title]
+    MAC.words = words
+    check(f"an ordinary reload: {title}", do("browser", "reload") and MAC.keys() == [("r", "command")] and not any(did[0] == "go" for did in MAC.did), MAC.did)
+MAC.reset()
 check("the same page again", do("browser", "duplicate") and ("open", "-a", "Safari", "https://www.example.com/") in MAC.did, MAC.did)
 MAC.clipboard = "buy golf balls"
 check("what's copied", do("read", "clipboard") and ("say", "buy golf balls") in MAC.did)
@@ -1062,6 +1099,36 @@ check("said in Claude's window, it's for Claude", tell_shannon("Thanks") and ("p
 for where, focus, first in (("the box", Node("AXTextArea", "Message"), ("key", "v", "command")), ("nothing", None, ("open", "-a", "Claude")), ("the search field", Node("AXTextField", "Search"), ("open", "-a", "Claude"))):
     MAC.reset(app="Claude", page="", program=Program(Node("AXWindow", "Claude", (0, 25, 1400, 800), [Node("AXTextArea", "Message")]), focus=focus))
     check(f"in Claude with the cursor in {where}", tell_shannon("What do you make of the last Fed meeting") and MAC.did[0] == first and ("pasted", "What do you make of the last Fed meeting") in MAC.did, MAC.did)
+# opening an app that's in full screen on its own desktop can leave it there
+mac.CAME_UP.clear()
+MAC.reset(app="Calculator")
+check("the usual way", do("app", "Claude") and MAC.app == "Claude" and MAC.did == [("open", "-a", "Claude")] and not mac.CAME_UP, (MAC.did, mac.CAME_UP))
+MAC.reset(app="Calculator")
+MAC.stuck = {"Claude": {"opening"}}
+check("opening it leaves Safari in front, so it's asked", do("app", "Claude") and MAC.app == "Claude" and ("asked",) in MAC.did and mac.CAME_UP == {"Claude": "asking"}, (MAC.did, mac.CAME_UP))
+check("which is written down for the self-check", scripts.settings().get("came_up") == {"Claude": "Opening it left Safari in front. Asking worked."}, scripts.settings().get("came_up"))
+MAC.reset(app="Calculator")
+MAC.stuck = {"Claude": {"opening", "asking"}}
+check("or its picture in the Dock is pressed", do("app", "Claude") and MAC.app == "Claude" and ("AXPress", "Claude") in MAC.did and mac.CAME_UP == {"Claude": "the Dock"}, (MAC.did, mac.CAME_UP))
+MAC.reset(app="Calculator")
+MAC.stuck = {"Claude": {"opening", "asking"}}
+check("next time that comes first", do("app", "Claude") and ("asked",) not in MAC.did and MAC.app == "Claude", MAC.did)
+MAC.reset(app="Calculator")
+MAC.stuck = {"Claude": {"opening", "asking", "the Dock"}}
+check("and when nothing works, it says so", not do("app", "Claude") and "stayed behind" in said(), said())
+MAC.reset()
+MAC.stuck = {"Claude": {"opening", "asking", "the Dock"}}
+check("then your words are kept, not pasted somewhere else", not tell_shannon("What do you make of the last Fed meeting") and not any(did[0] == "pasted" for did in MAC.did) and MAC.clipboard == "What do you make of the last Fed meeting" and "Your words are copied" in said(), (MAC.did, said()))
+mac.CAME_UP.clear()
+MAC.reset()
+MAC.stuck = {"Claude": {"opening"}}
+check("a question gets through", tell_shannon("What do you make of the last Fed meeting") and ("pasted", "What do you make of the last Fed meeting") in MAC.did, MAC.did)
+MAC.reset()
+MAC.open = ["Safari", "Claude", "Terminal"]
+MAC.stuck = {"Bloomberg": {"opening"}}
+check("an app that goes by another name isn't chased", do("app", "Bloomberg") and ("asked",) not in MAC.did and not any(did[0] == "AXPress" for did in MAC.did), MAC.did)
+mac.CAME_UP.clear()
+MAC.reset()
 for answer, most, start, rest in (("Yes.", 40, "Yes.", ""), ("One. Two. Three is a longer one.", 12, "One. Two.", "Three is a longer one."), ("One long sentence with no end in sight at all", 20, "One long sentence…", "with no end in sight at all"), ("First line\nSecond line", 14, "First line", "Second line")):
     check(f"cut at {most}: {answer}", replies.part_of(answer, most) == (start, rest), replies.part_of(answer, most))
 for answer, filler in (("Let me look that up.", True), ("Sure! I'll check the latest numbers.", True), ("Checking the news now…", True), ("Sure, it's Jensen Huang.", False), ("Yes.", False), ("Let me know if you want more.", True)):
@@ -1992,7 +2059,7 @@ import price_watch
 beginning, price_watch.begin = price_watch.begin, lambda: None
 MAC.reset(page="https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21")
 MAC.tabs = [["1", "1", True, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21", "MNQ1! 21,987.25 \u25b2 +0.46% Unnamed"], ["1", "2", False, "https://www.espn.com/", "ESPN"]]
-check("let me know when it hits nine fifty", tell_shannon("Let me know when MNQ hits nine fifty") and "when MNQ hits 21,950. It's at 21,987.25 now" in said() and not any(d[0] in ("pasted", "key") for d in MAC.did), (MAC.did, said()))
+check("let me know when it hits nine fifty", tell_shannon("Let me know when MNQ hits nine fifty") and "when MNQ hits 21,950. It's at 21,987.25 on your chart, which is 10 minutes behind" in said() and not any(d[0] in ("pasted", "key") for d in MAC.did), (MAC.did, said()))
 MAC.tabs[0][4] = "MNQ1! 21,949.75 \u25bc \u22120.01% Unnamed"
 there = [(watch["said"], price) for watch, price in price_watch.look(price_watch.looked_at())]
 check("and there it is", there == [("hit 21,950", 21949.75)], there)

@@ -218,14 +218,15 @@ def run_command(kind, target):
         if kind in part.DOES:
             return bool(part.DOES[kind](target))
     tell(f"Opening {target}" if kind == "app" else f"Opening your {target} folder")
-    opened = subprocess.run(["open", "-a", target] if kind == "app" else ["open", str(Path.home() / target)], capture_output=True)
-    if opened.returncode and kind == "app" and target in vocab.WEB_VERSIONS:
+    opened = mac.bring_up(target) if kind == "app" else None if subprocess.run(["open", str(Path.home() / target)], capture_output=True).returncode else True
+    if opened is None and kind == "app" and target in vocab.WEB_VERSIONS:
         tell(f"{target} isn't on this Mac, so here's the website.")
         return run_command("url", vocab.WEB_VERSIONS[target])
-    if opened.returncode:
+    if opened is None:
         tell(f"I couldn't find {target} on this Mac.")
-        return False
-    return True
+    if opened is False:
+        tell(f"{target} stayed behind what you're in. Click its picture in the Dock.", 7)
+    return bool(opened)
 
 
 def faster():
@@ -332,13 +333,14 @@ def focus_claude():
     """Bring Claude to the front. Returns False if it never gets there."""
     if IS_MAC:
         script = 'tell application "System Events" to get name of first process whose frontmost is true'
-        for _ in range(15):  # keep trying: a permission pop-up can steal the focus
-            subprocess.run(["open", "-a", "Claude"], check=True)
-            time.sleep(0.2)
+        for _ in range(2):  # a permission pop-up can steal the focus
+            up = mac.bring_up("Claude", seen=False)
+            if up is None:
+                raise subprocess.CalledProcessError(1, ["open", "-a", "Claude"])
             worked, name, complaint = mac.run(script)
             if not worked:
                 raise subprocess.CalledProcessError(1, "osascript", stderr=complaint)
-            if name.strip() == "Claude":
+            if up and name.strip() == "Claude":
                 time.sleep(0.2)  # let the message box take the cursor
                 replies.aim()
                 return True
