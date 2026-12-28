@@ -13,6 +13,7 @@ import re
 import time
 
 import controls
+import spotify
 from hud import tell
 
 A_THING = r"(?:words?|phrase|term|name|sentence|text|selection|song|track|video|clip|product|item|company|business|stock|ticker|place|restaurant|book|movie|film|show|series|article|headline|story|title|person|guy|player|team|one|thing|stuff|brand|quote|topic|question|address|city|school|artist|album|car|recipe|website|site)"
@@ -136,6 +137,9 @@ def words_for(how, site, said):
     if re.search(r"\b(?:it|that|them|those|him|her)\b", said, re.I) and last_looked_up():
         return last_looked_up(), False
     if page and re.sub(r"^https?://[^/]+/?", "", page) and not re.search(r"\b(?:highlight|select)", said, re.I):
+        if "youtube.com" in page or "youtu.be" in page:  # "Alex Warren - Ordinary (Official Video) - YouTube": the song is after the dash
+            title = re.sub(r"^\(\d+\+?\)\s*|\s+-\s+YouTube$", "", place["title"].strip())
+            return re.sub(r"\s*[(\[][^)\]]*\b(?:official|video|audio|lyrics?|visuali[sz]er|hd|4k|remastered|live)\b[^)\]]*[)\]]", "", title, flags=re.I).strip() if site in commands.MUSIC_SITES else title, True
         return called(place["title"]), True
     here = stocks.in_front(place)
     if here and how == "search":  # on a chart, "this" is what it's a chart of
@@ -185,6 +189,9 @@ def do(what):
         return bool(words) and from_here and len(words.split()) <= 3 and mac.define(words.strip(" ,.;:?!\"'\u201c\u201d()"))
     if not words:
         return False
+    if site == "spotify" and re.search(r"\b(?:play|listen|hear|put|queue|stream)\b", said, re.I) and spotify.have():
+        commands.remember(("spotify", ("play", words, False)))
+        return spotify.do(("play", words, False))
     page = commands.search_site(site, words) if site else commands.search_site("google", words) if "google" in commands.SITE_SEARCH else "https://www.google.com/search?q=" + commands.quote_plus(words)
     commands.remember(("url", page))
     tell(f"Looking up \u201c{words[:70]}\u201d")

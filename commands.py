@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, quote, quote_plus, unquote_plus, urlencode, u
 import companies
 import controls
 import everyday
+import filling
 import following
 import lessons
 import meaning
@@ -47,6 +48,7 @@ import shopping
 import shortcuts
 import stocks
 import sounds
+import spotify
 import vocab
 
 try:  # your private words, kept out of GitHub: same names as in vocab.py
@@ -1000,6 +1002,11 @@ NEXT_STEP = (
 )
 
 
+SEARCH_FIRST = MUSIC_SITES | {  # places full of things to find, where what you want to click isn't on the first page
+    "youtube", "you tube", "google", "google images", "google maps", "maps", "amazon", "walmart", "target", "ebay", "etsy", "best buy", "costco", "home depot", "lowe's", "lowes", "netflix", "hulu", "disney plus", "disney", "prime video", "peacock", "paramount", "paramount plus", "max", "hbo",
+    "twitch", "tiktok", "tik tok", "reddit", "pinterest", "wikipedia", "instagram", "facebook", "twitter", "x", "app store", "the app store"}
+
+
 def site_then(text):
     """Two steps in one breath: "go to YouTube and go to MrBeast", "in the YouTube tab, search for MrBeast"."""
     text = re.sub(  # "while on Amazon", also heard as "wall and Amazon"
@@ -1025,6 +1032,8 @@ def site_then(text):
         return google(f"{match['s']} {tidy(match['q'])}")
     if THEN_THINK.search(match["q"]) or PERSONAL.search(match["q"]) or re.search(r"\b(?:click|tap|press|hit)(?: on)? (?:the )?(?:compose|send|post|submit|reply|\w+ button)\b", text, re.I):
         return None
+    if CAN_CLICK and re.search(rf"\bclick(?: on)?[\s,]+{re.escape(match['q'])}$", rest, re.I) and simple_name(match["s"]) not in SEARCH_FIRST:
+        return None  # "go to GitHub and click issues" is a button there. On YouTube, MrBeast has to be found first
     site, query = match["s"].lower(), channel(tidy(match["q"]))
     if site == "google":
         return media(query) or google(query)
@@ -1647,7 +1656,7 @@ def switch_tab(text):
     if re.match(r"^get (?!back\b|to\b|on\b|(?:me|us) (?:back|to|on)\b)", text, re.I):  # "get the text from the web page"
         return None
     text = re.sub(rf"\b(tabs?|pages?|windows?) (?:that |which )?{ALREADY_OPEN}$", r"\1", text, flags=re.I)
-    if re.match(r"^(?:(?:what|which) (?:tabs|pages)\b.*\b(?:open|up)|(?:list|show me|read(?: me)?|tell me) (?:all )?(?:of )?(?:the|my) (?:open )?tabs(?: (?:that are |i have )?open)?|how many tabs\b.*)$", text, re.I):
+    if re.match(r"^(?:(?:what|which) (?:tabs|pages)\b.*\b(?:open|up)|(?:list|show(?: me)?|let me see|see|look at|read(?: me)?|tell me|open(?: up)?|pull up|bring up|go to) (?:all )?(?:of )?(?:the|my|(?<=all )) ?(?:open |safari )?tabs(?: (?:that are |i have )?open| in safari)?|(?:open(?: up)?|pull up|bring up|go to) (?:all (?:of )?)?my (?:open )?(?:tags|taps)|how many tabs\b.*)$", text, re.I):
         return "tab", ("list", [], None)
     match = re.match(rf"^(?:{SWITCH} )?(?:the |my |one )?(next|previous|prior|following)(?: one| {TAB})?$", text, re.I)
     if match and (re.search(TAB, text, re.I) or re.match(SWITCH, text, re.I)):
@@ -2504,6 +2513,11 @@ ABOUT_SHANNON = re.compile(  # "Shannon opened the wrong page": something to fix
     r"heard|hears|thought|thinks|did|does|made|makes|showed|shows|got|gets|gave|gives|tried|tries|said|says|put|read)\b.*\b(?:the wrong|a wrong|it wrong|wrong|instead|didn't|doesn't|should|supposed|rather than|for no reason|by itself|every time|working|twice)\b)", re.I)
 
 
+HOW_IT_WORKS = re.compile(  # "can you open it through the app or only on Safari?", "make it so I can say play music": about what Shannon does, not something to do now
+    r"^(?:(?:hey|ok|okay|so|and|but|well|wait|also|um|uh|yeah|shannon|claude)[\s,]+)*(?:(?:can|could|does|do|will|would|is|are) (?:you|it|this|that|we|shannon|i)\b.*\bor (?:only|just|do|does|is it|should|would|can|will)\b.*\?\s*$"
+    r"|(?:(?:can|could|will|would|should) (?:you|we) |let's |lets |please |i (?:want|need|would like) (?:you |us )?to |we should |you should )*(?:make|have|set|fix) it (?:so\b|to where|where) (?:that |when |if )?(?:i|you|we|it|shannon|when|every|the)\b)", re.I)
+
+
 ME_AWAKE = re.compile(r"\bi(?:'m| am| was|'ve|'d| have| had)?(?: \w+){0,2} (?:need|want|have|got|trying|gotta|wanna|can't|cannot|struggling|has)(?: to)? (?:stay|stayed|staying|keep) (?:awake|up)\b|\bi (?:need|have|want|got|gotta|wanna)(?: to)? stay awake\b", re.I)  # that's about you, not your Mac
 
 
@@ -2785,14 +2799,19 @@ def parse(text):
     manners = CAN_CONTROL and good_manners(text)
     if manners:
         return manners
-    if ABOUT_SHANNON.match(text) or NEXT_TIME.fullmatch(text.strip()) or ME_AWAKE.search(text):
+    if ABOUT_SHANNON.match(text) or HOW_IT_WORKS.match(text) or NEXT_TIME.fullmatch(text.strip()) or ME_AWAKE.search(text):
         return None
     lesson = CAN_CONTROL and not TEACHING and (shortcuts.lesson(BY_NAME.sub("", text), bool(BY_NAME.match(text)), can_do) or lessons.about(BY_NAME.sub("", text), bool(BY_NAME.match(text))))
     if lesson:
         return lesson
+    whole = CAN_CONTROL and (filling.parse(own_words(text)) or spotify.parse(BY_NAME.sub("", text)))
+    if whole:  # "make the subject stocks and in the message write...", "go to Spotify and search for Drake"
+        for step in whole[1] if whole[0] == "steps" else [whole]:
+            remember(step)
+        return whole
     notice()
     see_the_chart()
-    more = CAN_CONTROL and not HOW["quickly"] and (following.on_the_way(raw) or not controls.CLAUDE_APP.search(controls.FRONT["app"]) and stocks.and_its(raw, controls.FRONT))
+    more = CAN_CONTROL and not HOW["quickly"] and (following.what_for(raw) or following.on_the_way(raw) or not controls.CLAUDE_APP.search(controls.FRONT["app"]) and stocks.and_its(raw, controls.FRONT))
     if more:  # "what about by train?", "and the options"
         here = stocks.in_front(controls.FRONT)
         if here and not following.MADE.get(raw):
@@ -2946,6 +2965,8 @@ def taken_back(action):
     except TypeError:
         usual = None
     kind = action[0]
+    if kind == "spotify":
+        return spotify.taken_back(action)
     if kind == "price watch" and action[1][0] in ("set", "instead"):
         return "price watch", ("stop", action[1][1])
     if kind in ("reminder", "reminder moved"):
@@ -3527,6 +3548,15 @@ SORRY = re.compile(r"(?:(?:oh|ah|no|oops|whoops)[\s,]+)*(?:my bad|sorry(?: about
 THINKING = re.compile(r"(?:(?:um+|uh+|hmm+|er+|oh|ok|okay|so|well|no|nah|just)[\s,.]+)*(?:um+|uh+|hmm+|wait|hold on|hang on|hold up|(?:wait |hold on |hang on |give me |just )?(?:a|one|just a) (?:sec|second|minute|moment)|let me (?:think|think about it|see)|where was i|what was i (?:saying|doing|gonna say|going to say))(?:[\s,.]+(?:a (?:sec|second|minute|moment)|please|now|um+|uh+))*[\s.!?]*", re.I)
 
 
+WHO = "I'm Shannon. You hold a key and say what you want, and I do it on your Mac. The harder questions go to Claude. I'm named after Claude Shannon, who worked out how information travels."
+MAKER = "I was built with Claude, and I'm free. My code is on GitHub."
+HEY = r"(?:(?:hey|hi|hello|yo|ok|okay|so|and|well|good (?:morning|afternoon|evening))[\s,.!]+)*(?:shannon[\s,.!]+)?"
+HOW_ARE_YOU = re.compile(rf"{HEY}(?:how(?: are|'re|'s| is)? (?:you|ya|it|everything|things)(?: (?:doing|going|been|feeling|holding up))?|how have you been|what(?:'s|s| is) (?:up|good)|what(?:'s|s| is) (?:happening|new)(?=.*shannon)|(?<=shannon )what(?:'s|s| is) (?:happening|new)|(?<=shannon, )what(?:'s|s| is) (?:happening|new)|sup|you good|are you (?:good|well|doing (?:good|well|okay)))(?: (?:today|tonight|this (?:morning|afternoon|evening)|now|right now|buddy|man|bro|with you))*[\s,]*(?:shannon)?[\s.!?]*", re.I)
+JUST_HELLO = re.compile(r"(?:hey|hi|hello|yo|hey there|hi there)[\s,]+shannon[\s.!?]*", re.I)
+WHO_ARE_YOU = re.compile(rf"{HEY}(?:(?:can|could|will) you |please |go ahead and )*(?:who are you|what(?:'s| is) your name|introduce yourself(?: to .+)?|tell (?:me|us|them|everyone|everybody|people) (?:a (?:little|bit) (?:bit )?)?(?:about yourself|who you are|what you are)|say (?:hi|hello|hey) to (?!claude\b).+)[\s.!?]*", re.I)
+WHO_MADE_YOU = re.compile(rf"{HEY}(?:who (?:made|built|created|designed|programmed|coded|wrote) (?:you|shannon)|who(?:'s| is) your (?:creator|maker|developer)|how were you (?:made|built))[\s.!?]*", re.I)
+
+
 def good_manners(text):
     """"Thanks", "good morning": a word back, instead of a trip to Claude."""
     text = text.strip()
@@ -3538,6 +3568,14 @@ def good_manners(text):
         return "answer", ("say", "No problem.")
     if THINKING.fullmatch(text):  # nothing Claude needs to hear
         return "nothing yet", None
+    if HOW_ARE_YOU.fullmatch(text):
+        return "answer", ("say", ("Doing well, thanks. What do you need?", "All good here, and ready when you are.")[time.localtime().tm_min % 2])
+    if JUST_HELLO.fullmatch(text):
+        return "answer", ("say", "Hi. What do you need?")
+    if WHO_ARE_YOU.fullmatch(text):
+        return "answer", ("say", WHO)
+    if WHO_MADE_YOU.fullmatch(text):
+        return "answer", ("say", MAKER)
     hello = HELLO.fullmatch(text)
     if not hello or hello["w"].lower() == "night" and re.search(r"\bshannon\b", text, re.I):
         return None  # "good night, Shannon" turns it off
@@ -3559,8 +3597,6 @@ def another_way(text):
     found = market_view(said)
     if found:
         return found
-    if re.fullmatch(r"(?:play|put on|shuffle|open|start)(?: me)? my (?:liked|saved|favorite) songs(?: (?:on|in) spotify)?", said, re.I):
-        return "url", SECTIONS["spotify"]["liked songs"]
     if CAN_CONTROL and re.fullmatch(r"(?:(?:go|get|take me|bring me|send me|put me|switch|let's go) )?(?:right )?back(?: (?:to (?:what|where) (?:i|we) (?:was|were)(?: (?:doing|at|before|working on|looking at|reading|watching))?|there|again|now))?", said, re.I) and (controls.CLAUDE_APP.search(controls.FRONT["app"]) or re.search(r"\b(?:doing|working on)$", said, re.I)):
         return "last app", None
     match = NEXT_TO_THIS.match(said)
@@ -3718,10 +3754,14 @@ def one(text):
 
 
 WORKED_OUT = {}
+FOR_NOTHING = re.compile(r"(?:[?&](?:q|search_query)=|/search/)(?:some|any)thing(?:\+|%20)(?:else|different|new)$", re.I)
 
 
 def work_out(text):
     in_claude = bool(controls.CLAUDE_APP.search(controls.FRONT["app"]))
+    music = CAN_CONTROL and (spotify.parse(BY_NAME.sub("", text)) or filling.parse(own_words(text)))
+    if music:
+        return music
     fact = CAN_CONTROL and (not in_claude and company_fact(text) or compared(own_words(text), in_claude))
     if fact:
         return fact
@@ -3736,6 +3776,8 @@ def work_out(text):
         site = site_by_sound(tidy(POLITE.sub("", BY_NAME.sub("", even_out(text)))))
         action = ("url", site) if site else action
     action = action or another_way(text)
+    if CAN_CONTROL and CAN_CLICK and (not action or action[0] in ("click", "press") and SITES.get(simple_name(re.sub(r"\bmail$", "gmail", str(action[1][0]), flags=re.I).split(" ")[-1])) or action[0] == "tab" and action[1][0] == "find"):
+        action = click_there(text) or action
     if not action and CAN_CONTROL and not controls.CLAUDE_APP.search(controls.FRONT["app"]) and JUST_AN_APP.match(text) and app_named(JUST_AN_APP.match(text)["n"]):  # "Spotify, please"
         return "app", app_named(JUST_AN_APP.match(text)["n"])
     if action and action[0] == "url" and action[1] and ASKED_NEW.search(text):
@@ -3753,6 +3795,8 @@ def work_out(text):
         action = "last app", None  # from Claude, back means the app you were in
     if CAN_CONTROL and action and action[0] == "click" and ASKED_NEW.search(text):
         action = "click", (*(*action[1], 0)[:4], "new tab")
+    if in_claude and action and action[0] == "url" and FOR_NOTHING.search(str(action[1])):
+        return None  # "search for something else" is Claude's to do
     return action
 
 
@@ -3769,6 +3813,36 @@ def remember(action):
     if pages and pages[-1].startswith(CHART_PAGE):
         query = parse_qs(pages[-1].partition("?")[2])
         LAST.update(symbol=query.get("symbol", [None])[0], frame=query.get("interval", [None])[0], time=time.time())
+
+
+def click_there(text):
+    """"Click compose in Gmail": that button, on that site, wherever you are now."""
+    composing = re.fullmatch(r"(?:[\w']+, ?)?compose(?P<g> (?:in|on|into) (?:my |the )?(?:gmail|mail|g mail))?", own_words(text), re.I)
+    if composing and (composing["g"] or "mail.google.com" in controls.FRONT["page"]):  # "click compose", with its first word lost
+        text = "click compose in Gmail"
+    text = re.sub(r"\b(?:into|in to|and|in) (?:mail|g mail|g-mail|jimail)$", "in Gmail", own_words(text), flags=re.I)  # what "in Gmail" gets heard as
+    words = re.sub(r"(?<=\w) (?:tab|page|site|website|window|app)$", "", re.sub(r"^(?:(?:now|then|and|just|okay|ok|go ahead and)[\s,]+)+", "", own_words(text), flags=re.I), flags=re.I).split()
+    if not words or not re.fullmatch(r"click|tap|press|hit|push|select|choose", words[0], re.I) or len(words) > 12:
+        return None
+    for size in (2, 1):
+        site = SITES.get(simple_name(" ".join(words[-size:])))
+        if site and len(words) > size + 1:
+            break
+    else:
+        return None
+    rest = " ".join(words[:-size])
+    button = re.sub(r"(?: (?:in|on|inside|at|from|of))?(?: (?:my|the))?$", "", rest, flags=re.I)
+    here = links_host(site) == links_host(controls.FRONT["page"])
+    if button == rest and not here or len(button.split()) < 2 or re.search(r"\b(?:videos?|shorts?|songs?|results?|ones?|links?|channel|profile)\b", button, re.I):
+        return None  # "click the first video on YouTube" has its own way
+    if here:
+        return one(button)
+    there, then = one(f"go to {' '.join(words[-size:])}"), one(button)
+    return ("steps", [there, then]) if there and there[0] in ("url", "tab") and then and then[0] in ("click", "press") else None
+
+
+def links_host(address):
+    return re.sub(r"^www\.", "", urlparse(address or "").netloc)
 
 
 def for_claude(text):

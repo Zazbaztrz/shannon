@@ -198,7 +198,7 @@ def anywhere(text, page):
         return "press any", ("close ad", "close advertisement", "close this ad", "hide ad", "close", "dismiss", "x")
     if full(r"(?:save|bookmark|keep) (?:this|the|that) (?:article|story|post|link)", text):
         return "browser", "reading list"
-    if full(r"(?:search(?: for)?|look(?: up| for)?|find|play|watch|show me|pull up)(?: me)? (?:something|anything) (?:else|different|new)|(?:do |try )?(?:another|a different|a new) search|search again", text):
+    if full(r"(?:search(?: for)?|look(?: up| for)?|find|watch|show me|pull up)(?: me)? (?:something|anything) (?:else|different|new)|(?:do |try )?(?:another|a different|a new) search|search again", text):
         return "answer", ("say", "Say what to look for, like \u201csearch for putting drills\u201d.")
     if full(r"(?:save|bookmark|keep|put) (?:this|it|that|(?:this|the|that) (?:page|article|story|post|link))(?: (?:for later|to read later|for (?:tonight|tomorrow|the weekend)|away for later|aside))|(?:i'll |let me |i want to )?read (?:this|it|that|(?:this|the) (?:article|page|story)) (?:later|tonight|tomorrow)|save for later", text) and not re.search(r"cart|checkout|basket", page, re.I):
         return "browser", "reading list"

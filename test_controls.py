@@ -388,8 +388,7 @@ remind me how gamma works
 remind me every Monday to submit my hours
 remind me when I get home to walk the dog
 remind me of the main points
-remind me about our conversation on hedging
-set a reminder""".split("\n")
+remind me about our conversation on hedging""".split("\n")
 NOW = datetime(2026, 12, 22, 14, 30)  # a Tuesday afternoon
 REMINDERS = {
     "to call Katie at 5": ("Call Katie", "22 17:00"), "at 5 to call Katie": ("Call Katie", "22 17:00"), "tomorrow at 9 a.m. to send the memo": ("Send the memo", "23 09:00"), "tomorrow morning to take out the trash": ("Take out the trash", "23 09:00"),
@@ -583,6 +582,15 @@ def main():
                     check(f"{text} (after {page})", low(commands.parse(commands.fix_words(text[0].upper() + text[1:] + "."))), low(wanted))
     for text, today, wanted in (("What's the date next Friday", (2026, 12, 23), "Friday, January 1"), ("What date is Friday", (2026, 12, 23), "Friday, December 25"), ("What's the date next Monday", (2026, 12, 23), "Monday, December 28"), ("What day was Christmas last year", (2026, 12, 23), "Thursday, December 25, 2025"), ("What day was Thanksgiving in 2024", (2026, 12, 23), "Thursday, November 28, 2024")):
         check(text, controls.days(text, controls.datetime(*today)), wanted)
+    for text, front, wanted in (("Set a reminder", "com.apple.Safari", ("answer", ("say", controls.WHAT_FOR))), ("Create a reminder", "com.apple.Notes", ("answer", ("say", controls.WHAT_FOR))), ("Set a reminder", "com.anthropic.claudefordesktop", None)):
+        controls.FRONT.update(app=front, page="")
+        check(f"{text} ({front})", controls.control(text, lambda name: None), wanted)
+    controls.FRONT.update(app="", page="")
+    for text, wanted, at in (("Set a reminder for 12 25 p.m.", "Reminder", (12, 25)), ("Remind me at 3:15 PM", "Reminder", (15, 15)), ("Set a timer for 12 25 p.m.", "Alarm", (12, 25)), ("Set a timer for noon", "Alarm", (12, 0)), ("Set a timer until 5", "Alarm", (17, 0)), ("Set a reminder for 12:25 PM to eat lunch", "Eat lunch", (12, 25))):
+        got = controls.reminders(text, datetime(2026, 12, 22, 9, 0))
+        check(text, (got[0], got[1][0], (got[1][1].hour, got[1][1].minute)) if got else None, ("reminder", wanted, at))
+    for text, wanted in (("Set a timer for 5 minutes", ("timer", (300, ""))), ("Set a timer for 5", None), ("Remind me tomorrow", None)):
+        check(text, controls.control(text, lambda name: None), wanted)
     for text, wanted in {"What's 5 feet 11 in centimeters": "180.34 centimeters", "What's 6 foot 2 in centimeters": "187.96 centimeters", "What's 3 to the 5th": "243", "What's 2 to the 10th power": "1,024", "What's 2 to the power of 8": "256", "What's 5 squared": "25"}.items():
         check(text, controls.control(text, lambda name: None), ("answer", ("say", wanted)))
     print(f"{checked} controls checked, {wrong} wrong")

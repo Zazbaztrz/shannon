@@ -546,12 +546,26 @@ HEARD = {  # what the speech model made of a short command: what you said
     "Start of the meeting": None, "Go to Seattle": ("url", "https://www.google.com/search?q=Seattle"), "Pull up a video of dogs": ("url", YT + "dogs"), "Short for Nvidia": None,
     # fillers in front, or the reason tacked on
     "Okay cool now go back": ("tab", ("back", [], None)), "So basically I need you to pull up a chart of the S&P 500": ("url", CHART + "?symbol=SP%3ASPX"), "Thanks, close this tab": ("close", ("", 1, "current")), "That's loud as hell turn it down": ("volume", ("by", -15)), "Turn this down I'm on the phone": ("volume", ("by", -15)),
-    "On YouTube can you search for how to hit a draw": ("url", YT + "how+to+hit+a+draw"), "I want sushi tonight find me a place": ("url", "https://www.google.com/maps/search/?api=1&query=sushi+place+near+me"), "Take me to the last tab I was on": ("tab", ("back", [], None)), "Play my liked songs on Spotify": ("url", "https://open.spotify.com/collection/tracks"),
+    "On YouTube can you search for how to hit a draw": ("url", YT + "how+to+hit+a+draw"), "I want sushi tonight find me a place": ("url", "https://www.google.com/maps/search/?api=1&query=sushi+place+near+me"), "Take me to the last tab I was on": ("tab", ("back", [], None)), "Play my liked songs on Spotify": ("spotify", ("liked", "", False)),
+    "Can you open it through the Spotify app or only on Safari?": None, "Can you play it in the app or just on the website?": None, "Make it so I can say play music": None, "Let's make it so I can play music on Spotify": None, "Can we make it so it opens my charts every day": None,
+    "Open up my tabs": ("tab", ("list", [], None)), "Open up my tags": ("tab", ("list", [], None)), "Pull up my tabs": ("tab", ("list", [], None)), "Show all my tabs": ("tab", ("list", [], None)), "Let me see my tabs": ("tab", ("list", [], None)),
+    "Click Compose into Mail": ("steps", [("url", "https://mail.google.com"), ("press", ("Compose", "button"))]), "Think, compose in Gmail": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]), "Compose in Gmail": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]),
+    "Click compose in Gmail": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]), "Press compose on my Gmail tab": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]), "Click start a post on LinkedIn": ("steps", [("url", "https://www.linkedin.com"), ("click", ("start a post", 0, ""))]),
+    "Go to GitHub and click issues": ("steps", [("url", "https://github.com"), ("click", ("issues", 0, ""))]), "Click the first video on YouTube": ("click", ("", 1, "video")),
+    "Introduce yourself": ("answer", ("say", commands.WHO)), "Who are you": ("answer", ("say", commands.WHO)), "Say hi to everyone": ("answer", ("say", commands.WHO)), "Hey Shannon": ("answer", ("say", "Hi. What do you need?")), "Who made you": ("answer", ("say", commands.MAKER)), "Tell me a joke": None, "Who made the iPhone": None, "What's happening": None, "What's new": None, "What's happening with Nvidia": None,
     "Good luck with that": None, "Nice work closing that": None, "Zoom out and look at the big picture": None,
     # words that only look like it
     "Next time.": None, "Those are great": None, "Plus the second one": None, "Quick question": None, "Which one is better": None, "So what do you think": None, "Roll the idea around": None, "Hi there": None, "Check my email": None, "And you know what": None,
     "You remind me of my dad": None, "But the second one is better": None, "Like the first one": None, "Clothes for a wedding": None, "On the screen": None,
 }
+for text in ("Hey Shannon, how are you doing?", "How are you", "How's it going", "What's up Shannon", "Shannon, what's new"):
+    commands.controls.FRONT.update(app="com.apple.Safari", page="https://www.example.com/news")
+    got = commands.parse(commands.fix_words(text))
+    if not got or got[0] != "answer" or "." not in got[1][1]:
+        failed.append((text, got))
+    commands.controls.FRONT.update(app="com.anthropic.claudefordesktop", page="")
+    if bool(commands.parse(commands.fix_words(text))) != ("shannon" in text.lower()):  # with Claude in front, only by name
+        failed.append((f"{text} (in Claude)", commands.parse(commands.fix_words(text))))
 for text, want in HEARD.items():
     commands.LAST.clear()
     commands.OPENED.clear()

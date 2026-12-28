@@ -31,6 +31,7 @@ import replies
 import safari
 import screen
 import scripts
+import spotify
 
 HERE = Path(__file__).resolve().parent
 DOOR = HERE / ".door"
@@ -42,7 +43,7 @@ PATIENCE = 50  # seconds before a request is dropped, so nothing happens long af
 
 MAY_DO = {  # the rest has to come from your own voice: quitting Shannon, adding shortcuts, running your Mac's own Shortcuts, the clipboard
     "url", "urls", "tab", "close", "close tabs", "click", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
-    "volume", "media", "space", "playing", "video", "brightness", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch",
+    "volume", "media", "space", "playing", "video", "brightness", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch", "spotify", "fill",
 }
 YOURS_ALREADY = {"define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself
 
@@ -194,13 +195,16 @@ def look(everything=False, find="", picture=False):
         return "\n".join(top), True
     app = buttons.program(place["pid"], place["name"])
     page = buttons.web_page(app) if place["name"] in mac.BROWSERS else None
-    lines, found, more = buttons.outline(app, bool(everything) or bool(find), page)
+    talking = lambda: bool(mac.HOLDING)  # your voice never waits for Claude to finish reading
+    lines, found, more = buttons.outline(app, bool(everything) or bool(find), page, enough=talking)
     for _ in range(3):  # some apps only describe themselves once they've been asked, and that takes a moment
-        if len(lines) > 2:
+        if len(lines) > 2 or talking():
             break
         time.sleep(0.6)
-        lines, found, more = buttons.outline(app, bool(everything) or bool(find), page)
+        lines, found, more = buttons.outline(app, bool(everything) or bool(find), page, enough=talking)
     LOOKED[:] = [(thing, place) for thing in found]
+    if more and talking():
+        return "\n".join([*top, "", *lines[:60], "(They started talking to Shannon, so this is only the first part. Look again in a few seconds.)"]), True
     if find:
         near = links.tokens(str(find))
         hits = [number for number, line in enumerate(lines) if near and set(near) <= set(links.tokens(line))] or [number for number, line in enumerate(lines) if set(near) & set(links.tokens(line))]
@@ -255,7 +259,7 @@ def do(say, understand, run_command):
         return "Something that repeats has to come from them. Ask them to hold the key and say it to Shannon, like: \"Every weekday at 9:15, pull up MNQ.\"", False
     if not kinds <= MAY_DO or {("key", "paste"), ("key", "paste plain"), ("key", "record screen")} & {(kind, what) for kind, what in steps if isinstance(what, str)}:
         return "That one has to come from their own voice, so tell them what to say to Shannon.", False
-    before = safari.looking_at() if action[0] in ("url", "urls", "click") else None
+    before = safari.looking_at() if action[0] in ("url", "urls", "click") and not spotify.takes(action[1]) else None
     mac.OUT_LOUD = False
     try:
         worked = run_command(*action)
@@ -265,7 +269,7 @@ def do(say, understand, run_command):
         lessons.did(say, kinds)
     if worked and before is not None:
         page = action[1] if action[0] == "url" else action[1][-1] if action[0] == "urls" else safari.VISITED[-1] if safari.VISITED else ""
-        safari.wait_for_page(page, before, 6)
+        safari.wait_for_page(page, before, 6, lambda: bool(mac.HOLDING))
     more = ""
     if worked and lessons.ready() and not lessons.ASKED.get("hinted") and not lessons.an_order(lessons.ASKED["said"]) and len(lessons.pieces(lessons.ASKED["said"])) <= lessons.MOST_WORDS:
         lessons.ASKED["hinted"] = True
@@ -293,7 +297,7 @@ def go(address, new_tab=False):
     worked = safari.open_page(address, bool(new_tab))
     if worked:
         lessons.did({"go": address})
-        safari.wait_for_page(address, before, 8)
+        safari.wait_for_page(address, before, 8, lambda: bool(mac.HOLDING))
     return told(True), bool(worked)
 
 
@@ -339,7 +343,10 @@ def press_number(number, place):
     if place["page"]:
         safari.PRESSED.append((time.time(), place["page"]))
         del safari.PRESSED[:-10]
-    return buttons.press(thing._replace(spot=now.spot))
+    thing = thing._replace(spot=now.spot)
+    if thing.role not in buttons.FIELDS:
+        return buttons.press(thing)
+    return buttons.put_cursor_in(app, thing) or "The cursor wouldn't go into that box, so nothing was typed. Look again, or leave that one to them."
 
 
 def type_words(text, into=None, enter=False):
@@ -360,7 +367,7 @@ def type_words(text, into=None, enter=False):
             worked = screen.press((str(into), "field"))
         if not worked:
             return told(), False
-        time.sleep(0.2)
+        time.sleep(0.05)
     place = mac.front()
     if not mac.safe_to_type(place):
         return told(), False

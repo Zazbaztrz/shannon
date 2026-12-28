@@ -30,7 +30,7 @@ ITS_OWN_TIME = re.compile(  # here the time belongs to the thing, not to when to
     r"\b(?:remind\w*|timers?|alarms?|countdowns?|wake (?:me|us)|texts?|messages?|i?messages?|e-?mails?|notes?|types?|dictat\w+|write|weather|forecast|temperature|traffic|scores?|games?|matchup|meetings?|appointments?|reservations?|tables?|tickets?|flights?|trains?|tee ?times?|dinner|lunch|breakfast|class(?:es)?|movies?|showtimes?|calendar|schedule|agenda|events?|parking|haircut|directions|routes?)\b", re.I)
 DOING = re.compile(r"^(?:(?:please|can you|could you|and|then|just|go ahead and|hey|shannon)[\s,]+)*(?:pull (?:me )?up|bring up|open|launch|start|play|put|pause|stop|resume|unpause|turn|shut|close|quit|exit|lock|mute|unmute|switch|change|go|take me|set|hide|run|let|dim|reload|refresh|get|throw|crank|lower|raise|skip|make|sleep|scroll|click|press|(?:ask|tell|have) claude)\b", re.I)
 SEARCHING = re.compile(r"^(?:(?:please|can you|could you|just|shannon)[\s,]+)*(?:search|look|find|google|get me|go to the|directions?)\b", re.I)
-CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "bring back", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows"}
+CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "bring back", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows", "spotify"}
 ONLY_NOW = {"close", "close tabs", "click", "press", "press any", "part", "press number", "key", "scroll", "find", "menu", "quiz", "reveal"}  # these go by what's on the screen
 TO_CLAUDE = re.compile(r"^(?:(?:please|can you|could you|and|then|just)[\s,]+)*(?:ask|tell|have) claude\b.{3,}", re.I)
 AT_MOST = 36 * 3600  # "when the market opens" can be a weekend away. Anything else that far off is one for Claude
@@ -135,7 +135,7 @@ def later(text, now=None):
     at_the_bell = round_the_bell(plain, now)
     if at_the_bell:
         return at_the_bell
-    an_alarm = AN_ALERT.fullmatch(plain)
+    an_alarm = AN_ALERT.fullmatch(re.sub(r"\b(when it's|when it is|once it's|when it gets to be|when it hits) (1[0-2]|[1-9])[ .]([0-5]\d)\b", r"\1 \2:\3", plain, flags=re.I))
     if an_alarm and not price_watch.parse(text):  # "set an alert for 5 PM", "let me know when it's noon"
         return controls.reminders(f"set an alarm for {an_alarm['t']}", now)
     what = rf"(?: (?:{controls.IT}|{controls.THE}(?:{controls.PLAYING}|{controls.SOUND})|(?:my|the) (?:mac|computer|laptop|macbook)|yourself|everything))?"

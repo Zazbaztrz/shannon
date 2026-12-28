@@ -25,6 +25,7 @@ commands.CAN_CLOSE = commands.CAN_SWITCH = commands.CAN_CLICK = commands.CAN_CON
 commands.installed_apps = lambda: {name.lower(): name for name in ("Safari", "Notes", "Claude", "Messages", "Calendar", "Reminders")}
 CHART, CLAUDE, MNQ = "https://www.tradingview.com/chart/?symbol=", "com.anthropic.claudefordesktop", "CME_MINI:MNQ1!"
 checked = wrong = 0
+right_now.new_york = lambda: datetime(2026, 12, 28, 11, 0)  # a Monday morning with the market open, whenever this runs
 
 
 def check(what, got, wanted=True):

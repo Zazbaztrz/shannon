@@ -94,12 +94,18 @@ Say only the part that's different. It works for about two minutes after Shannon
 ## Press things
 - "Click Save", "click the settings button", "check the newsletter box", "click in the search box"
 - "File menu, export as PDF", or just the name of a menu command, like "show sidebar"
+- "Click compose in Gmail", "click start a post on LinkedIn": goes there first if you're somewhere else
 - "Show numbers" puts a number on everything you can press. Then say the number.
 
 ## Watch and listen
 - "Pause", "play", "skip 30 seconds", "go back 10 seconds", "skip the ad", "start it over"
 - On YouTube: "go to my subscriptions", "my watch later", "jump to ten thirty", "go to the comments", "play the one by Rick Shiels", "go to this guy's channel", "play his latest video", "play it again", "turn off autoplay", "run that back"
 - "Next video", "previous video", "next song". On Shorts, Reels and TikTok, "next" and "go back to the last one"
+- With Spotify's app on your Mac, music plays there, and you stay in the app you're in: "play my liked songs", "shuffle my liked songs", "play Drake on Spotify", "play Last Night by Morgan Wallen on Spotify", "play my gym playlist on Spotify", "play this on Spotify" from a YouTube video
+- "Start from the first song in my liked songs", "play my gym playlist from the top on Spotify", "play the third song in my liked songs"
+- "On Spotify, skip this song", "on Spotify, skip two songs", "on Spotify, go back", "pause Spotify", "like this song", "on Spotify, put this on repeat", "turn on shuffle on Spotify". Right after a Spotify request you can leave its name out: "next song", "play Zach Bryan", "what about Luke Combs?"
+- "Play my daylist", "play the DJ", "what playlists do I have?", "open my gym playlist" (only shows it). After a song: "play something else", "who's this by?", "play this song on repeat"
+- "Open Spotify and play Drake" brings the app up too. "Search Spotify for country music" only looks. "Play Drake on Spotify in Safari" uses the website, and so does all of this if you don't have the app
 - "Full screen", "turn on captions", "no more captions", "play it at one and a half speed", "like this video"
 - "Turn it down", "volume 40", "mute", "what song is this?"
 - Whatever is playing goes quiet while you hold the key, so Shannon can hear you. "Don't mute my music when I talk" turns that off
@@ -107,6 +113,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 ## Type
 - "Type I'm running late", "press enter", "new line", "scratch that"
 - "Start dictation" types everything you say until "stop dictation"
+- In an email or a post, name the box: "make the subject stocks", "put Taylor in the recipients", "in the message write let's plan for Friday". Or all in one go: "to Taylor, subject stocks, and in the message say let's plan for Friday". Someone in your Contacts gets their address filled in. You press Send
 - "Copy that", "paste it into Notes", "undo", "select all", "what's on my clipboard?"
 - "Go to the end of the line", "select this paragraph", "delete the last three words", "undo the last three things", "go down two lines", "hit enter twice", "copy everything"
 - "Add a comma", "type today's date", "type my email address" (from your own card in Contacts), "make a bulleted list", "make this a heading", "make it all caps"
@@ -136,6 +143,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 
 ## Remember things
 - "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)
+- "Set a reminder for 12:25 PM" is enough on its own. Then say what it's for: "to call Katie", or "it's for lunch"
 - "Remind me 5 minutes before the close to check my position", "set a timer for the close", "let me know when the market opens"
 - "Wake me up at 6:30 tomorrow", "set an alarm for 6 and another for 6:30", "remind me to call mom at 5 and email Keith at 6"
 - "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer", "set a timer for 5 minutes and another for 10", "start a pomodoro", "snooze"
@@ -203,6 +211,7 @@ With a practice test in front of you in Safari:
 
 ## Shannon itself
 - "Shannon, help" shows this page. "Shannon, run a checkup" tests everything. "Shannon, finish setting up" does whatever is left, one step at a time. "Shannon, how fast are you?" tells you. "Shannon, start when I log in" saves you from starting it yourself. "Restart Shannon" and "stop listening" do what they say
+- "Hey Shannon, how are you?", "introduce yourself", "say hi to everyone"
 - End with "scratch that" and nothing is sent
 
 ## What Shannon won't do

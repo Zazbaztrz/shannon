@@ -32,6 +32,7 @@ import price_watch
 import replies
 import safari
 import scripts
+import spotify
 import voice_test
 
 HERE = Path(__file__).resolve().parent
@@ -181,6 +182,14 @@ def looks(hear, name, cores):
         if not found and main and room and not any(one.role == "AXLink" and one.spot and buttons.touches(one.spot, room) for one in buttons.walk(main, most=12_000, seconds=4)):
             return None, "this page has some, but you've scrolled past them"
         return bool(found), f"{len(found)} you can see" + ("" if found else f" ({kinds_of_things(app)})")
+
+    def spotifys_buttons():
+        if not spotify.have() or not spotify.is_open():
+            return None, "it isn't open" if spotify.have() else "you don't have its app"
+        found = spotify.look(spotify.past_the_bar)
+        has = spotify.bar(found)
+        missing = [name for name in ("previous", "play", "next", "shuffle", "repeat", "like", "song") if name not in has]
+        return bool(has) or (None if not found else False), f"{len(found)} things read, " + ("play, skip, shuffle and the rest are there" if not missing else f"no {', '.join(missing)}") + (f". The last search took {spotify.LOOKED['took']:.1f} s, {spotify.LOOKED['looks']} looks, {'the box said so' if spotify.LOOKED['box'] else 'the box said something else'}, {spotify.LOOKED['sure']:.2f} sure" if "took" in spotify.LOOKED else "")
 
     def claudes_window():
         app = replies.running()
@@ -361,7 +370,7 @@ def looks(hear, name, cores):
         spoken = []
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", lambda: (buttons.allowed(), "")),
-        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Bringing an app forward", comes_forward), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("Price alerts", alerts), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
+        ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Bringing an app forward", comes_forward), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("Price alerts", alerts), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Spotify's buttons", spotifys_buttons), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
         ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 

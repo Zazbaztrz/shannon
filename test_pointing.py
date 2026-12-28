@@ -138,6 +138,15 @@ at("Safari", "com.apple.Safari", CHART + "NVDA", "NVDA 181.2 \u25b2 +1.2%")
 check("already on it", (pointing.do(("chart", "", "Pull up a chart of this")), OPENED, SAID), (True, [], ["That's the one you're on: NVDA."]))
 at("Safari", "com.apple.Safari", CHART + "NVDA", "NVDA 181.2 \u25b2 +1.2%")
 check("on YouTube, from a chart", (pointing.do(("search", "youtube", "Look this up on YouTube")), OPENED), (True, [(YT + "NVIDIA+stock", True)]))
+import spotify
+
+PLAYED = []
+spotify.do = lambda what: PLAYED.append(what) or True
+at("Safari", "com.apple.Safari", "https://www.youtube.com/watch?v=abc", "Alex Warren - Ordinary (Official Video) - YouTube")
+check("play this on Spotify", (pointing.do(("search", "spotify", "Play this on Spotify")), len(PLAYED), PLAYED and PLAYED[0][0], "Ordinary" in str(PLAYED), OPENED), (True, 1, "play", True, []))
+check("the song, not only who it's by", PLAYED[0][1], "Alex Warren - Ordinary")
+at("Safari", "com.apple.Safari", "https://www.youtube.com/watch?v=abc", "Alex Warren - Ordinary (Official Video) - YouTube")
+check("only looking it up there", (pointing.do(("search", "spotify", "Look up this song on Spotify")), len(PLAYED), "open.spotify.com/search/" in str(OPENED)), (True, 1, True))
 at("Safari", "com.apple.Safari", "https://www.golfdigest.com/story/fix-a-slice", "How to Fix a Slice - Golf Digest")
 check("no company there", (pointing.do(("chart", "", "Chart this")), OPENED), (False, []))
 

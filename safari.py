@@ -16,6 +16,7 @@ import links
 import mac
 import price_watch
 import scripts
+import spotify
 from hud import tell
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
@@ -610,7 +611,9 @@ def open_in_same_tab(page):
 
 
 def open_page(page, new_tab=False):
-    """Opens a page in the tab you're already using for that site, or in a new one."""
+    """Opens a page in the tab you're already using for that site, or in a new one. Spotify's pages open in its app, if you have it."""
+    if spotify.takes(page):
+        return spotify.page(page)
     note = commands.NOTES.pop(page, None)
     tell(note or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
     if page == commands.CHART_PAGE and not note:
@@ -630,10 +633,10 @@ def looking_at():
     return (tab["address"], page_source(tab)) if tab else ("", "")
 
 
-def wait_for_page(address, before, limit=9.0):
-    """Gives a page time to open, so the next step doesn't act on the one you just left."""
+def wait_for_page(address, before, limit=9.0, enough=lambda: False):
+    """Gives a page time to open, so the next step doesn't act on the one you just left. enough() ends it early."""
     wanted, start, last = without_www(address), time.time(), None
-    while time.time() - start < limit:
+    while time.time() - start < limit and not enough():
         tab = front_tab()
         here = without_www(tab["address"]) if tab else ""
         same = here.split("#")[0].split("&")[0] == wanted.split("#")[0].split("&")[0]

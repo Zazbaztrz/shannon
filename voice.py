@@ -56,6 +56,7 @@ import commands
 import controls
 import ears
 import everyday
+import filling
 import following
 import routines
 import hands
@@ -72,6 +73,7 @@ import safari
 import screen
 import scripts
 import shortcuts
+import spotify
 import vocab
 import voice_test
 from hud import tell
@@ -93,7 +95,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "following", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -214,7 +216,7 @@ def run_command(kind, target):
         return all([webbrowser.open(page or "https://www.google.com") for page in ([target] if kind == "url" else target)])
     if controls.NUMBERS and kind not in ("numbers", "press number"):
         screen.numbers(False)  # they're about to be in the wrong place
-    for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands):
+    for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands, spotify, filling):
         if kind in part.DOES:
             return bool(part.DOES[kind](target))
     tell(f"Opening {target}" if kind == "app" else f"Opening your {target} folder")
@@ -288,13 +290,13 @@ def finish_setup():
     return True
 
 
-ON_THE_PAGE = {"click", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about"}
+ON_THE_PAGE = {"click", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
 
 
 def run_steps(actions):
     """Does each part in order, letting a page or app open before the next part uses it."""
     for number, (kind, target) in enumerate(actions):
-        waiting = kind in ("url", "urls", "click", "this one") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE
+        waiting = kind in ("url", "urls", "click", "this one") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE and not (kind == "url" and spotify.takes(target))
         before = safari.looking_at() if waiting else ("", "")
         if not run_command(kind, target):
             if number:
@@ -306,6 +308,7 @@ def run_steps(actions):
             if actions[number + 1][0] in ("video", "media", "ask about"):
                 time.sleep(1.5 if actions[number + 1][0] != "ask about" else 3)  # players and charts take a moment longer than the page
         elif kind == "app" and number + 1 < len(actions):
+            mac.comes_up(target, 20, False)  # the first time, an app can take a while
             mac.bring_up(target)
         else:
             time.sleep(0.25)
@@ -725,6 +728,8 @@ def main():
     from talk_key import TalkKey
 
     commands.CAN_CLOSE = commands.CAN_SWITCH = commands.CAN_CLICK = commands.CAN_CONTROL = IS_MAC
+    if IS_MAC:
+        scripts.out_of_the_dock()
     print("Loading the speech model (the first run downloads it)...")
     model = MODEL = ears.load(args.model, fast_cores())
     ears.warm_up(model)

@@ -161,6 +161,13 @@ VIDEO_PAGE = re.compile(r"(?:youtube|netflix|hulu|disneyplus|vimeo|twitch|max|pr
 PLAYER = re.compile(r"spotify|com\.apple\.(?:music|podcasts|tv)\b|^(?:music|podcasts|tv)$|\bvlc\b|\biina\b|pandora|tidal|deezer", re.I)  # apps that play things
 
 
+def about_music():
+    """True when "who is this?" can be about a song: one's in front of you, or it's the last thing you asked for."""
+    import spotify  # it needs this file too
+
+    return bool(VIDEO_PAGE.search(FRONT["page"]) or PLAYER.search(FRONT["app"])) or spotify.lately()
+
+
 def playing(text):
     watching = "youtube.com" in FRONT["page"]
     if PLAYER.search(FRONT["app"]) and full(r"stop|next|skip|previous|back|go back", text):
@@ -947,6 +954,9 @@ def several_alarms(text, now):
     return ("steps", found) if all(one and one[0] == "reminder" for one in found) else None
 
 
+WHAT_FOR = "What should I remind you about, and when? For example: \u201cto call mom at 5\u201d."
+
+
 def reminders(text, now=None):
     now = now or datetime.now().replace(microsecond=0)
     several = several_alarms(text, now)
@@ -963,6 +973,10 @@ def reminders(text, now=None):
         found = [reminders(f"remind me to {two[side]}", now) for side in "ab"]
         if all(one and one[0] == "reminder" and one[1][1] for one in found):
             return "steps", found
+    if full(r"(?:(?:can|could|will) you |please )*(?:(?:set|add|create|make|i need|i want|give me)(?: me)? (?:a|an|another|a new) reminder|remind me(?: (?:about|of) something| later)?)(?: (?:please|for me))*", text) and not CLAUDE_APP.search(FRONT["app"]):
+        return "answer", ("say", WHAT_FOR)
+    text = re.sub(r"^((?:please |can you |could you )*(?:set|start|put|make|give me|get me)(?: me)?(?: up)?) (?:a |an |the )?timer (?:for|at|until|till|to) (?=(?:\d{1,2}(?:[:. ]?[0-5]\d)? ?(?:[ap]\.? ?m\b|o'?clock)|\d{1,2}:[0-5]\d(?! ?(?:minutes?|hours?))|noon\b|midnight\b))", r"\1 an alarm for ", text, flags=re.I)  # that's an alarm
+    text = re.sub(r"^((?:please |can you |could you )*(?:set|start|put|make|give me|get me)(?: me)?(?: up)?) (?:a |an |the )?timer (?:until|till) (?=\d{1,2}(?::[0-5]\d)?$)", r"\1 an alarm for ", text.strip(" ,.?!"), flags=re.I)
     leading = re.match(r"^(?P<w>(?:at|on|in|by|around|tomorrow|tonight|today|this|next|later)\b.{1,40}?),? (?P<r>remind me\b.+)$", text, re.I)
     if leading:  # "at 5 remind me to call Katie"
         text = f"{leading['r']} {leading['w']}"
@@ -1006,6 +1020,8 @@ def reminders(text, now=None):
     words = re.sub(r"^[\s,]*(?:to|about|that|for|on|saying|called|so i can)\s+", "", words, flags=re.I).strip(" ,.")
     if match["w"] or match["k"] and match["k"].lower() == "alarm":
         return ("reminder", (words[:1].upper() + words[1:] if words and not match["w"] else "Wake up" if match["w"] else "Alarm", when)) if when else None
+    if when and not words and (match["k"] or match["r"]) and {"h", "named", "len"} & found.keys():  # "set a reminder for 12:25": it can get its name next
+        return "reminder", ("Reminder", when)
     if not words or not when and not re.match(r"(?:to|that)\b", rest, re.I):
         return None
     if when and when.hour < 12 and re.search(r"\b(?:at|by|around) (?:[4-9]|1[01])\b(?![:\d]* ?(?:a\.?m|in the morning))", rest + " " + text, re.I) and not re.search(r"\ba\.?m\b|morning", text, re.I) and re.search(r"\b(?:dinner|supper|(?:go(?:ing)? to|get (?:to|in|ready for)) (?:bed|sleep))\b", words, re.I):
@@ -1542,6 +1558,8 @@ def more_of_your_mac(text):
     if full(r"(?:clear|empty|wipe|erase) (?:my |the )?clip ?board", text):
         return "clipboard", "clear"
     # what's playing
+    if full(r"who(?:'s| is) (?:this|that)(?: right now)?", text) and not about_music():
+        return None  # somebody on the page, or in the chat
     if full(r"what(?:'s| is) (?:playing|this song|that song|the name of (?:this|that) (?:song|track)|on right now)(?: (?:right now|now|on spotify|called))?|(?:what|which) (?:song|track|music|video) (?:is (?:this|that|it|playing|on)|am i (?:listening to|watching))(?: (?:right now|now|called))?|(?:tell me )?what (?:song|track) (?:this|that|it) is|(?:who (?:sings|is singing|made) (?:this|that)(?: song| track)?|who(?:'s| is) (?:this|that|singing)(?: (?:singing|this|that|song))*|name (?:this|that) (?:song|tune)|what am i (?:listening to|watching))(?: right now)?", text):
         return "playing", None
     if full(r"(?:how much|what's my|check(?: my)?|what is my) (?:free |disk |hard drive )?(?:storage|space|disk space|room)(?: (?:do i have|is|have i got))?(?: (?:left|free|available))?(?: on (?:my|this|the) (?:mac|computer|laptop|drive|hard drive))?", text) and re.search(r"storage|disk|drive|mac|computer|laptop", text, re.I):
@@ -1788,12 +1806,12 @@ ON_YOUR_MAC = re.compile(
 
 def about_the_chat(text, found):
     """True when it's more likely meant for Claude than for your Mac."""
-    if not CLAUDE_APP.search(FRONT["app"]) or ON_YOUR_MAC.search(text):
+    if not CLAUDE_APP.search(FRONT["app"]) or ON_YOUR_MAC.search(text) or re.match(r"(?:play|put on) (?:something|a|another) (?:else|different|new|one)\b", text, re.I):
         return False
     return found[0] in ("window", "hide", "video", "browser", "brightness", "system", "find", "press", "close app", "awake") or found in (("read", "results"), ("read", "page")) and not re.search(r"\b(?:out loud|aloud)\b", text, re.I) or found[0] in ("media", "close", "scroll") and bool(re.search(r"\b(?:it|that|this|one|something|another|different)\b", text, re.I))
 
 
-REPEATS = {"scroll", "volume", "video", "brightness", "browser", "media"}
+REPEATS = {"scroll", "volume", "video", "brightness", "browser", "media", "spotify"}
 
 
 def again(text, last):
@@ -1818,12 +1836,12 @@ def again(text, last):
     if kind == "volume" and value[0] == "set" and 0 < value[1] < 100 and full(r"(?:(?:ok|okay|and|now|just|maybe)[\s,]+)*(?:(?:a )?(?:little|bit|little bit|tad|touch|hair) (?:more|louder|higher|up|less|quieter|lower|down)|(?:more|louder|higher|less|quieter|lower))", text):
         return "volume", ("by", (7 if re.search(r"little|bit|tad|touch|hair", text, re.I) else 15) * (-1 if re.search(r"less|quieter|lower|down", text, re.I) else 1))  # "a bit more", after "volume 50"
     if AGAIN.match(text):
-        if kind == "browser" and not str(value).startswith("zoom") or kind == "volume" and value[0] != "by" or kind == "video" and value[0] not in ("skip", "speed") or kind == "media" and value not in ("next", "previous"):
+        if kind == "browser" and not str(value).startswith("zoom") or kind == "volume" and value[0] != "by" or kind == "video" and value[0] not in ("skip", "speed") or kind == "media" and value not in ("next", "previous") or kind == "spotify" and value[0] not in ("next", "previous"):
             return None
         if re.search(r"\b(?:little|bit)\b", text, re.I):
             return gentler(last)
         return last
-    if OTHER_WAY.match(text):
+    if OTHER_WAY.match(text) and kind != "spotify":
         turned = opposite(last)
         return gentler(turned) if turned and not re.search(r"other way|undo", text, re.I) else turned
     return None

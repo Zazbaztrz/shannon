@@ -133,7 +133,7 @@ def program(pid, name=""):
 
     app = AXUIElementCreateApplication(int(pid))
     AXUIElementSetMessagingTimeout(app, 2.0)
-    if re.search(r"chrome|edge|brave|arc|vivaldi|opera", name, re.I):
+    if re.search(r"chrome|edge|brave|arc|vivaldi|opera|spotify", name, re.I):
         AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface", True)
     elif not re.search(r"safari|finder|notes|preview|settings|mail|messages|calendar", name, re.I):
         AXUIElementSetAttributeValue(app, "AXManualAccessibility", True)  # apps like Slack and Claude only describe themselves when asked
@@ -246,15 +246,15 @@ def web_page(app):
     return next((facts.element for facts in walk(main, room, most=800, seconds=1.5) if facts.role == "AXWebArea"), None) if main else None
 
 
-def outline(app, everything=False, top=None, most=180, letters=12_000):
+def outline(app, everything=False, top=None, most=180, letters=12_000, enough=lambda: False):
     """The window in reading order: its words, with a number in front of everything you can press or type in.
 
-    Returns (lines, the things the numbers stand for, True if some was left out). Only what you can see, unless you ask for everything.
+    Returns (lines, the things the numbers stand for, True if some was left out). Only what you can see, unless you ask for everything. enough() ends it early.
     """
     main, room = window(app)
     waiting = [(top or main, bool(top))] if main else []
     lines, found, used, talking, stop = [], [], 0, False, time.time() + (7 if everything else 3.5)
-    while waiting and time.time() < stop and used < letters:
+    while waiting and time.time() < stop and used < letters and not enough():
         element, on_a_page = waiting.pop()
         facts = Facts(element)
         if not everything and room and facts.spot and facts.spot[2] > 0 and facts.spot[3] > 0 and not touches(facts.spot, room):
@@ -363,6 +363,36 @@ def click_at(spot):
     time.sleep(0.08)
     mouse.position = before
     return True
+
+
+def cursor_in(app, thing):
+    """True when the cursor is in that box. None when the app won't say where it is."""
+    here, = ask(app, "AXFocusedUIElement")
+    if here is None:
+        return None
+    if here == thing.element:
+        return True
+    facts = Facts(here)
+    if facts.role not in FIELDS or not facts.spot or not thing.spot:
+        return facts.role == thing.role and facts.name(3) == thing.name
+    inside = lambda one, other: other[0] - 4 <= one[0] + one[2] / 2 <= other[0] + other[2] + 4 and other[1] - 4 <= one[1] + one[3] / 2 <= other[1] + other[3] + 4
+    return inside(facts.spot, thing.spot) or inside(thing.spot, facts.spot)
+
+
+def put_cursor_in(app, thing, seconds=0.6):
+    """Puts the cursor in a box and waits until it's there. Pages can take a moment, and words typed too early land in the box you were in before."""
+    room = window(app)[1]
+    for way in (press, lambda one: bool(one.spot) and (not room or touches(one.spot, room)) and click_at(one.spot)):
+        if not way(thing):
+            continue
+        until = time.time() + seconds
+        there = cursor_in(app, thing)
+        while not there and time.time() < until:
+            time.sleep(0.04)
+            there = cursor_in(app, thing)
+        if there or there is None:
+            return True
+    return False
 
 
 def show(thing):

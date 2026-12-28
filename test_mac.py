@@ -7,6 +7,7 @@ It can't prove the real Mac agrees, only that Shannon asks for the right thing a
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -79,7 +80,9 @@ class PretendMac:
             worked = not complaint
         elif command[0] == "open":
             self.did.append(tuple(command))
-            if command[1] == "-a" and command[2] in self.refuses:
+            if command[1] == "-g":  # behind the app you're in
+                self.open = [*self.open, command[3]] if command[2] == "-a" else self.open
+            elif command[1] == "-a" and command[2] in self.refuses:
                 worked = False
             elif command[1] == "-a":
                 self.app = "Safari" if "opening" in self.stuck.get(command[2], ()) else command[2]
@@ -111,6 +114,9 @@ class PretendMac:
         return Bag(returncode=0 if worked else 1, stdout=said + ("\n" if said else ""), stderr=complaint)
 
     def start(self, command, **_):
+        if command[0] == "open":
+            done = self.run(command)
+            return Bag(wait=lambda seconds=None: done.returncode)
         (self.sounds if command[0] == "afplay" else self.did).append(tuple(command))
         if command[0] == "caffeinate":
             pid = next(number for number in range(9000, 9999) if number not in self.caffeine)
@@ -311,6 +317,7 @@ import commands  # noqa: E402
 import controls  # noqa: E402
 import everyday  # noqa: E402
 import routines  # noqa: E402
+import filling  # noqa: E402
 import hands  # noqa: E402
 import hud  # noqa: E402
 import lessons  # noqa: E402
@@ -322,16 +329,27 @@ import safari  # noqa: E402
 import screen  # noqa: E402
 import scripts  # noqa: E402
 import shortcuts  # noqa: E402
+import spotify  # noqa: E402
 import voice  # noqa: E402
 
-quick = Bag(run=lambda command, **more: MAC.run(command, **more), Popen=lambda command, **more: MAC.start(command, **more), CalledProcessError=RuntimeError, SubprocessError=ValueError, PIPE=-1, DEVNULL=-3)
+quick = Bag(run=lambda command, **more: MAC.run(command, **more), Popen=lambda command, **more: MAC.start(command, **more), CalledProcessError=RuntimeError, SubprocessError=ValueError, TimeoutExpired=subprocess.TimeoutExpired, PIPE=-1, DEVNULL=-3)
 CLOCK = [time.time()]
 clock = Bag(sleep=lambda seconds: CLOCK.__setitem__(0, CLOCK[0] + seconds), time=lambda: CLOCK.__setitem__(0, CLOCK[0] + 0.0001) or CLOCK[0])
 lessons.FILE = Path(tempfile.mkdtemp()) / "my_lessons.json"  # yours is left alone
 lessons.time = Bag(time=clock.time, strftime=time.strftime)
-for part in (mac, screen, safari, voice, buttons, replies, hands, scripts, quiz, everyday, routines):
+for part in (mac, screen, safari, voice, buttons, replies, hands, scripts, quiz, everyday, routines, spotify, filling):
     part.subprocess = quick
     part.time = clock
+spotify.on_its_own = lambda job: job() or True
+
+
+def in_spotify(enough=None, seconds=3.0):
+    """Spotify's window, with whatever was looked for last at the top."""
+    asked = next((did[-1].partition("search:")[2].replace("%20", " ") for did in reversed(MAC.did) if did[0] == "open" and "spotify:search:" in did[-1]), "Home")
+    return [buttons.Thing(role, name, (0, 0, 9, 9), name) for role, name in (("AXLink", "Ordinary"), ("AXLink", "Alex Warren"), ("AXButton", "Previous"), ("AXButton", "Pause"), ("AXButton", "Next"), ("AXCheckBox", "All"), ("AXLink", asked), ("AXStaticText", "Artist"), ("AXButton", "Play"))]
+
+
+spotify.look, spotify.push = in_spotify, lambda thing: MAC.did.append(("in Spotify", thing.name)) or True
 scripts.SETTINGS = Path(tempfile.mkdtemp()) / "my_speed.json"
 mac.os = Bag(getpid=lambda: 77, kill=lambda pid, signal: MAC.caffeine.pop(pid), waitpid=lambda pid, _: (0, 0), WNOHANG=1)
 hands.threading = Bag(Thread=lambda **_: Bag(start=lambda: None), Event=threading.Event)  # nothing waits for Claude in the background. There's a part about it further down
@@ -1107,6 +1125,19 @@ for where, focus, first in (("the box", Node("AXTextArea", "Message"), ("key", "
 # opening an app that's in full screen on its own desktop can leave it there
 mac.CAME_UP.clear()
 MAC.reset(app="Calculator")
+slow, asked = quick.Popen, []
+
+
+class StillStarting:
+    def wait(self, seconds):
+        asked.append(seconds)
+        raise subprocess.TimeoutExpired("open", seconds)
+
+
+MAC.open, quick.Popen = ["Safari", "Terminal"], lambda command, **more: StillStarting()
+check("an app that takes ten seconds to start isn't waited for", do("app", "Spotify") and asked == [2] and "Opening Spotify" in said(), (asked, said()))
+quick.Popen = slow
+MAC.reset(page="https://www.example.com/")
 check("the usual way", do("app", "Claude") and MAC.app == "Claude" and besides_the_pointer() == [("open", "-a", "Claude")] and not mac.CAME_UP, (MAC.did, mac.CAME_UP))
 MAC.reset(app="Calculator")
 MAC.stuck = {"Claude": {"opening"}}
@@ -1324,6 +1355,10 @@ seen = claude("look")
 check("Claude sees the page", seen.fine and all(line in seen.text for line in ("https://www.golfshoes.com/", "# Golf shoes", "Free shipping over $50", '[1] link "FootJoy Pro"', "$179.95", '[2] button "Add to cart"', '[4] box "Search shoes": spikeless', '[6] checkbox "On sale" (on)', "(picture: A white golf shoe)")), seen.text)
 check("never what's in a password box", "hunter2" not in seen.text and "(a password box)" in seen.text, seen.text)
 check("only what's showing", "Reviews" not in seen.text and "Reviews" in claude("look", everything=True).text)
+asked_facts, buttons.Facts = buttons.Facts, type("Counted", (buttons.Facts,), {"seen": 0, "__init__": lambda self, element: (setattr(type(self), "seen", type(self).seen + 1), type(self).seen < 4 or setattr(mac, "HOLDING", True), asked_facts.__init__(self, element))[-1]})
+cut = claude("look", everything=True)
+check("your voice comes first: a look stops as soon as you press the key", "only the first part" in cut.text and buttons.Facts.seen < 30, (buttons.Facts.seen, cut.text[-300:]))
+buttons.Facts, mac.HOLDING = asked_facts, False
 seen = claude("look", find="cart")
 check("looking for one thing", "Add to cart" in seen.text and "Golf shoes" not in seen.text.split("\n\n", 1)[1], seen.text)
 check("which isn't there", 'Nothing here says "giraffe"' in claude("look", find="giraffe").text)
@@ -1608,9 +1643,9 @@ fresh_start()
 check("the first time, it goes to Claude", tell_shannon("Slap on some Morgan Wallen") and went_to_claude(), MAC.did)
 check("Claude does it", claude("do", say="play Morgan Wallen on Spotify").fine)
 check("something else in between", later("Turn it up") and MAC.volume > 50)
-check("the second time, Shannon does it alone", tell_shannon("Slap on some Morgan Wallen") and not went_to_claude() and "spotify.com/search/Morgan%20Wallen" in str(MAC.did), MAC.did)
+check("the second time, Shannon does it alone", tell_shannon("Slap on some Morgan Wallen") and not went_to_claude() and "spotify:search:Morgan%20Wallen" in str(MAC.did), MAC.did)
 check("and says where it got that", "learned that one from Claude" in said(), said())
-check("another name", tell_shannon("Hey, slap on some Zach Bryan for me") and not went_to_claude() and "spotify.com/search/Zach%20Bryan" in str(MAC.did), MAC.did)
+check("another name", tell_shannon("Hey, slap on some Zach Bryan for me") and not went_to_claude() and "spotify:search:Zach%20Bryan" in str(MAC.did), MAC.did)
 check("but only says so once", "learned" not in said(), said())
 check("it doesn't stretch to anything", tell_shannon("Slap on some pressure so they answer the email") and went_to_claude(), MAC.did)
 check("\"no\" goes to Claude instead", tell_shannon("Slap on some Chris Stapleton") and not went_to_claude() and tell_shannon("No") and went_to_claude() and "asking Claude" in said().replace("Asking", "asking"), (said(), MAC.did))
@@ -2084,6 +2119,15 @@ moved = []
 running, mac.run = mac.run, lambda code, *words, **more: (moved.append(words), (True, "moved"))[1] if code is mac.MOVE_IT else running(code, *words, **more)
 check("make that 6: the same reminder, moved", tell_shannon("Make that 6") and moved and moved[0][0] == "Call mom" and moved[0][1] - moved[0][2] in range(3595, 3606) and "Changed it" in said(), (moved, said()))
 mac.run = lambda code, *words, **more: (True, "") if code is mac.MOVE_IT else running(code, *words, **more)
+MAC.reset(app="Notes")
+mac.run = running
+check("a reminder with only a time", tell_shannon("Set a reminder for 12 25 p.m.") and "What's it for?" in said() and "12:25 PM" in said(), said())
+moved.clear()
+mac.run = lambda code, *words, **more: (moved.append(words), (True, "moved"))[1] if code is mac.MOVE_IT else running(code, *words, **more)
+check("then its name", tell_shannon("To call Katie") and moved and moved[0][0] == "Reminder" and abs(moved[0][1] - moved[0][2]) <= 1 and moved[0][3] == "Call Katie" and "12:25 PM: Call Katie" in said(), (moved, said()))
+mac.run = running
+MAC.reset(app="Notes")
+tell_shannon("Remind me tomorrow at 5 PM to call mom")
 off = []
 mac.run = lambda code, *words, **more: (off.append(words), (True, "off"))[1] if code is mac.TURN_OFF else (True, "moved") if code is mac.MOVE_IT else running(code, *words, **more)
 check("cancel that: checked off, never deleted", tell_shannon("Cancel that") and off and off[0][0] == "Call mom" and off[0][2] == "yes" and "that one's off: Call mom" in said() and "delete" not in mac.TURN_OFF, (off, said()))

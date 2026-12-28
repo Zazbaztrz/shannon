@@ -12,6 +12,8 @@ It's named after Claude Shannon, who worked out how to measure information.
 - "Remind me at 5 to call Katie"
 - "Let me know when MNQ hits 22,000"
 - "Look this up" (the words you've highlighted)
+- "Play my liked songs" (in Spotify's own app, and you stay where you are)
+- "Make the subject lunch on Friday, and in the message say I'm buying" (fills in the email you have open)
 - "What time is it in Tokyo?" ... "What about London?"
 - "No, I meant the hourly"
 
@@ -124,6 +126,8 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `voice_test.py`, `hard_list.txt` | reading out loud: the voice test, and the hardest things to say |
 | `quiz.py` | practice tests: picks the answer you name, reads you the question |
 | `price_watch.py` | "let me know when MNQ hits 22,000", going by the price in the chart's tab |
+| `spotify.py` | music in Spotify's own app: your liked songs, playlists and artists, skip, shuffle, repeat |
+| `filling.py` | fills in an email or a post box by box: "make the subject stocks" |
 | `stocks.py` | which stock is in front of you, and its options, earnings, news, financials and filings |
 | `money.py` | money math: points and ticks on futures, position sizes, growth, loans, yields |
 | `right_now.py` | questions with a live answer: the weather, scores, prices, when the market closes |

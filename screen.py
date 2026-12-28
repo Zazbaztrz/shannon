@@ -99,6 +99,8 @@ def press(what, quiet=False):
             safari.PRESSED.append((time.time(), place["page"]))
             del safari.PRESSED[:-10]
         mac.wait_for_your_hand()
+        if choice.role in buttons.FIELDS:
+            return buttons.put_cursor_in(app, choice) or bool(tell(f"I couldn't get the cursor into {choice.name[:40] or 'that box'}. Click in it, then say \u201ctype\u201d and the words.", 7))
         return buttons.press(choice)
     item = buttons.pick_menu(buttons.menus(app), said, exact=True)
     if item:

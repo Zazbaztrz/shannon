@@ -210,6 +210,22 @@ say("What time is it in Tokyo")
 check("sure of it, so no second guess at what it heard", commands.how_sure("What about London?"), 2)
 check("and nothing changed by asking", following.BEFORE["text"], "What time is it in Tokyo")
 
+# a reminder that only had a time gets its name next
+when = lambda got: (got[0], got[1][2], (got[1][1].hour, got[1][1].minute), got[1][1] == got[1][3])
+for ask, name, wanted in (("Set a reminder for 12 25 p.m.", "To call Katie", "Call Katie"), ("Set a reminder for 12:25 PM", "It's for lunch with mom", "Lunch with mom"), ("Remind me at 12:25 PM", "Call it gym", "Gym"), ("Set a reminder for 12:25 PM", "About the dentist", "The dentist")):
+    talk((ask, lambda got: got[0] == "reminder" and got[1][0] == "Reminder"), (name, lambda got: when(got) == ("reminder moved", wanted, (12, 25), True)))
+talk("Set a reminder for 12:25 PM", ("To call Katie", lambda got: got[1][2] == "Call Katie"), ("Make that 1 PM", lambda got: got[0] == "reminder moved" and got[1][0] == "Call Katie" and got[1][3].hour == 13))
+talk("Remind me at 6 PM", ("Make it 7", lambda got: got[0] == "reminder moved" and got[1][3].hour == 19))
+talk("Set a reminder for 12:25 PM", ("To eat lunch", lambda got: got[1][2] == "Eat lunch"), app=CLAUDE)
+talk(("Set a reminder", ("answer", ("say", controls.WHAT_FOR))), ("To call Katie at 5 PM", lambda got: got[0] == "reminder" and got[1][0] == "Call Katie" and got[1][1].hour == 17))
+start()
+say("Remind me at 6 PM to call mom")
+check("one that has a name keeps it", say("It's for lunch"), None)
+start()
+say("Set a reminder for 12:25 PM")
+following.BEFORE["time"] -= 60
+check("a minute later it's about something else", say("It's for lunch"), None)
+
 # what sort of thing a few words are
 for words, sort in (("20 percent", "percent"), ("$50", "money"), ("10 minutes", "length"), ("half an hour", "length"), ("6:30", "clock"), ("6 PM", "clock"), ("noon", "clock"), ("Friday", "day"), ("this weekend", "day"), ("tomorrow morning", "day"), ("22,000", "number"), ("fifteen", "number"), ("Virginia Beach", "name"), ("my girlfriend", "person"), ("the chart", "thing")):
     check(f"sort of: {words}", following.sort_of(words), sort)

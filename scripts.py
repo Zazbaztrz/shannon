@@ -148,6 +148,16 @@ def as_function(code):
     return re.sub(r"\bend run\s*$", "end shannon", re.sub(r"^\s*on run argv\b", "on shannon(argv)", code, count=1).rstrip())
 
 
+def out_of_the_dock():
+    """Shannon works behind the scenes, so its parts don't need a picture in the Dock."""
+    try:
+        from AppKit import NSApplication
+
+        NSApplication.sharedApplication().setActivationPolicy_(1)
+    except Exception:  # it only looks tidier
+        pass
+
+
 def helper():
     """Reads one request a line and answers one a line."""
     import objc
@@ -169,6 +179,7 @@ def helper():
             return "missing value"
         return found.stringValue() or ""
 
+    out_of_the_dock()
     ready = OrderedDict()
     print("ready", flush=True)
     for line in sys.stdin:

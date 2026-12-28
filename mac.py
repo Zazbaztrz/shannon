@@ -23,6 +23,7 @@ import hud
 import links
 import scripts
 import sounds
+import spotify
 from hud import tell
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
@@ -546,13 +547,16 @@ def key(name):
     return press(letter, *held)
 
 
-def type_words(words):
+def with_lines(words):
     """"new line" and "new paragraph" inside what you say become real ones."""
+    return re.sub(r"[\s,.]*\bnew line\b[\s,.]*", "\n", re.sub(r"[\s,.]*\bnew paragraph\b[\s,.]*", "\n\n", words, flags=re.I), flags=re.I)
+
+
+def type_words(words):
     global TYPED
     if not safe_to_type(front()):
         return False
-    words = re.sub(r"[\s,.]*\bnew paragraph\b[\s,.]*", "\n\n", words, flags=re.I)
-    words = re.sub(r"[\s,.]*\bnew line\b[\s,.]*", "\n", words, flags=re.I)
+    words = with_lines(words)
     TYPED = time.time()
     tell(f"Typed: {words[:80]}")
     return paste(words)
@@ -712,14 +716,23 @@ def press_in_the_dock(name, number):
     return AXUIElementPerformAction(there.element, "AXPress") == 0 if there else None
 
 
+def open_up(name, limit):
+    """Asks your Mac to open an app. False if there's no such app. A big one can take ten seconds the first time, and there's no need to wait for that."""
+    asked = subprocess.Popen(["open", "-a", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        return asked.wait(limit) == 0
+    except subprocess.TimeoutExpired:
+        return True
+
+
 def bring_up(name, seen=True):
     """Opens an app, or brings it forward, and makes sure you're in it. None if there's no such app, and False if it stays behind, which one in full screen on its own desktop can.
     seen=False is for typing into it: being in it is enough, whether or not its window shows."""
     running = number_of(name)
-    if subprocess.run(["open", "-a", name], capture_output=True).returncode:
+    if not open_up(name, 15 if running else 2):
         return None
     usual = CAME_UP.get(name)
-    if comes_up(name, 0.15 if usual and running else 1.0 if running else 3.0, seen) or not running:  # not running: it's still starting, or it goes by another name
+    if not running or comes_up(name, 0.15 if usual else 1.0, seen):  # not running: it's starting, and comes up by itself
         return True
     story, shy = [f"Opening it left {front()['name']} in front."], False
     for how, way in sorted([("asking", ask_to_come_up), ("the Dock", press_in_the_dock)], key=lambda each: each[0] != usual):
@@ -1348,7 +1361,7 @@ def reminder(what):
     words, when = what
     wait = max(1, int((when - datetime.now()).total_seconds())) if when else 0
     if run(REMIND, words, wait)[0]:
-        tell(f"I'll remind you {spoken_moment(when)}: {words}" if when else f"Added to Reminders: {words}")
+        tell(f"I'll remind you {spoken_moment(when)}. What's it for? Say \u201cto\u201d and the rest, like \u201cto call mom\u201d." if words == "Reminder" and when else f"I'll remind you {spoken_moment(when)}: {words}" if when else f"Added to Reminders: {words}", 8 if words == "Reminder" else None)
         return True
     if when and wait <= 12 * 3600:
         tell("I couldn't reach the Reminders app, so I'm using a timer. It runs as long as Shannon does.")
@@ -1367,6 +1380,7 @@ on run argv
             if itsMoment is not missing value then
                 if itsMoment > oldMoment - 90 and itsMoment < oldMoment + 90 then
                     set remind me date of one to theMoment
+                    if (item 4 of argv) is not "" then set name of one to (item 4 of argv)
                     return "moved"
                 end if
             end if
@@ -1413,12 +1427,12 @@ def reminder_off(what):
 
 def reminder_moved(what):
     """"Make that 6", about the reminder you just asked for. If it can't be found, it's a new one, and it says the old one is still there."""
-    words, old, _, new = what
+    words, old, now, new = what
     wait = lambda when: int((when - datetime.now()).total_seconds())
-    if run(MOVE_IT, words, max(1, wait(new)), wait(old))[1].strip() == "moved":
-        tell(f"Changed it. I'll remind you {spoken_moment(new)}: {words}")
+    if run(MOVE_IT, words, max(1, wait(new)), wait(old), now if now != words else "")[1].strip() == "moved":
+        tell(f"Got it. I'll remind you {spoken_moment(new)}: {now}" if now != words else f"Changed it. I'll remind you {spoken_moment(new)}: {words}")
         return True
-    if not reminder((words, new)):
+    if not reminder((now, new)):
         return False
     tell(f"I'll remind you {spoken_moment(new)}. The one for {spoken_moment(old)} is still in Reminders.", 8)
     return True
@@ -1543,7 +1557,10 @@ return ""
 
 
 def playing(_):
-    for player in ("Spotify", "Music"):  # asking one that isn't open would open it
+    here = spotify.playing()
+    if here and here[2]:
+        return speak(f"{here[0]} by {here[1]}." if here[1] else f"{here[0]}.")
+    for player in ("Music",) if here else ("Spotify", "Music"):  # asking one that isn't open would open it
         if run(f'application "{player}" is running')[1].strip() == "true":
             song, _, artist = run(PLAYING % player)[1].strip().partition("\t")
             if song:
@@ -1551,6 +1568,8 @@ def playing(_):
     import safari  # it needs this file too
 
     tab = next((t for t in safari.read_tabs() or [] if VIDEO_SITES.search(t["address"])), None)
+    if not tab and here:
+        return speak(f"Nothing's playing. Spotify is paused on {here[0]}" + (f" by {here[1]}." if here[1] else "."))
     if not tab:
         return speak("I can't tell what's playing.")
     return speak(re.sub(r"^\(\d+\) | - YouTube$", "", tab["title"]) or "I can't tell what's playing.")

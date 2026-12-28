@@ -13,6 +13,7 @@ on(text) -> what to do, or None. did(text, action) is how voice.py says what wor
 
 import re
 import time
+from datetime import timedelta
 from urllib.parse import quote_plus, urlparse
 
 import controls
@@ -153,6 +154,15 @@ def tried(whole, old):
         return commands.would_do(whole)
     finally:
         commands.HOW["quickly"] = before
+
+
+def same_half(old, new, part):
+    """"And dad at 6", after 5 in the afternoon, is in the afternoon too."""
+    if not new or old[0] != "reminder" or new[0] != "reminder" or not old[1][1] or not new[1][1] or re.search(r"\d ?[ap]\.?\s?m\b|morning|afternoon|evening|night|noon|today|tomorrow|day\b|in an?\b|minutes?|hours?", part, re.I):
+        return new
+    was, now = old[1][1], new[1][1]
+    later = now + timedelta(hours=12)
+    return ("reminder", (new[1][0], later)) if was.hour >= 12 > now.hour and later.date() == was.date() and now < was < later else new
 
 
 def alike(old, new, sort):
@@ -325,6 +335,30 @@ def on_the_way(text):
     return new
 
 
+WHAT_FOR = re.compile(
+    r"(?:(?:and|oh|ok|okay|yeah|um+|so|now)[\s,]+)*(?:(?:it's|it is|that's|that is|this is|that one's|it should be|make it|make that|remind me)\s+)?"
+    r"(?:(?:to|for|about)|(?:call|name|title|label)(?: (?:it|that|this))|called|named|titled|(?:make it |have it |it should )?say(?:ing)?)\s+(?P<x>\S.*)", re.I)
+
+
+def what_for(text):
+    """"To call Katie", right after a reminder that only had a time, or none at all."""
+    old, said = BEFORE and BEFORE.get("action"), re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")
+    if not old or time.time() - BEFORE["time"] > 40 or not 2 <= len(said.split()) <= 16:
+        return None
+    if old == ("answer", ("say", controls.WHAT_FOR)):
+        whole = f"remind me {re.sub('^remind me ', '', said, flags=re.I)}"
+        new = re.match(r"(?:remind me )?(?:to|at|for|about|in|on|by|tomorrow|tonight|today|next|this)\b", said, re.I) and controls.reminders(whole)
+        if new:
+            MADE[text] = whole
+        return new or None
+    match = WHAT_FOR.fullmatch(said) if old[0] == "reminder" and old[1][0] == "Reminder" else None
+    part = match["x"].strip(" ,") if match else ""
+    if not part or sort_of(part) in ("clock", "day", "number", "length", "nth", "range", "sum", "percent", "money"):
+        return None
+    MADE[text] = f"{BEFORE['text'].rstrip(' .?!')} {'to' if re.search(r'^(?:.* )?to$', said[: match.start('x')].strip(), re.I) else 'about'} {part}"
+    return "reminder moved", (*old[1], part[:1].upper() + part[1:], old[1][1])
+
+
 def about_the_trip(said, old, before):
     """"What about walking?" after directions, "coming back Monday" after a flight."""
     if old[0] != "url" or "google." not in urlparse(old[1]).netloc:
@@ -416,7 +450,7 @@ def on(text):
             if not both and (match is just and sort_of(part) in ("thing", "name") or match is more and sort_of(part) == "thing" and not re.match(r"(?:the|my|in|on|at|for|of|from|to|by|with|near|until|till) \S", part, re.I) or sort_of(part) == "thing" and commands.COMMAND_WORDS.match(part)):
                 continue
             for whole in both or candidates(before, part, old[0] in ("url", "answer", "app")):
-                new = tried(whole, old)
+                new = same_half(old, tried(whole, old), part)
                 if alike(old, new, "two" if both else heart_of(part)[1]):
                     MADE[text] = whole
                     return new if match is more else instead(old, new)

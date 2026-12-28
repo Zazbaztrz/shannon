@@ -37,7 +37,7 @@ PROMPT = 90  # seconds. What Claude does later than that isn't about what you sa
 MOST_STEPS = 4
 MOST_WORDS = 14
 MANY = 400  # how many lessons to keep
-NOT_LEARNED = {"type", "key", "refuse", "checkup", "voice test", "set up", "faster", "connect", "teach", "forget", "shortcuts", "lessons", "leave it", "ask about", "claude", "new chat", "look", "read", "shortcut"}
+NOT_LEARNED = {"type", "fill", "key", "refuse", "checkup", "voice test", "set up", "faster", "connect", "teach", "forget", "shortcuts", "lessons", "leave it", "ask about", "claude", "new chat", "look", "read", "shortcut"}
 
 
 # ---------------------------------------------------------------- the notebook
@@ -171,6 +171,8 @@ def ready():
 
 def settle(next_said=""):
     """Learns from the last thing Claude did for you, unless you just said it was wrong. voice.py calls this when you say the next thing, or after a quiet minute."""
+    if ready() and LEARN.fullmatch(re.sub(r"\s+", " ", next_said.replace("\u2019", "'")).strip(" ,.?!")):
+        return None  # "remember that for next time" is about this one
     in_the_middle = next_said and ASKED and time.time() - ASKED["last"] < 5
     worth_it = ready() and not in_the_middle and an_order(ASKED["said"]) and not saved()["off"] and not WRONG.match(next_said.strip())
     one = learn(ASKED["said"], ASKED["did"]) if worth_it else None
