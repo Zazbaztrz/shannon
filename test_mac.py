@@ -865,6 +865,11 @@ before = mac.PACE
 check("faster, then slower", do("scroll", ("down", "faster")) and mac.PACE > before and do("scroll", ("down", "slower")) and mac.PACE < before * 1.1)
 do("scroll", ("down", "stop"))
 check("close the other tabs", do("browser", "close others") and any("close tab i of w" in str(d) or d[0] == "script" for d in MAC.did))
+def besides_the_pointer():
+    """What it did, leaving out the pointer going back to where it was after an earlier check. On a slow machine that can come late."""
+    return [did for did in MAC.did if did[0] != "point"]
+
+
 CHARTS = "https://www.tradingview.com/chart/AbCd1234/?symbol="
 LEGEND = "\nMNQ1!\n5m\nMicro E-mini Nasdaq-100 Index Futures \u00b7 {} \u00b7 CME\n10 min delayed\nO28,022.25"
 for address, title, words, wanted in (
@@ -874,11 +879,11 @@ for address, title, words, wanted in (
     MAC.reset(page=CHARTS + address)
     MAC.tabs[0][3:] = [CHARTS + address, title]
     MAC.words = words
-    check(f"reloading a chart keeps {title.split()[0]}, not what the address says", do("browser", "reload") and MAC.did == [("go", wanted)], (MAC.did, wanted))
+    check(f"reloading a chart keeps {title.split()[0]}, not what the address says", do("browser", "reload") and besides_the_pointer() == [("go", wanted)], (MAC.did, wanted))
 MAC.reset(page=CHARTS + "IONQ")
 MAC.tabs[0][3:] = [CHARTS + "IONQ", "MNQ1! 28,021.00 -0.89%"]
 commands.LAST.update(symbol="CME_MINI:MNQ1!", frame="5", time=time.time())
-check("the timeframe you asked for, when the page doesn't say", do("browser", "reload") and MAC.did == [("go", CHARTS + "CME_MINI%3AMNQ1%21&interval=5")], MAC.did)
+check("the timeframe you asked for, when the page doesn't say", do("browser", "reload") and besides_the_pointer() == [("go", CHARTS + "CME_MINI%3AMNQ1%21&interval=5")], MAC.did)
 commands.LAST.clear()
 for address, title, words in ((CHARTS + "NVDA&interval=5", "NVDA 187.54 +1.2%", "NVIDIA Corporation \u00b7 5 \u00b7 NASDAQ"), (CHARTS + "NVDA", "NVDA 187.54 +1.2%", "nothing about it"), ("https://www.cnbc.com/", "CNBC", "News"), (CHARTS + "IONQ", "Loading", "")):
     MAC.reset(page=address)
@@ -1102,7 +1107,7 @@ for where, focus, first in (("the box", Node("AXTextArea", "Message"), ("key", "
 # opening an app that's in full screen on its own desktop can leave it there
 mac.CAME_UP.clear()
 MAC.reset(app="Calculator")
-check("the usual way", do("app", "Claude") and MAC.app == "Claude" and MAC.did == [("open", "-a", "Claude")] and not mac.CAME_UP, (MAC.did, mac.CAME_UP))
+check("the usual way", do("app", "Claude") and MAC.app == "Claude" and besides_the_pointer() == [("open", "-a", "Claude")] and not mac.CAME_UP, (MAC.did, mac.CAME_UP))
 MAC.reset(app="Calculator")
 MAC.stuck = {"Claude": {"opening"}}
 check("opening it leaves Safari in front, so it's asked", do("app", "Claude") and MAC.app == "Claude" and ("asked",) in MAC.did and mac.CAME_UP == {"Claude": "asking"}, (MAC.did, mac.CAME_UP))
