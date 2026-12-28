@@ -349,6 +349,59 @@ CHARTS = "https://www.tradingview.com/chart/?symbol="
 for text, wanted in {"Pull up Apple and Nvidia": ("urls", [CHARTS + "AAPL", CHARTS + "NVDA"]), "Compare BJAN and SPY": ("two windows", [CHARTS + "BJAN", CHARTS + "SPY"]), "Open Gmail and Nvidia": ("steps", [("url", "https://mail.google.com"), ("url", CHARTS + "NVDA")]),
                      "Pull up the January power buffer": ("url", CHARTS + "PJAN"), "Show me the October ultra buffer": ("url", CHARTS + "UOCT"), "Pull up First Trust's January fund": ("url", CHARTS + "FJAN"), "Split the screen with Notes": ("side by side", ("", "Notes")), "Put Notes next to this": ("side by side", ("", "Notes"))}.items():
     does(text, wanted)
+STORES = {"Tesla": "https://www.tesla.com", "Adidas": "https://www.adidas.com", "YouTube": "https://www.youtube.com", "Gmail": "https://mail.google.com", "Target": "https://www.target.com"}
+for text, wanted in {  # which names in a list are charts, and which are pages
+    "Pull up a chart of Nvidia and Tesla": [CHARTS + "NVDA", CHARTS + "TSLA"], "Pull up a chart of Nvidia, Tesla and Costco": [CHARTS + "NVDA", CHARTS + "TSLA", CHARTS + "COST"], "Pull up a chart of Nvidia and then Tesla": [CHARTS + "NVDA", CHARTS + "TSLA"], "Pull up a chart of nvidia and walmart": [CHARTS + "NVDA", CHARTS + "WMT"],
+    "Pull up a chart of Nvidia and YouTube": [CHARTS + "NVDA", STORES["YouTube"]], "Pull up a chart of SoFi and Citi": [CHARTS + "SOFI", CHARTS + "C"], "Pull up a chart of DraftKings and FanDuel": [CHARTS + "DKNG", CHARTS + "FLUT"], "Pull up a chart of Nvidia and my email": [CHARTS + "NVDA", STORES["Gmail"]], "Pull up a chart of Nvidia and Notes": [CHARTS + "NVDA", "Notes"], "Pull up a chart of Nike and go to Adidas": [CHARTS + "NKE", STORES["Adidas"]], "Pull up a chart of Nike and open Adidas": [CHARTS + "NKE", STORES["Adidas"]],
+    "Pull up a chart of Nvidia, Tesla and YouTube": [[CHARTS + "NVDA", CHARTS + "TSLA"], STORES["YouTube"]], "Pull up YouTube and a chart of Nvidia and Tesla": [STORES["YouTube"], [CHARTS + "NVDA", CHARTS + "TSLA"]], "Open Target and Tesla": [STORES["Target"], STORES["Tesla"]], "Pull up YouTube and Nvidia stock": [STORES["YouTube"], CHARTS + "NVDA"],
+    "Pull up the Target chart and Walmart": [CHARTS + "TGT", CHARTS + "WMT"], "Pull up the Nvidia chart and YouTube": [CHARTS + "NVDA", STORES["YouTube"]], "Open TradingView and Tesla": CHARTS + "TSLA", "Open TradingView and Nvidia": CHARTS + "NVDA", "Open TradingView and pull up Nvidia": CHARTS + "NVDA",
+    "Open TradingView and go to Tesla": CHARTS + "TSLA", "Open TradingView, Nvidia and Tesla": [CHARTS + "NVDA", CHARTS + "TSLA"], "Open TradingView and Gmail": ["https://www.tradingview.com/chart/", STORES["Gmail"]], "Open TradingView, Target and Gmail": ["https://www.tradingview.com/chart/", STORES["Target"], STORES["Gmail"]],
+    "Pull up a chart of Costco and BJ's": [CHARTS + "COST", CHARTS + "BJ"], "Pull up a daily chart of Nvidia and a five minute chart of Tesla": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=5"], "Pull up a five minute of Nvidia and a daily of Tesla": [CHARTS + "NVDA&interval=5", CHARTS + "TSLA&interval=D"],
+    "Pull up Nvidia on the daily and Tesla on the five minute": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=5"], "Show me an hourly chart of Apple, a daily chart of Nvidia, and a five minute of SPY": [CHARTS + "AAPL&interval=60", CHARTS + "NVDA&interval=D", CHARTS + "SPY&interval=5"],
+    "Pull up a daily chart of Nvidia and Tesla": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=D"], "Pull up a chart of Tesla and play some jazz": [CHARTS + "TSLA", "https://www.youtube.com/results?search_query=jazz"],
+    **{f"Pull up a chart of Tesla{more}": [CHARTS + "TSLA", f"https://finance.yahoo.com/quote/TSLA/{page}/"] for more, page in {" and the news on it": "news", " and its news": "news", " and the news": "news", " and show me the news on it": "news", " and look up the latest news on it": "news", ", and the option chain": "options", " and pull up its options": "options"}.items()},
+    "Pull up Nvidia and the news on it": [CHARTS + "NVDA", "https://finance.yahoo.com/quote/NVDA/news/"], "Pull up a daily and a five minute chart of MNQ": [CHARTS + "CME_MINI%3AMNQ1%21&interval=D", CHARTS + "CME_MINI%3AMNQ1%21&interval=5"],
+    "Pull up the daily and the hourly on Tesla": [CHARTS + "TSLA&interval=D", CHARTS + "TSLA&interval=60"], "Show me MNQ on the one minute and the five minute": [CHARTS + "CME_MINI%3AMNQ1%21&interval=1", CHARTS + "CME_MINI%3AMNQ1%21&interval=5"], "Pull up the one and five minute on Nvidia": [CHARTS + "NVDA&interval=1", CHARTS + "NVDA&interval=5"],
+    "Pull up Tesla on the 5, the 15 and the hourly": [CHARTS + "TSLA&interval=5", CHARTS + "TSLA&interval=15", CHARTS + "TSLA&interval=60"], "Pull up the weekly, daily and hourly charts of Apple": [CHARTS + "AAPL&interval=W", CHARTS + "AAPL&interval=D", CHARTS + "AAPL&interval=60"],
+    "Pull up Tesla's chart and its earnings": [CHARTS + "TSLA", "https://www.google.com/search?q=TSLA+next+earnings+date"], "Show me a chart of Nvidia and tell me what you think": [CHARTS + "NVDA", "Tell me what you think"],
+}.items():
+    fresh()
+    got = commands.parse(commands.fix_words(text))
+    check(text, got and ([page for _, page in got[1]] if got[0] == "steps" else got[1]), wanted)
+fresh()
+for text, symbol in {"Pull up a chart of ET": "ET", "Pull up a chart of AI": "AI", "Pull up a chart of ON": "ON", "Pull up a chart of Credo": "CRDO", "Pull up a chart of Teva": "TEVA", "Pull up a chart of United": "UAL", "Pull up a chart of NuScale": "SMR", "Pull up a chart of Energy Transfer": "ET", "Pull up a chart of Virgin Galactic": "SPCE",
+                     "Put Nvidia on the one minute": "NVDA&interval=1", "Put Nvidia on a five minute": "NVDA&interval=5", "Throw Tesla on the daily": "TSLA&interval=D", "Put MNQ on the 15 minute chart": "CME_MINI%3AMNQ1%21&interval=15", "Pull up the quantum stocks": "QTUM", "Show me the chip stocks": "SMH", "Show me oil stocks": "XLE", "Pull up some defense names": "ITA",
+                     "Pull up ten year yields": "TVC%3AUS10Y", "Pull up two year yields": "TVC%3AUS02Y", "Pull up a chart of the 20 year Treasury ETF": "TLT", "Pull up a chart of Planet": "PL", "Pull up a chart of Archer": "ACHR", "Pull up a chart of US Bank": "USB", "Pull up a chart of Qorvo": "SWKS", "Pull up a chart of Cullen Frost": "CFR"}.items():
+    does(text, ("url", CHARTS + symbol))
+does("Pull up US Bank", ("url", "https://www.usbank.com"))
+for name, page in {"Goodreads": "https://www.goodreads.com", "Kick": "https://kick.com", "CapCut": "https://www.capcut.com", "Breeze": "https://www.flybreeze.com", "Poki": "https://poki.com", "Polymarket": "https://polymarket.com", "the New York Post": "https://nypost.com", "Forbes": "https://www.forbes.com", "SoFi": "https://www.sofi.com",
+                   "Trello": "https://trello.com", "American Express": "https://www.americanexpress.com", "United": "https://www.united.com", "Wordle": "https://www.nytimes.com/games/wordle/index.html", "OptionStrat": "https://optionstrat.com", "YouTube TV": "https://tv.youtube.com", "H&R Block": "https://www.hrblock.com"}.items():
+    does(f"Go to {name}", ("url", page))
+does("Pull up SoFi", ("url", CHARTS + "SOFI"))
+for text, symbol in {"What about Citi?": "C", "What about United?": "UAL", "What about Ally?": "ALLY", "Now DocuSign.": "DOCU", "Pull up Asana": "ASAN", "Take a look at HubSpot": "HUBS", "Show me Shutterstock": "SSTK", "Now Netflix": "NFLX"}.items():
+    does(text, ("url", CHARTS + symbol), "chart")
+does("What about Stripe?", ("refuse", "There's no stock for Stripe. The company is private."), "chart")
+does("Take a look at DocuSign", ("url", CHARTS + "DOCU"))
+does("Pull up a chart of Zorbax", ("url", commands.CHART_PAGE))
+check("a name it doesn't know: it says which", commands.NOTES.get(commands.CHART_PAGE), "I don't know a stock called Zorbax. Say the name again, or its ticker.")
+does("Pull up a chart", ("url", commands.CHART_PAGE))
+check("and not the next time you just want TradingView", commands.NOTES.get(commands.CHART_PAGE), None)
+does("Pull up Goodreads", ("url", "https://www.goodreads.com"), "chart")
+does("Go to United", ("url", "https://www.united.com"), "chart")
+for text in ("Discover", "Fortune", "Connections", "Kindle", "Medicare"):
+    does(text, None, "claude")
+does("Pull up FedWatch", ("url", "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"))
+does("Show me oil stocks", None, "claude")
+does("Put Nvidia and Tesla on the five minute", ("urls", [CHARTS + "NVDA&interval=5", CHARTS + "TSLA&interval=5"]))
+for text in ("Put milk on the list", "Put it on the calendar", "Put the kettle on", "Put a five minute timer on", "Put me on the daily email", "Put this on the weekly agenda", "Put lunch on the weekly plan", "Put Marcy on the weekly", "Put the dog on the daily"):
+    fresh()
+    check(f"not a chart: {text}", "tradingview" in str(commands.parse(text)), False)
+does("Pull up the daily and the five minute", ("urls", [CHARTS + "NVDA&interval=D", CHARTS + "NVDA&interval=5"]), "chart")
+does("Pull up the daily and the five minute", ("url", "https://www.google.com/search?q=the+daily+and+the+five+minute"))  # of what?
+fresh()
+check("an indicator isn't a ticker", "symbol=RSI" in str(commands.parse("Pull up a chart of the RSI")), False)
+check("and ET is a time zone", "symbol=ET" in str(commands.parse("Set an alarm for 6 PM ET")), False)
+fresh()
 does("Screenshot this and send it to Katie", ("steps", [("screenshot", "clipboard"), ("text", ("Katie", "<picture>"))]))
 does("Take a screenshot and text it to Katie", ("steps", [("screenshot", "clipboard"), ("text", ("Katie", "<picture>"))]))
 does("Search my notes for gamma", ("find note", "gamma"))

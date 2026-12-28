@@ -231,7 +231,7 @@ def which_day(said, today):
         return today + timedelta(days=1)
     names = DAYS[3:-1].split("|")
     if said in names:
-        return today + timedelta(days=(names.index(said) - today.weekday()) % 7)
+        return today + timedelta(days=(names.index(said) - today.weekday()) % 7 or 7)  # on a Monday, "Monday" is the next one
     said = said if said in NAMED or said in MOVING else re.sub(r"^the ", "", said)
     if said in MOVING:
         name = "Thanksgiving" if MOVING[said] == "Black Friday" else MOVING[said]

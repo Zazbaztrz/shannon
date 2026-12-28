@@ -293,12 +293,12 @@ DOLLARS = {
 }
 MONEY = [(re.compile(rf"\b{word} (?:dollars|bucks)\b", re.I), number) for word, number in sorted(DOLLARS.items(), key=lambda d: -len(d[0]))]
 LIMIT = [(re.compile(rf"\b(under|below|less than|over|above|around|about|for) {word}$", re.I), number) for word, number in sorted(DOLLARS.items(), key=lambda d: -len(d[0]))]
-HEARD_ITEMS = {
+HEARD_AS = {
     "genes": "jeans", r"range (?:of )?finders?": "rangefinder", "kaki": "khakis", "air pods?": "airpods", "air friar": "air fryer", "play station": "playstation", "ex box": "xbox",
     "cologne's": "colognes", "sun glasses": "sunglasses", "head phones": "headphones", "ear buds": "earbuds", "lap top": "laptop", "sweat pants": "sweatpants", "serial": "cereal", "doggers": "joggers", "deter gent": "detergent",
     "bow ties?": "bow tie", "card igan": "cardigan", "leg ins": "leggings", "tooth paste": "toothpaste", "dog foods?": "dog food", "key rig": "keurig", "cure ig": "keurig", "yetti": "yeti", "stanly": "stanley", "crocks": "crocs", "ugs": "uggs", "nikey": "nike", "air jordan's": "air jordans", "lulu lemons?": "lululemon",
 }
-HEARD_ITEMS = [(re.compile(rf"\b{heard}\b", re.I), meant) for heard, meant in HEARD_ITEMS.items()]
+HEARD_ITEMS = [(re.compile(rf"\b{heard}\b", re.I), meant) for heard, meant in HEARD_AS.items()]
 
 
 def item(text):

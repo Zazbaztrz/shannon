@@ -327,6 +327,27 @@ def read_tabs(quietly=False):
     return tabs
 
 
+def in_sight(tab):
+    """Whether you can see any of that page: its tab is the one showing, and no other window covers all of it. None when the Mac won't say. Safari stops updating the others."""
+    if not tab["current"]:
+        return False
+    try:
+        from Quartz import CGWindowListCopyWindowInfo
+
+        windows = CGWindowListCopyWindowInfo(1 | 16, 0) or []  # what's on the screen, front to back
+        place = next((n for n, one in enumerate(windows) if str(one.get("kCGWindowNumber")) == str(tab["window"])), None)
+        if place is None:  # minimized, or on another desktop
+            return False
+        boxes = [[float(one["kCGWindowBounds"][side]) for side in ("X", "Y", "Width", "Height")] for one in windows[: place + 1] if one.get("kCGWindowLayer") == 0 and one.get("kCGWindowAlpha", 1) >= 0.99]
+        x, y, wide, high = [float(windows[place]["kCGWindowBounds"][side]) for side in ("X", "Y", "Width", "Height")]
+        spots = [(x + wide * (across + 0.5) / 24, y + high * (down + 0.5) / 24) for across in range(24) for down in range(24)]
+        covers = boxes[:-1]
+        return any(not any(left <= spot[0] <= left + width and top <= spot[1] <= top + height for left, top, width, height in covers) for spot in spots)
+    except Exception as error:
+        print(f"I couldn't tell whether that page shows: {error}")
+        return None
+
+
 def go_to(tab, address=""):
     return mac.run(GO_IN_TAB, tab["window"], tab["index"], tab["address"], address)[1].strip() == "ok"
 
@@ -552,8 +573,9 @@ def open_in_same_tab(page):
 
 def open_page(page, new_tab=False):
     """Opens a page in the tab you're already using for that site, or in a new one."""
-    tell(commands.NOTES.pop(page, None) or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
-    if page == commands.CHART_PAGE:
+    note = commands.NOTES.pop(page, None)
+    tell(note or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
+    if page == commands.CHART_PAGE and not note:
         tell("Which chart? Hold the key and just say the name, like Nvidia or MCL.")
     if page and not new_tab and open_in_same_tab(page):
         return True

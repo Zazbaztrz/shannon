@@ -1258,7 +1258,6 @@ def clock_for(place):
     return clock_for(place.split(",")[0]) if "," in place else None
 
 
-MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
 HOLIDAYS = {  # (month, day), or (month, which one, weekday) where -1 is the last one and Monday is 0, or (0, days from Easter)
     "christmas(?: day)?|xmas": (12, 25), "christmas eve": (12, 24), "new year'?s eve": (12, 31), "new year'?s?(?: day)?|the new year": (1, 1), "valentine'?s(?: day)?": (2, 14), "(?:st|saint)\\.? patrick'?s(?: day)?": (3, 17), "cinco de mayo": (5, 5), "juneteenth": (6, 19),
     "(?:the )?(?:4th|fourth) of july|july 4th|independence day": (7, 4), "halloween": (10, 31), "veterans day": (11, 11), "tax day": (4, 15), "thanksgiving(?: day)?": (11, 4, 3), "black friday": (11, 4, 4), "(?:mlk|martin luther king(?: jr\\.?)?) day": (1, 3, 0), "president'?s'? day": (2, 3, 0),

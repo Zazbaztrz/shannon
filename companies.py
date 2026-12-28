@@ -139,7 +139,7 @@ DASH|deliveroo,door dash,doordash,wolt
 DBX|drop box,dropbox
 DDS|dillards
 DE|deere,john deere
-DECK|hoka,hokas,teva,ugg,ugg boots,uggs
+DECK|hoka,hokas,teva sandals,tevas,ugg,ugg boots,uggs
 DELL|alienware
 DEO|baileys,bulleit,captain morgan,casamigos,crown royal,don julio,guinness,johnnie walker,ketel one,smirnoff,tanqueray
 DG|dollar general
@@ -619,7 +619,7 @@ GAPR|april moderate buffer,first trust april moderate buffer,ft vest april moder
 GAUG|august moderate buffer,first trust august moderate buffer,ft vest august moderate buffer,moderate buffer august
 GBTC|grayscale bitcoin
 GDEC|december moderate buffer,first trust december moderate buffer,ft vest december moderate buffer,moderate buffer december
-GDX|gold miners,gold miners etf,gold mining stocks
+GDX|gold miners,gold miners etf,gold mining stocks,gold stocks
 GDXJ|junior gold miners,junior miners
 GFEB|february moderate buffer,first trust february moderate buffer,ft vest february moderate buffer,moderate buffer february
 GJAN|first trust january moderate buffer,ft vest january moderate buffer,january moderate buffer,moderate buffer january
@@ -700,7 +700,7 @@ SCHG|schwab growth
 SGOV|zero to three month treasuries
 SH|inverse s and p,inverse s and p 500,short s and p
 SHY|short term bonds,short term treasuries
-SIL|silver miners,silver mining stocks
+SIL|silver miners,silver mining stocks,silver stocks
 SKYY|cloud computing etf,cloud stocks
 SLV|silver etf
 SLX|steel stocks
@@ -715,7 +715,7 @@ SPYM|spym
 SQQQ|inverse nasdaq,three x inverse nasdaq,triple inverse nasdaq
 TAN|solar etf,solar stocks
 TIP|inflation protected bonds,tips etf
-TLT|long bond etf,long bonds,long term bonds,long term treasuries,treasury bonds,twenty year treasuries
+TLT|20 year bond etf,20 year treasuries,20 year treasury etf,long bond etf,long bonds,long term bonds,long term treasuries,treasury bonds,twenty year bond etf,twenty year treasuries,twenty year treasury etf
 TQQQ|leveraged nasdaq,three x nasdaq,triple leveraged nasdaq
 TSLL|leveraged tesla,two x tesla
 TUR|turkey
@@ -1778,6 +1778,7 @@ CDW|CDW
 CDXS|Codexis
 CDZI|CADIZ
 CE|Celanese
+CECO|CECO Environmental
 CEE|The Central and Eastern Europe Fund
 CEG|Constellation Energy
 CELC|Celcuity
@@ -1806,6 +1807,7 @@ CFFI|C&F Financial
 CFFN|Capitol Federal Financial
 CFG|Citizens Financial Group
 CFND|C1 Fund
+CFR|Cullen/Frost Bankers
 CFRUY|Richemont
 CG|The Carlyle Group
 CGAU|Centerra Gold
@@ -2534,6 +2536,7 @@ ESS|Essex Property
 ESTA|Establishment Labs Holdings
 ESTC|Elastic
 ESYN|EnerSyn Global
+ET|Energy Transfer
 ETB|Eaton Vance Tax-Managed Buy-Write Income Fund Eaton Vance Tax-Managed Buy-Write Income Fund
 ETD|Ethan Allen Interiors
 ETG|Eaton Vance Tax-Advantaged Global Dividend Income Fund
@@ -3085,6 +3088,7 @@ HAIN|Hain Celestial Group
 HAL|Halliburton
 HALO|Halozyme Therapeutics
 HAO|Haoxi Health Technology
+HAPN|Happen Bank
 HAS|Hasbro
 HASI|HA Sustainable Infrastructure Capital
 HAWK|HawkEye 360
@@ -3283,6 +3287,7 @@ IBIT|iShares Bitcoin Trust ETF
 IBKR|Interactive Brokers Group
 IBM|International Business Machines
 IBN|ICICI Bank
+IBOC|International Bancshares
 IBP|Installed Building Products
 IBRX|ImmunityBio
 IBTA|Ibotta
@@ -4356,6 +4361,7 @@ NPCT|Nuveen Credit and Impact Bond Fund
 NPK|National Presto Industries
 NPKI|NPK International
 NPO|Enpro
+NPSCY|Nippon Steel
 NPT|Texxon Holding
 NPV|Nuveen Virginia Quality Municipal Income Fund
 NPWR|NET Power
@@ -4474,6 +4480,7 @@ OBAI|Our Bond
 OBDC|Blue Owl Capital
 OBE|Obsidian Energy
 OBIO|Orchestra BioMed Holdings
+OBK|Origin Bancorp
 OBMT|Opportunity
 OBT|Orange County
 OBTC|Osprey Bitcoin
@@ -5586,6 +5593,7 @@ SUIS|Canary Staked SUIS ETF
 SUJA|Suja Life
 SUN|Sunoco
 SUNB|Sunbelt Rentals Holdings
+SUNC|SunocoCorp
 SUNE|SUNation Energy
 SUNS|Sunrise Realty
 SUPA|Superplanet
@@ -5889,6 +5897,7 @@ TWLV|Twelve Seas Investment Company III
 TWN|Taiwan Fund
 TWST|Twist Bioscience
 TX|Ternium S.A. Ternium
+TXCP|Texas Capital Bancshares
 TXG|10x Genomics
 TXMD|TherapeuticsMD
 TXN|Texas Instruments
@@ -5972,6 +5981,7 @@ URGN|UroGen Pharma
 URI|United Rentals
 UROY|Uranium Royalty
 USA|Liberty All-Star Equity Fund
+USAC|USA Compression Partners
 USAR|USA Rare Earth
 USAS|Americas Gold and Silver
 USAU|U.S. Gold
@@ -6428,6 +6438,257 @@ ZYME|Zymeworks
 ZYMX|JBDI Holdings
 ZYN|PTL
 """
+SHORT = """
+AAL|american
+AG|first majestic
+AI|c3,c3 ai,c three,c three ai,see three ai
+MTB|m and t
+AAOI|applied opto
+AAPG|ascentage
+ABCL|abcellera
+ACHR|archer
+ADI|analog
+ADM|archer daniels
+AEHR|aehr
+AEM|agnico,agnico eagle
+AGI|alamos
+AGLT|agility
+ALGM|allegro
+ALK|alaska,alaska airlines
+ALSN|allison
+AMAT|applied
+AMBQ|ambiq
+AQN|algonquin
+ARE|alexandria
+ARIS|aris
+ARW|arrow,arrow electronics
+ASTS|ast,ast space mobile,a s t space mobile
+ATAT|atour
+ATMU|atmus
+AU|anglogold
+AUR|aurora
+AVY|avery
+AWI|armstrong
+AXTA|axalta
+B|barrick,barrick gold
+BA|spirit aero,spirit aerosystems
+BAH|booz,booz allen
+BBAI|bigbear,big bear,bigbear ai,big bear ai,bigbearai
+BCC|boise
+BDX|becton,becton dickinson
+BIRD|allbirds,all birds
+BKD|brookdale
+BKR|baker
+BMNR|bitmine,bit mine
+BMY|bristol,bristol myers
+BRSL|brightstar
+BUD|anheuser
+CAI|caris
+CATY|cathay
+CCI|crown
+CDE|coeur
+CECO|ceco,ceco environmental
+CEG|constellation
+CFG|citizens,citizens bank
+CFR|frost,frost bank,cullen frost
+CGAU|centerra
+CHDN|churchill,churchill downs
+CHPT|chargepoint,charge point
+CIFR|cipher,cipher mining
+CLBT|cellebrite
+CLF|cleveland cliffs,cliffs
+CLOV|clover health
+COLM|columbia
+CON|concentra
+COP|conoco,conoco phillips
+CPT|camden
+CRDO|credo
+CRGY|crescent
+CRK|comstock
+CRUS|cirrus
+CW|curtiss,curtiss wright
+CWK|cushman,cushman and wakefield
+CWST|casella
+DAR|darling
+DBD|diebold
+DDS|dillards,dillard s
+DNN|denison
+DRS|leonardo
+ECG|everus
+EGO|eldorado
+EL|estee
+ELAN|elanco
+ELF|elf,elf cosmetics,e l f,e l f cosmetics
+EMN|eastman
+ENLT|enlight
+EPD|enterprise,enterprise products
+EQX|equinox
+ERIE|erie,erie insurance
+ESS|essex
+ET|energy transfer
+EW|edwards
+EXE|chesapeake,chesapeake energy
+EXK|endeavour
+EXTR|extreme networks
+FCX|freeport
+FITB|comerica,comerica bank
+FLY|firefly
+FMS|fresenius
+FND|floor and decor
+FNV|franco,franco nevada
+FOUR|shift 4,shift four
+FTAI|ftai
+FUBO|fubo
+GEN|gen,norton,lifelock,avast
+GLNG|golar
+GLXY|galaxy
+GSHD|goosehead
+HAPN|happen bank,lendingclub,lending club
+HBM|hudbay
+HE|hawaiian,hawaiian electric
+HL|hecla
+HLI|houlihan
+HP|helmerich
+HPE|juniper,juniper networks
+HURN|huron
+HWC|hancock,hancock whitney
+HYMC|hycroft
+IART|integra
+IBM|confluent
+IBOC|ibc bank,ibc,international bancshares
+IMKTA|ingles
+IMO|imperial,imperial oil
+INGM|ingram,ingram micro
+ISRG|intuitive
+ITUB|itau
+JBTM|marel
+KEY|keybank,key bank
+KFY|korn
+KGC|kinross
+KLIC|kulicke
+KMB|kimberly
+KMI|kinder
+KNX|knight swift,swift transportation
+KODK|kodak,eastman kodak
+KTOS|kratos
+LAMR|lamar
+LEGN|legend biotech
+LION|lionsgate,lions gate
+LNC|lincoln,lincoln financial
+LNG|cheniere
+LPG|dorian
+LSPD|lightspeed
+LTM|latam
+LYG|lloyds,lloyds bank
+MAIN|main street,main street capital
+MDA|mda
+MFG|mizuho
+MGY|magnolia
+MH|mcgraw
+MLCO|melco
+MNR|mach
+MPWR|monolithic
+MT|arcelor
+MTD|mettler
+MTG|mgic
+MTH|meritage
+MTSI|macom
+MUFG|mitsubishi
+NCLH|norwegian,norwegian cruise
+NE|noble
+NPSCY|us steel,u s steel,united states steel,nippon steel
+NSC|norfolk
+NVO|novo
+NVT|nvent
+O|realty income,realty
+OBK|origin bank,origin bancorp
+OC|owens
+ON|on semi,onsemi
+ONTO|onto,onto innovation
+P|pure storage
+PAG|penske
+PANW|palo
+PBA|pembina
+PBI|pitney
+PBR|petrobras,petro bras
+PEB|pebblebrook
+PH|parker
+PIPR|piper
+PL|planet
+PONY|pony,pony ai
+PPC|pilgrims
+PRAX|praxis
+PRCT|procept
+PRDO|perdoceo
+PS|pershing,pershing square
+PTEN|patterson
+REG|regency
+REXR|rexford
+REYN|reynolds
+RHP|ryman
+RJF|raymond
+RKLB|rocketlab
+RL|ralph
+ROIV|roivant
+RRC|range
+RUM|rumble
+SAN|santander
+SBRA|sabra
+SBSW|sibanye
+SEI|solaris
+SHW|sherwin
+SIG|signet
+SITE|siteone,site one
+SMG|scotts
+SMR|nuscale,new scale,nu scale
+SNDR|schneider
+SOUN|soundhound,sound hound,soundhound ai
+SPCE|virgin,virgin galactic
+SPG|simon
+STAA|staar
+STAG|stag
+STLD|steel dynamics
+STM|stmicro,st micro
+STRL|sterling
+STWD|starwood
+SUNC|sunococorp,sunoco corp
+SVM|silvercorp
+SVV|savers
+SW|smurfit
+SWK|stanley,black and decker
+SWKS|qorvo
+TD|td bank
+TEM|tempus
+TEVA|teva
+TMO|thermo
+TNDM|tandem
+TR|tootsie
+TRI|thomson
+TSLX|sixth street
+TW|tradeweb
+TWST|twist
+TXCP|texas capital,texas capital bancshares,texas capital bank
+UAL|united
+URBN|urban
+USAC|usa compression
+USB|us bank,u s bank
+VECO|veeco
+VFC|vf
+VFS|vinfast
+VRSK|verisk
+VSH|vishay
+VZLA|vizsla
+WFC|wells
+WMK|weis
+WPM|wheaton
+WTW|willis
+WWW|wolverine
+YOU|clear
+ZBH|zimmer
+ZD|ziff
+ZION|zions,zions bank
+ZWS|zurn
+"""  # what people call them for short, and a few that aren't on the New York or Nasdaq lists. By hand
 PRIVATE = """
 aldi|aldi
 alo yoga|alo,alo yoga
@@ -6465,9 +6726,9 @@ discord|discord
 dunkin|dunkin,dunkin donuts
 dyson|dyson
 ea|apex legends,battlefield,ea,ea sports,electronic arts,madden,the sims
-enterprise rent a car|enterprise,enterprise rent a car
+enterprise rent a car|enterprise car rental,enterprise rent a car
 epic games|epic games,fortnite,rocket league,unreal engine
-equinox|equinox
+equinox|equinox fitness,equinox gym
 ernst and young|ernst and young
 fanatics|fanatics
 fender|fender
@@ -17891,7 +18152,8 @@ EVERYDAY = set("""17 education and technology group,3 e network technology group
 WELL_KNOWN = set("A AA AADX AAL AAMI AAOI AAON AAPG AAPL AAT AAUC ABBV ABCB ABCL ABEV ABG ABM ABSI ABT ABVX ACAD ACCV ACEL ACGL ACHC ACHR ACI ACIW ACLS ACM ACMR ACN ACT AD ADBE ADC ADEA ADI ADM ADMA ADP ADPT ADRX ADT ADUS AEE AEG AEHR AEIS AEM AEP AER AERO AFG AFL AFRM AFYA AG AGCO AGI AGIO AGL AGLT AGM AGNC AGO AGRO AGX AGYS AHG AHR AIG AIIR AIN AIR AIT AIZ AJG AKAM AKR ALAB ALB ALC ALG ALGM ALGN ALGT ALH ALHC ALK ALKS ALKT ALL ALLE ALLY ALM ALMR ALNT ALNY ALRM ALSN ALV ALX AM AMAL AMAT AMBA AMBP AMBQ AMC AMCR AMD AME AMG AMGN AMH AMKR AMLX AMN AMP AMPH AMPL AMPX AMR AMRC AMRX AMRZ AMSC AMT AMTM AMX AMZN AN ANAB ANDE ANDG ANET ANF ANIP ANRO ANT AON AORT AOS APA APAM APD APG APH APLD APLE APO APP APPF APPN APTV AQN AR ARCB ARCC ARCO ARDT ARE ARES ARGX ARHS ARIS ARLO ARLP ARM ARMK AROC ARQT ARR ARW ARWR ARX ARXS ASAN ASB ASH ASIC ASML ASND ASR ASST ASTH ASTS ASX ATAT ATEC ATEN ATEX ATHM ATI ATLC ATMU ATO ATR ATRC ATRO ATS AU AUB AUGO AUPH AUR AVA AVAH AVAV AVEX AVGO AVLN AVNT AVPT AVT AVTR AVY AWI AWK AWR AX AXGN AXON AXP AXS AXSM AXTA AXTI AYA AYI AZTA AZZ B BA BABA BAC BAH BALL BAM BANC BAND BANF BANR BAP BATRA BAX BB BBAR BBD BBIO BBNX BBT BBUC BBVA BBY BC BCAT BCC BCE BCH BCO BCPC BCRX BCS BDC BDJ BDX BE BEAM BEKE BELFB BEP BEPC BETA BFAM BFC BFH BFLY BG BGC BGR BGSI BHC BHE BHF BHP BHRB BHVN BIIB BILI BILL BIO BIP BIRK BJ BJRI BKD BKE BKNG BKR BKT BKU BKV BL BLBD BLCO BLKB BLLN BLSH BLTE BLX BMA BMI BMNR BMO BMRN BMY BN BNL BNS BNTX BNY BOBS BOH BOKF BOOT BORR BOX BR BRBR BRC BRKR BRO BRSL BRVE BRX BRZE BSAC BSBR BSM BSP BSX BSY BTE BTG BTI BTSG BTU BTX BUD BULL BURL BUSE BVN BWA BWIN BWLP BWXT BXDC BXMT BXP BY BYD BZ C CAAP CACC CACI CAE CAG CAH CAI CALM CALX CALY CAMT CAR CARG CARR CART CASH CASY CAT CATY CAVA CB CBC CBL CBLL CBRE CBRL CBRS CBSH CBT CBU CC CCC CCEC CCEP CCI CCJ CCK CCL CCS CCU CCZ CDE CDNA CDNS CDP CDRE CDW CE CEG CELC CELH CENTA CENX CEPU CERT CET CF CFG CG CGAU CGNX CGON CHA CHCO CHD CHDN CHE CHEF CHH CHKP CHRD CHRN CHRW CHT CHTR CHYM CI CIB CIEN CIFR CIG.C CIGI CII CINF CL CLBK CLBT CLDX CLF CLH CLMT CLOV CLS CLSK CLVT CLX CM CMBT CMC CMCSA CME CMG CMI CMPR CMPS CMRE CMS CNA CNC CNH CNI CNK CNM CNMD CNO CNOB CNP CNQ CNR CNS CNX CNXC CNXN COAG COCO CODI COF COGT COHR COHU COIN COKE COLB COLD COLM COMP CON COO COP COR CORT CORZ COST COTY CP CPA CPAY CPB CPK CPNG CPRI CPRT CPT CQP CR CRAI CRBG CRC CRCL CRCT CRDO CRGY CRH CRI CRK CRL CRM CRON CRS CRSP CRSR CRTO CRUS CRVL CRWD CSCO CSGP CSL CSQ CSQR CSTL CSTM CSW CSWC CSX CTAS CTBI CTOS CTRE CTRI CTS CTSH CTVA CTY CUBE CUBI CURB CUZ CVBF CVE CVI CVLT CVNA CVS CVSA CVX CW CWEN CWK CWST CWT CX CXM CXT CXW CYTK CZR D DAC DAL DAN DAO DAR DAVE DB DBD DCI DCO DCOM DD DDOG DE DECK DEI DELL DEO DFIN DFTX DG DGII DHC DHR DHT DINO DIOD DIS DK DKL DKS DLB DLO DLR DMC DMLP DMRA DNLI DNN DNOW DNTH DOC DOCN DOCS DOLE DOO DORM DOV DOW DOX DPC DRD DRH DRI DRS DRTS DRVN DSGX DT DTE DTM DUK DVA DVN DX DXC DXPE DY DYN E EAT EBAY EBC EC ECAT ECG ECHO ECL ECO ECPG ECVT ED EDU EE EEFT EFC EFOR EFSC EFXT EG EGO EGP EHC EIX EL ELAN ELE ELF ELPC ELS ELV ELVN EMA EMBJ EME EMN EMR ENB ENIC ENLT ENOV ENPH ENR ENS ENSG ENTG ENVA EOG EPAC EPAM EPC EPD EPR EPRT EQH EQNR EQPT EQT EQX ERAS ERIC ERIE ERO EROC EROK ES ESAB ESE ESI ESLT ESNT ESQ ESS ESTA ESTC ETHA ETN ETON ETOR ETR ETV EVCM EVER EVR EVRG EVTC EW EWBC EWTX EXC EXE EXEL EXK EXLS EXP EXPD EXPE EXPO EXTR EYE EZPW F FA FAF FANG FAST FBIN FBK FBP FCF FCFS FCN FCNCA FCPT FCX FDS FDX FDXF FE FELE FER FERG FFBC FFIN FFIV FG FHB FHI FHN FIBK FICO FIGR FIGS FIS FITB FIVN FIX FIZZ FLEX FLG FLNG FLOC FLR FLS FLUT FLY FLYW FMBH FMS FMX FN FNB FND FNF FNV FOIL FOR FORM FORTY FOUR FOXA FPS FR FRA FRHC FRME FRMEP FRMI FRNM FRO FROG FRSH FRT FRVO FSK FSLR FSLY FSM FSS FSUN FSV FTAI FTDR FTI FTNT FTRE FTS FTV FUL FULT FUTU FWONK G GAB GABC GAM GATX GBCI GBDC GCMG GCT GD GDS GDV GDYN GE GEF.B GEHC GEL GEN GENB GENI GEO GFF GFI GFL GFR GFS GGAL GGB GH GHC GHRS GIB GIC GIII GIL GILD GIS GJS GKOS GL GLBE GLIBK GLNG GLOB GLP GLPI GLW GLXY GM GMAB GME GMED GNL GNRC GNTX GNW GO GOLD GOLF GOOGL GPC GPCR GPGI GPI GPK GPOR GRAB GRAL GRBK GRC GRDN GRFS GRND GS GSAT GSHD GSK GSL GTES GTLB GTX GTY GVA GWRE GWW GXO H HAE HAFN HAL HALO HAS HASI HAWK HAYW HBAN HBM HBNB HBT HCA HCC HCI HCM HCSG HDB HE HEI HEPS HESM HG HGTY HGV HHH HIG HII HIMS HIMX HIW HL HLF HLI HLIO HLIT HLMN HLN HLNE HLT HMC HMN HMY HNGE HNI HOMB HON HOOD HOPE HOS HP HPE HQY HR HRI HRL HRMY HROW HSAI HSBC HSIC HST HSY HTFL HTGC HTH HTHT HTO HUBB HUBG HUBS HUM HUN HURN HUT HWC HWKN HWM HXL HYMC HZN IAG IART IBIT IBKR IBM IBN IBP IBRX IBTA ICE ICFI ICL ICLR ICUI IDA IDCC IDT IDXX IDYA IEP IESC IEX IFF IFS IHG IHS IIPR ILMN IMAX IMCR IMKTA IMNM IMO IMOS IMVT INBX INCY INDB INFQ INFY ING INGM INGR INIO INNV INSM INSP INSW INTA INTC INTR INTU INVA INVH INVX IOND IONQ IONS IOSP IOT IOVA IP IPAR IPGP IQMX IQV IR IRDM IREN IRM IRMD IRON IRT IRTC IRWD ISRG IT ITRI ITRN ITT ITUB ITW IVT IX J JAN JAZZ JBHT JBIO JBL JBLU JBS JBTM JCAP JCI JD JEF JHX JJSF JKHY JLL JMKE JNJ JOBY JOE JOYY JPM JXN KAI KALU KARD KARO KB KBH KBR KC KD KDP KEN KEP KEX KEY KEYS KFY KGC KGS KHC KIM KKR KLAC KLAR KLIC KLRA KMB KMI KMPR KMT KMTS KN KNF KNSA KNSL KNTK KNX KO KOD KOF KR KRC KRG KRMN KRP KRSA KRYS KSPI KSS KT KTB KTOS KVYO KWR KYIV KYMR KYN L LAD LADR LAMR LASR LAUR LAZ LB LBRT LBRX LBTYA LCID LCII LCLN LDOS LEA LECO LEGN LEN LEU LEVI LFST LFTO LFUS LGN LGND LH LHX LI LIF LIFE LII LILAK LIME LIN LIND LINE LION LITE LIVN LKFN LKFT LKQ LLY LLYVA LMAT LMRI LMT LNC LNG LNT LNTH LOAR LOB LOGI LOMA LOPE LOW LPG LPL LPLA LPX LQDA LQDT LRCX LRN LSCC LSPD LSTR LTC LTH LTM LULU LUMN LUNR LUV LUXE LVS LW LYB LYCA LYG LYNX LYV MA MAA MAAS MAC MAIN MAIR MAN MANE MANH MAR MARA MAS MAT MATX MAZE MBC MBGL MBIN MBLY MBX MC MCD MCHB MCHP MCK MCO MCRI MCY MD MDA MDB MDGL MDLN MDLZ MDT MDU MEDP MELI MEOH MESO MET META MFC MFG MFP MGA MGEE MGM MGNI MGRC MGRT MGY MH MHD MHK MHO MIAX MICC MIDD MIN MIR MIRM MIY MKC.V MKL MKSI MKTX MLCO MLI MLKN MLM MLTX MLYS MMED MMM MMS MMSI MMYT MNDY MNKD MNR MNSO MNST MO MOD MOG.B MOH MORN MOS MP MPC MPLX MPT MPWR MQ MQY MRCY MRK MRP MRSH MRVI MRVL MRX MSA MSCI MSEX MSFT MSGE MSGK MSGR MSI MSM MT MTB MTCH MTD MTDR MTG MTH MTRN MTSI MTX MTZ MU MUA MUC MUFG MUJ MUR MWA MWH MXL MYI MYRG MZTI NAMS NAN NANO NAT NATL NAVN NBHC NBIS NBIX NBN NBR NBTB NBTX NCLH NCNO NCV NDAQ NDSN NE NEE NEM NEO NEOG NESR NET NEU NEXA NEXT NFG NG NGG NGL NGVT NHC NHI NHP NI NIC NICE NIO NIQ NJR NLST NLY NMIH NMM NMR NMRK NN NNI NNN NOC NOG NOK NOMD NOV NOVT NOW NP NPK NPO NRG NRIX NRP NSC NSIT NSP NSSC NTAP NTB NTCT NTES NTLA NTNX NTR NTRA NTRS NTSK NTST NU NUE NUTX NUVB NVAX NVCR NVDA NVGS NVMI NVO NVR NVS NVST NVT NVTS NWBI NWG NWL NWN NWSA NXE NXPI NXST NXT NYAX NYT O OBDC OBX OC OCFC OCTV OCUL ODC ODFL OFG OGC OGE OGS OHI OII OKE OKLO OKTA OLED OLLI OLN OMAB OMC OMCL OMER OMF ON ONB ONC ONDS ONTO OPCH OPK OPLN OPRA OR ORA ORCL ORI ORKA ORLY OSBC OSCR OSIS OSK OSW OTEX OTF OTIS OTTR OUST OUT OVV OWL OXY OZK P PAA PAAS PAC PACS PAG PAGP PAGS PAHC PAM PANW PARR PATH PATK PAX PAY PAYC PAYO PAYP PAYX PB PBA PBF PBH PBI PBLS PBR PBT PCAR PCG PCOR PCTY PCVX PD PDD PDFS PDI PDM PDO PDS PEB PEBO PECO PEG PEGA PEN PENG PENN PEP PFG PFGC PFS PFSI PG PGEN PGNY PGR PGY PH PHG PHI PHIN PHM PHVS PI PIPR PJT PK PKG PKX PL PLAB PLBL PLD PLGO PLMR PLPC PLSE PLTR PLUG PLUS PLXS PM PNC PNFP PNR PNTG PNW PODD PONY POOL POR POST POWI POWL PPC PPG PPL PPTA PR PRAX PRCH PRCT PRDO PRG PRGO PRGS PRI PRIM PRK PRKS PRLB PRM PRMB PRSU PRU PRVA PS PSMT PSN PSO PSQL PTC PTCT PTEN PTGX PTON PTRN PUBM PUK PURR PVH PVLA PWR PYPL Q QBTS QCRH QGEN QLYS QNST QNT QQQX QS QSR QTWO QUBT QURE QXO R RAL RAPP RARE RBA RBC RBCAA RBLX RBRK RCI RCL RCUS RDN RDNT RDVT RDW RDWR RDY REAL REF REG REGN RELX RELY REPL RES REX REXR REYN REZI RF RGA RGC RGEN RGLD RGTI RHI RHLD RHP RIG RIO RIOT RITM RIVN RJF RKLB RKT RL RLAY RLI RLJ RLX RMBS RMD RNG RNR RNST RNW ROAD ROG ROIV ROK ROP ROST RPD RPM RPRX RQI RRC RRR RRX RS RSG RSI RSKD RTO RTX RUM RUN RUSHA RVLV RVMD RVT RVTY RXO RXRX RY RYAAY RYAN RYN RYTM RYZ S SA SAFT SAH SAIA SAIC SAIL SAM SAN SANM SAP SARO SBAC SBCF SBGI SBH SBLK SBRA SBS SBSW SBUX SCCO SCHW SCI SCL SDGR SDRL SEB SEDG SEI SEIC SENEA SEPN SEZL SF SFBS SFD SFL SFNC SGHC SGI SGRY SHC SHG SHLS SHO SHOO SHOP SHW SIBN SIG SIGI SII SIM SIMO SIND SIRI SITE SITM SJM SKE SKHY SKM SKT SKWD SKY SKYD SKYW SLAB SLB SLDE SLF SLG SLGN SLM SLN SLS SLVM SM SMA SMCI SMDS SMFG SMG SMMT SMPL SMR SMTC SN SNA SNAP SNDA SNDK SNDR SNEX SNN SNOW SNPS SNX SOBO SOFI SOLS SOLV SON SONY SOUN SPB SPCX SPG SPGI SPH SPHR SPNT SPOT SPSC SPTX SPXC SQM SR SRAD SRCE SRE SRPT SRRK SSB SSD SSL SSMR SSNC SSRM ST STAA STAG STBA STC STDN STE STEP STGW STLD STM STN STNE STNG STOK STRA STRL STT STUB STVN STWD STX STZ SU SUI SUNB SUPN SUZ SVM SVV SW SWIM SWK SWKS SWX SXI SXT SYBT SYF SYK SYM SYNA SYRE SYY TAC TAK TAL TALO TAP TARS TBBB TBBK TCBK TCOM TD TDC TDG TDOC TDS TDW TDY TEAM TECK TEL TEM TEN TENB TEO TER TEVA TEX TFC TFII TFIN TFPM TFSL TFX TGB TGLS TGS TGT TGTX TH THC THG THO THRM TIC TIGO TILE TIMB TJX TK TKC TKO TKR TLK TLN TLX TM TMDX TME TMO TMP TMUS TNC TNDM TNET TNGX TNK TNL TOP TOWN TPB TPC TPG TPL TPR TR TRAX TREX TRGP TRI TRIN TRLN TRLV TRMB TRMD TRMK TRN TRNO TROW TRP TRS TRUP TRV TRVI TS TSAT TSEM TSHA TSLA TSLX TSM TSN TT TTAM TTAN TTC TTD TTE TTEK TTMI TTWO TU TV TVTX TW TWFG TWLO TWST TX TXG TXN TXNM TXR TXT TY TYL TYRA U UAL UBER UBS UBSI UCB UCTT UDR UE UEC UFCS UFPI UFPT UGI UGP UHAL UHAL.B UHS UI UL ULCC ULS UMBF UMC UMH UNF UNFI UNH UNM UNP UPBD UPS UPST URGN USAR USB USFD USLM USPH UTHR UTI UUUU UVE UWMC V VAC VALE VC VCEL VCRE VCTR VCYT VECO VEEV VEON VERA VERX VET VFS VG VGNT VIA VIAV VICI VICR VIK VIPS VIR VIRT VIST VIV VKTX VLO VLTO VLY VMC VMI VMRK VNO VNOM VNT VOD VOR VOYA VOYG VRDN VRNS VRSA VRSK VRSN VRT VRTX VSAT VSEC VSH VSNT VST VSTS VSXY VTMX VTOL VTR VTRS VVV VVVV VVX VYLR VYX VZ VZLA WAB WABC WAFD WAL WAT WAY WB WBI WBTN WCC WCN WD WDAY WDC WDFC WDS WEC WEN WERN WES WEX WF WFC WFG WFRD WGS WH WHD WHR WIT WIX WK WKC WLDN WLK WLTH WLY WMB WMG WMK WMS WOLF WOR WPC WPM WPP WRB WRD WS WSBC WSC WSE WSFS WSO WST WT WTFC WTM WTRG WTS WTTR WTW WU WULF WWB WWD WWW WY WYNN XE XEL XENE XERS XHR XMTR XNCR XOM XPEV XPO XPRO XRAY XXI XYL XYZ XZO YETI YMM YOU YPF YSWY YUM YUMC ZBH ZBIO ZBRA ZD ZETA ZG ZGN ZIM ZION ZLAB ZM ZS ZTO ZTS ZWS ZYME".split())  # worth a billion dollars or more, so likelier to be what you meant when a name is misheard
 FUND_WORDS = []  # filled in the first time it's needed
 
-MADE_BY, RUN_BY, BY_THEME, BY_STOCK, BY_FUND = table(MAKES), table(RUNS), table(THEMES), table(STOCKS), table(FUNDS)
+MADE_BY, RUN_BY, BY_THEME, BY_STOCK, BY_FUND = table(MAKES), table(RUNS), table(THEMES), {**table(STOCKS), **table(SHORT)}, table(FUNDS)
+EVERYDAY |= set("""agility,alaska,allegro,american,analog,applied,archer,arrow,ast,aurora,baker,bentley,boise,bristol,brightstar,cipher,citizens,clear,cliffs,columbia,constellation,crescent,crown,darling,elf,enterprise,equinox,extreme networks,firefly,franco,frost,galaxy,gen,hancock,hawaiian,imperial,interactive,intuitive,key bank,knight swift,legend biotech,leonardo,lincoln,mach,magnolia,main street,noble,norton,norwegian,onto,origin bank,owens,palo,parker,penske,planet,pony,range,raymond,realty,regal,regency,reynolds,rumble,ralph,savers,schneider,simon,solaris,stag,stanley,sterling,staar,tandem,thomson,titan,twist,united,urban,virgin,wells,willis,wolverine,zimmer,churchill,erie,essex,chesapeake,cathay,camden,armstrong,alexandria,allison,comstock,concentra,edwards,eastman,estee,houlihan,huron,ingles,juniper,kimberly,kinder,korn,lamar,norfolk,novo,patterson,piper,scotts,sherwin,thermo,tootsie,signet,credo,texas capital,kodak,bigbear,big bear,us bank,u s bank,td bank,new scale,golar,vf,mda,ibc,confluent,tempus,emerald,estee,wheaton,wells,weis,ingram,integra,santander,mitsubishi,planet,barrick,freeport,franco,lloyds,all birds,charge point,site one,shift 4,shift four,st micro,sound hound,black and decker,lending club""".split(","))  # the short names that are words too
 CALLED = dict(line.split("|", 1) for line in NAMES.strip().splitlines())
 NO_STOCK = table(PRIVATE)  # {"snickers": "mars"}
 NOT_NAMES = set("abide able abolish about absolute abuses accelerate acceleration access accompanied achilles acids activation activism adam advanced afford ages agrees aires airing alan albeit alcohol alex alexander algae alicia alien alive allan allen alley allow allowed alloy alone ambrose anderson andrea andrew annex annoyed annually anthropology ants apex appoint approx areas arena argentine argues arise arises arrest artist asap asians asks assets assignment assure astronauts athlete atom atoms atop attacked attained attend attention australian automation automobiles avenue avon axle baba babies backing backs bahrain bail baker baking bale ballet balloons ballot bands bangs barriers base bass beads bean bear beard beast beds been beer began begin behaved belarus bell belle benson berries bert best bets bicycle bids bieber billion billionaire biology birch bird bishops bits black blake blame bland bloc blocks bloke blows blues boat boats bobby boil boiled boiler bold bolt bombers bonnie boobs book booklet books boot boots booze boris borough boss bosses bottled bout bowel bowen bowl bowler bowls bows boyle boys brace bracelet brag brain brains brass brazilian breaker breakout breaks bred breed breeze brett brian bricks bride brief bright brings brit broader broker bronx bronze browns bruins bryan bryce buck buckley bucks buddhist buds buffet build built bulgaria bulgarian bull bullet bullied bulls bunny burial burning burst buses bushes butt butterflies butts buys buzz cache cairo cake calorie calvin camera candle cannes cans capped capt cardinals career caring carrying cars cartel carter carved cases castro catch catches caused causes ceased ceiling celebrated celtics centres cents century cereal chairman changer channel chaos chap charged chart chased cheap checks cheeks cheers cheese chem chennai cherish chess chest chicks chip choice choose chop chores chose chris cindy cites cities city clad clarified clarity claudia clear clears clever clicks clinics clips clocks cloudy clyde coaster cock cody collar colombia colombian color colors colour colours combined comforting commence commodity commons communities company compelled compiled complained compose compound conceal confirms connection connectivity control converts convoy cook cooking cooler copies coping cops copying cores corey corp corps corpse corresponds cory couch council counsel counter counts county course covid cowboy cows cracker cracks craft creates cricket cringe croatia crowds crowns crying cuba cues culture cumberland cups curb curious curling current curry curse curved customary customer cutter cyrus dagger daily dakota daly dams dance dane dang danger daniel danielle dante darren dash data date dates david dead deal dealer dean debbie decay deck decks deed defends defensive define defines delayed delays deleting deliver delivery demand demise demo demon dems denied denies denis denise dennis dense dent deploy derby desire detail dial diane diaries dick died diet differ directive discarded discovers discovery divine dock docks docs doll donation dorm downhill doyle dozen dozens draft drain drained dramas drawn dreamed dreams drew drill drilled drive driver drowned dual duck ducks dudes duel dull dumbass duncan dungeon durham dust dusty duties dwell earned easily easter eclipse eddie eddy edible educate effort eggs eighty elaine elder elements elephants ella emerging ended ensured enter entire epic eric erik erin essay essence essex establishments esteem europa evans evelyn even excess expands eyebrows fabulous fade fairness fairy fallen fancy fanny fans fart fate fears feat feature features feed feeder feeding fees feet felix fertility feud fever fiber fibre fierce fifa fight fighter fighting filmed filter finances find finds fine finn fitting fixed flair flare flights floor flora flour flower flux flyer folder fooled foolish forehead formula fort fortune founder franz freaks freshwater friday friends fucks fueled fungi furry fury fuse fusion fuss future gardener gardner garner gases geared genes genetic genius gentle genuine golden gomez grace graft granted grape grass grease greedy greek grief griffin grill grips groove gross grounded groups grove grows guaranteed guitar guns hairy haley halt hands hang hanson happens harder harris harry hate hayes head headed healed hearing hears hearts heat heated heavier height heirs held helen hence herman hero heroic herring hide highlight highs hints hips hiring hoax hockey hold holds holes hollow holly holt holy homer hong hood hooks horace hosts hourly howard hughes hugs human humane hung hunt hurts hyde hygiene idaho idea ideally ideas idiots impress include includes indeed indian industrial industries indy infection infinite infinity ingredient initial initially innate inspired insult insulted insured intake intercourse interest intervals interviews into invest investments iran iraq irene ironic isaiah isis isnt israeli italian ivory jackie jailed jaws jays jeez jenna jenny jensen jerry jess jesse jews jihad johnny johnson jose joyce jude juice kaiser kara katie katy kendall kenyan kerry kevin killers killing killings kills kissed kisses knocked koch lace lacked ladies lads lagos lakes lamb lame land lands laps lapse later latter laurel laws lawyers layers leafs league leagues leaked leased leaves left legal legs leisure lend lent lesson lettuce levine lewis liaison liam liar lift liga lighthouse lightly liked limb lime linda linear lined liner links linux liquid lisa little lives lizard loaded locate locked loft logan logged logo logos lois looked lookout loops loose lore lose loss lost lotus louder louis louise loves loyalty luis lunar lure lust machine mackenzie madison magnet magnus maiden mailed males mankind manny many marc maria marie marine marines mario marion mark marked marker market marks married marrow marry mart martial marx mary masses mast matches mater material mates mats matter maureen maximize mcdonald mean meant meat meats mechanic median meds meet meets memes menu merchandise merchant mets might miles million mind mine minister mint misses mitch mobile mock mode models modes mohammad monsters mont monte mood moon morris morse moses motion mound mount muhammad munich murray musk mute mutually myriad mystic nailed nathan nation naval nazis neck neighbors neighbours nerve newer newly newman nexus nick nigel nitrogen nobel nobility noir norris obliged obsolete occupied occurs oddly olive operate operates oregon organ origin origins outlaw overdue oxygen oyster pace pacific packing packs paddy painted painters paints palace pale palette pants papa parade parameter parked parks parties pass patriot patrol patty paul pauline pause paved payable payday payments pays peanut pear pediatric peel peer pencil pepper perez perhaps periods perks perpetual persian person persona persons pest pets peyton phones photo pickup pier pierre pigeon pile piles pill pine piper pipes pirate pits planners plant plantation plaque plastics plum plus poets poke pole polish polite politics poll pollen polls pony pools poorer popped popping poppy pops pose poses possess possible potential pots power powered prague praise prayers preference preferred pres press preview previous price pride primaries prime principals principle printer printers prints prior privy prix prize progressed progression promo proper proves provided providence providing proxy pubs puck pudding pull pulled pulls punish puppet puppies puppy purpose pushes puts putting qaeda qatar quality quarters quentin quest quicker rabbi race races radius raiders rainy raise raises rang range rapper rate rates ratios rays reaches reader realise realize reason reboot recall received recess redeem reeves reigns release relevance relies religion remix remotely reno repay report require rescue reset reside residency residue resin resumed retire reveal revealed revelation revenue reviews revise rewrite rhino richer riches richmond rico rider rifles risen rises rita road robbed robbery robbie robinson robot robotic rocked rode roger ronnie rookie rooney rose roses route router rover rows royce rubbed rubber rubio ruby rude rugged ruined runner russ russian ruthless sack sacks safer sailing sailor sails saint sake sales sally salmon same sand sauce saudi savior says scanner scar scare scary schedules schemes scholar science scoop scope scream sealing sears seaside second seeing seemed seized self selling sends sense serial series serious serve shale shall shane shares shaun shawn sheds sheets shells sheridan shin shine shipped shits shoots shots shouts shown shuts sides sigma sign silly simmons since sing singh sins siren sites sized skin skinny skins skip slang slick smith smokers snaps sneak sneakers soak sock socks soda sofa sofia solo solomon solve some sonia sonny sophia sophie sorrow sound span spared sparrow speaks specs spirit split sport sports spouse spray spread spreads stabilize stack stake stall star stare stared starred start steal steel steele stefan stem stems stephen stephens steps stereo sterling steven stevens still stirling stirred stock stocks stole stool stored stores storey stories story straight strait strap strategic strategies street stress stretch striker strikes strip strips stuck style styles suarez sublime suck sucks suffer suites summons sums sunday sundays sunk sunni sunny supermarket support suppose surely surreal surveys susan suzanne syndrome syntax syria syrian table tactic tails talent talented tales taller tally tang tanner tara taste tate tattoos teaches teammates teams tearing teaser tedious teen teens tell teller temper tenant tend tender tennessee tennis tens tense tent term test theatres themes theodore theories theres thick thinks thirds though threats thrust thug thunder tick tides tied tiger tight tile till timber times tires titan title toby today toll tomatoes tomorrow toned tongue toni tonight tony took tool torque tossed total tougher towel townsend toxicity trade trades train trained trait transition transportation travel treaties treaty tree trend trent trevor trial trillion trimmed trinity trio trivia trivial trophy troy true trump trust trustee tryin tuck tuesday tuned tunnel turning tweets twenties twisted typhoon tyres ukraine ultra umbrella under undergo universe university unsure until upper upright useless utilized vaccines vacuum vague valerie valleys vary vastly vegas veggies vein velvet vendor vent verbal verse verses versus vessel vice viewpoint views villagers vine violin virtue vision visit vogue voice voices vortex vows waived waiver walt walton warner wary waved ways weapon weary weighs weird weiss wellington weston whiskey whisky whites wider wild winnipeg wired witches worried worry would wraps writer wrong wrote yards zack zones".split())  # ordinary words that sound like a company: "neck" is not Nike
@@ -17962,7 +18224,7 @@ ACRONYMS = set("ABC AARP ACT ATM BBC BBQ CBS CDC CEO CFA CFO CFP CIA CNN CPA CPI
 @lru_cache(maxsize=1)
 def tickers():
     """Every stock and fund that trades in the US."""
-    return {line.partition("|")[0] for lines in (STOCKS, FUNDS, THEMES, MAKES) for line in lines.strip().split("\n") if re.match(r"[A-Z]{1,5}\|", line)}
+    return {line.partition("|")[0] for lines in (STOCKS, SHORT, FUNDS, THEMES, MAKES) for line in lines.strip().split("\n") if re.match(r"[A-Z]{1,5}\|", line)}
 
 
 @lru_cache(maxsize=1)

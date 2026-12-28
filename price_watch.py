@@ -1,7 +1,8 @@
 """Tells you when a price gets there: "let me know when MNQ hits 22,000", "alert me if Nvidia drops below 180".
 
 It goes by the price in the name of that chart's tab in Safari, like "NVDA 187.54 +1.2%", and looks every few seconds. So the chart has to stay
-open, the price is only as fresh as TradingView's is for you, and it's a tap on the shoulder, never a stop. Nothing on the page is pressed.
+open and in sight (Safari stops updating pages you can't see), the price is only as fresh as TradingView's is for you, and it's a tap on the
+shoulder, never a stop. Nothing on the page is pressed. When a price stops moving, it says so.
 
 parse(text) -> ("price watch", ("set", ticker, its name, [(which way, the price as you said it), ...]))
                ("price watch", ("stop", ticker or "")) or ("price watch", ("list",)), or None. do(what) does it on the Mac.
@@ -11,6 +12,7 @@ import re
 import subprocess
 import threading
 import time
+from datetime import timedelta
 
 import controls
 import scripts
@@ -19,6 +21,7 @@ from hud import tell
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
 WATCHING = KEPT.get("WATCHING", [])  # [{"symbol", "name", "way": 1 up or -1 down, "at": 22000.0, "kind": "price" or "percent", "said": "hits 22,000"}]
 STATE = KEPT.get("STATE", {"thread": None, "awake": None})
+STATE.setdefault("naps", 0)  # how often it's had to say that a chart stopped
 EVERY = 3  # seconds between looks
 IN_THE_NAME = re.compile(r"^\W*(?P<s>[A-Z0-9][A-Z0-9.!/&_\-]{0,24}) (?P<p>[\u2212-]?[\d,]+(?:\.\d+)?)(?:\s+\S?\s*(?P<c>[+\u2212-]?[\d.]+)\s?%)?(?:\s|$)")
 
@@ -210,7 +213,7 @@ def shown(price):
 def on_the_tabs(tabs):
     """{"MNQ1!": (21987.25, 0.46)} for every chart that's open: the price, and how far it is up or down today, in percent."""
     found = {}
-    for tab in tabs or []:
+    for tab in sorted(reversed(tabs or []), key=lambda tab: bool(tab.get("current"))):  # open twice: the last one here wins, and that's the one in front
         named = IN_THE_NAME.match(tab.get("title") or "") if "tradingview.com/chart" in (tab.get("address") or "") else None
         if named:
             number = lambda text: float(text.replace(",", "").replace("\u2212", "-"))
@@ -231,6 +234,53 @@ def looked_at():
     return on_the_tabs(safari.read_tabs(quietly=True))
 
 
+BUSY = set("SPY QQQ IWM DIA TQQQ SQQQ SOXL SPX NDX IXIC DJI RUT NVDA TSLA AAPL AMD MSFT AMZN META GOOGL GOOG PLTR AVGO MU NFLX INTC SMCI COIN MSTR IONQ HOOD".split())
+
+
+def is_crypto(symbol):
+    return bool(re.search(r"^(?:COINBASE|BINANCE|BITSTAMP|KRAKEN|CRYPTO):|USDT$|^(?:BTC|ETH|SOL)USD$", symbol.upper()))
+
+
+def is_future(symbol):
+    return bool(re.search(r"\d!$", symbol))
+
+
+def can_move(symbol):
+    """Whether its price can change around now. For stocks that's from the early hours to the close."""
+    import right_now
+
+    there = right_now.new_york()
+    if is_crypto(symbol) or is_future(symbol):
+        return is_crypto(symbol) or futures_trade()
+    return bool(there and right_now.open_day(there.date()) and 4 <= there.hour < right_now.closing(there.date()))
+
+
+def quiet_for(symbol):
+    """How many seconds without a new price mean Safari has stopped the chart. None when the market may really be that quiet."""
+    if trading():
+        return 60 if is_future(symbol) or is_crypto(symbol) or symbol.split(":")[-1].upper() in BUSY else 240
+    return 120 if is_crypto(symbol) else 300 if is_future(symbol) and futures_trade() else None
+
+
+def in_view(symbols):
+    """For each: True when you can see its chart, False when it's covered or in another tab, None when the Mac won't say."""
+    import safari
+
+    tabs, seen = safari.read_tabs(quietly=True) or [], {}
+    for symbol in symbols:
+        sights = [safari.in_sight(tab) for tab in tabs if price_in(on_the_tabs([tab]), symbol)]
+        seen[symbol] = True if True in sights else False if sights and None not in sights else None
+    return seen
+
+
+def together(names):
+    return re.sub(r", ([^,]*)$", r" and \1", ", ".join(names))
+
+
+def names_of(watches):
+    return list(dict.fromkeys(watch["name"] for watch in watches))
+
+
 def there_yet(watch, price, percent):
     value = percent if watch["kind"] == "percent" else price
     return value is not None and (value >= watch["at"] if watch["way"] > 0 else value <= watch["at"])
@@ -238,25 +288,88 @@ def there_yet(watch, price, percent):
 
 def look(prices, now=None):
     """Goes over what's being watched. Returns [(the ones that got there, the price)] and takes them off the list."""
-    now, ready = now or time.time(), []
+    now, ready, lost, late, back = now or time.time(), [], [], [], []
+    skipped = now - STATE.get("looked", now) > 60  # the Mac was asleep, so nothing is late yet
+    STATE["looked"] = now
     for watch in list(WATCHING):
         price, percent = price_in(prices, watch["symbol"]) or (None, None)
         if price is None:
-            watch.setdefault("gone", now)
+            watch["gone"] = now if skipped else watch.get("gone", now)
             if now - watch["gone"] > 120 and not watch.get("told"):
-                watch["told"] = True
-                tell(f"I can't see {watch['name']}'s price anymore. Open its chart and I'll keep watching.", 9)
+                lost.append(watch)
             continue
         watch.pop("gone", None), watch.pop("told", None)
+        limit = quiet_for(watch["symbol"])
         if price != watch.get("last"):
+            if watch.pop("asleep", None) and not there_yet(watch, price, percent):
+                back.append(watch)
             watch.update(last=price, moved=now)
-        elif now - watch.get("moved", now) > 600 and not watch.get("asleep") and trading():
-            watch["asleep"] = True
-            tell(f"{watch['name']}'s price hasn't changed in 10 minutes. Click on its tab, in case it's asleep.", 9)
+        elif skipped or not limit:
+            watch["moved"] = now
+        elif now - watch.get("moved", now) > limit / 2 and not watch.get("asleep"):
+            late.append(watch)
         if there_yet(watch, price, percent):
             WATCHING.remove(watch)
             ready.append((watch, price))
+    if not ready:  # a price that got there comes first, and this is said a moment later
+        if lost:
+            cant_find(lost)
+        if back:
+            names = names_of(back)
+            tell(f"{together(names)} {'are' if len(names) > 1 else 'is'} moving again, and I'm watching {'them' if len(names) > 1 else 'it'}.", 5)
+        if any(now - watch["moved"] > quiet_for(watch["symbol"]) for watch in late):
+            standing_still(late, now)
     return ready
+
+
+def cant_find(watches):
+    """Their charts aren't open anymore. Out loud while they trade, because you may be counting on it."""
+    import mac
+
+    names = names_of(watches)
+    whose, many = together([f"{name}'s" for name in names]), len(names) > 1
+    for watch in watches:
+        watch["told"] = True
+    words = f"I can't see {whose} price{'s' if many else ''} anymore. Open {'their charts' if many else 'its chart'}, and I'll keep watching."
+    if any(quiet_for(watch["symbol"]) for watch in watches):
+        mac.speak(words)
+    else:
+        tell(words, 9)
+
+
+def standing_still(watches, now):
+    """Their prices haven't changed in a while. Works out which charts Safari has stopped, and says so once."""
+    sight = in_view({watch["symbol"] for watch in watches})
+
+    def stuck(watch):  # a quiet stock gets five times as long while you can see its chart
+        limit = quiet_for(watch["symbol"])
+        return now - watch["moved"] > limit * (5 if sight[watch["symbol"]] and limit > 60 else 1)
+
+    if any(stuck(watch) for watch in watches):
+        asleep = [watch for watch in watches if stuck(watch) or sight[watch["symbol"]] is False]  # hidden ones stop together, a little apart
+        for watch in asleep:
+            watch["asleep"] = True
+        stopped(names_of(asleep), all(sight[watch["symbol"]] for watch in asleep), max(now - watch["moved"] for watch in asleep))
+
+
+def stopped(names, in_sight, still):
+    """These charts aren't updating, so their alerts can't be trusted. Out loud the first two times, and on the screen after that."""
+    import mac
+
+    STATE["naps"] += 1
+    many, whose = len(names) > 1, together([f"{name}'s" for name in names])
+    charts = f"{whose} chart{'s' if many else ''} stopped updating"
+    if STATE["naps"] > 2:
+        tell(f"{charts}, so {'those alerts are' if many else 'that alert is'} waiting. Click on {'each' if many else 'the'} chart to wake it up.", 12)
+        return
+    minutes = "a minute" if still < 90 else f"{round(still / 60)} minutes"
+    mac.wait_for_your_hand()
+    mac.speak(
+        f"{charts}. For a price you can't miss, use TradingView's own alert: click on the chart, then press the left Option key and A." if STATE["naps"] == 2 else
+        f"{whose} price{'s haven' if many else ' hasn'}'t moved in {minutes}, so {'their charts' if many else 'its chart'} may be stuck. Reload the page{'s' if many else ''} to be sure." if in_sight else
+        f"{charts}, so I can't watch their prices. Keep both in sight: say compare {together(names)} to put them side by side." if len(names) == 2 else
+        f"{charts}, so I can't watch their prices. Put them in windows side by side, because Safari stops updating the ones you can't see." if many else
+        f"{charts}, so I can't watch its price. Click on the chart to wake it up, and keep it in sight.")
 
 
 def trading():
@@ -265,6 +378,18 @@ def trading():
 
     there = right_now.new_york()
     return bool(there and right_now.open_day(there.date()) and (9, 30) <= (there.hour, there.minute) < (right_now.closing(there.date()), 0))
+
+
+def futures_trade():
+    """True while futures trade: from 6 PM the evening before to 5 PM, New York time, for every day the stock market opens. When it closes early, so do they."""
+    import right_now
+
+    there = right_now.new_york()
+    if not there:
+        return False
+    if there.hour >= 18:
+        return right_now.open_day(there.date() + timedelta(days=1))
+    return right_now.open_day(there.date()) and there.hour < (17 if right_now.closing(there.date()) == 16 else 13)
 
 
 def ring(watch, price):
@@ -290,6 +415,7 @@ def keep_looking():
         try:
             import mac
 
+            stay_up()
             if mac.your_turn():  # what you're saying comes first
                 continue
             for watch, price in look(looked_at()):
@@ -300,16 +426,22 @@ def keep_looking():
 
 
 def begin():
-    """Starts looking, and asks the Mac not to doze off by itself meanwhile, for up to eight hours."""
-    import mac
-
     if not STATE["thread"] or not STATE["thread"].is_alive():
         STATE["thread"] = threading.Thread(target=keep_looking, daemon=True)
         STATE["thread"].start()
-    if not STATE["awake"]:
+
+
+def stay_up():
+    """Keeps the screen on while a price it's watching can move, for up to eight hours. With the screen off, Safari stops updating."""
+    import mac
+
+    if not any(can_move(watch["symbol"]) and time.time() - watch.get("since", 0) < 8 * 3600 for watch in WATCHING):
+        rest()
+    elif not STATE["awake"] or STATE["awake"].poll() is not None:
+        rest()
         try:
-            STATE["awake"] = subprocess.Popen(["caffeinate", "-i", "-t", "28800"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            mac.MINE.add(STATE["awake"].pid)
+            STATE["awake"] = subprocess.Popen(["caffeinate", "-d", "-i", "-t", "28800"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            mac.ALSO_AWAKE.add(STATE["awake"].pid)
         except OSError:
             pass
 
@@ -319,7 +451,7 @@ def rest():
 
     awake, STATE["awake"] = STATE["awake"], None
     if awake:
-        mac.MINE.discard(awake.pid)
+        mac.ALSO_AWAKE.discard(awake.pid)
         try:
             awake.terminate()
             awake.wait(1)
@@ -346,11 +478,20 @@ def pick_up():
 
 
 def price_now(symbol, name):
-    """(price, percent today) from its tab. Opens the chart if it isn't open."""
+    """(price, percent today) from its tab. Opens the chart if it isn't open, and brings it up if it's hidden, because then the price can be an old one."""
     import commands
     import safari
 
     found = price_in(looked_at(), symbol)
+    mine = [tab for tab in safari.read_tabs(quietly=True) or [] if price_in(on_the_tabs([tab]), symbol)]
+    if found and mine and all(safari.in_sight(tab) is False for tab in mine):
+        tell(f"Bringing up {name}'s chart, because Safari stops updating the ones you can't see.")
+        safari.go_to(mine[0])
+        for _ in range(12):  # it catches up in a second or two
+            time.sleep(0.5)
+            fresh = price_in(looked_at(), symbol)
+            if fresh and fresh != found:
+                return fresh
     if found:
         return found
     tell(f"Opening {name}'s chart. That's where I read the price.")
@@ -397,12 +538,17 @@ def set_up(symbol, name, marks):
             tell(f"{name} is at {shown(price)} right now.", 8)
             return True
         added.append({"symbol": symbol, "name": name, "way": 1 if up else -1, "at": at, "kind": kind, "said": words, "since": time.time(), "last": price, "moved": time.time()})
+    if not WATCHING:
+        STATE["naps"] = 0
     for one in added:
         WATCHING[:] = [watch for watch in WATCHING if (watch["symbol"], watch["way"], watch["at"], watch["kind"]) != (one["symbol"], one["way"], one["at"], one["kind"])] + [one]
     write_down()
     begin()
     when = " or ".join(re.sub(r"^hit ", "hits ", one["said"]) for one in added)
-    tell(f"I'll tell you when {name} {when}. It's at {shown(price)} now. Keep its chart open.", 9)
+    charts, why = names_of(WATCHING), ", because Safari stops updating the ones you can't see"
+    keep = f"its chart in sight{why}" if len(charts) == 1 else f"both charts in sight{why}: say \u201ccompare {together(charts)}\u201d to put them side by side" if len(charts) == 2 else f"all the charts in sight, in windows side by side{why}"
+    screen = " I'll keep your screen on." if can_move(symbol) else ""
+    tell(f"I'll tell you when {name} {when}. It's at {shown(price)} now. Keep {keep}.{screen}", 12)
     return True
 
 
@@ -420,4 +566,6 @@ def do(what):
         if not WATCHING:
             rest()
         return mac.speak((f"Okay, I'm not watching {gone[0]['name']} anymore." if len(gone) == 1 else f"All {len(gone)} price alerts are off.") if gone else "You don't have any price alerts." if not WATCHING else "I wasn't watching that one.")
-    return mac.speak(". ".join(f"I'll tell you when {watch['name']} {re.sub(r'^hit ', 'hits ', watch['said'])}" for watch in WATCHING) + "." if WATCHING else "You don't have any price alerts.")
+    dark = list(dict.fromkeys(watch["name"] for watch in WATCHING if watch.get("asleep") or watch.get("gone")))
+    blind = f" I can't see {' or '.join(dark)}'s price right now, so click on {'its chart' if len(dark) == 1 else 'their charts'}." if dark else ""
+    return mac.speak(". ".join(f"I'll tell you when {watch['name']} {re.sub(r'^hit ', 'hits ', watch['said'])}" for watch in WATCHING) + "." + blind if WATCHING else "You don't have any price alerts.")

@@ -1,5 +1,6 @@
 """Runs the older checks again with everything switched on, to be sure a new ability never takes over an old phrase. python3 test_together.py"""
 
+import ast
 import re
 import subprocess
 import sys
@@ -24,8 +25,26 @@ ON_PURPOSE = {  # these used to go to Claude, or did nothing, and Shannon does t
 }
 
 
+def named_twice():
+    """Names that mean one thing at the top of a file and another further down, which quietly breaks whatever used the first one."""
+    twice = []
+    for path in sorted(HERE.glob("*.py")):
+        if path.name.startswith(("test_", "my_", "commands_old", "shannon_update")):
+            continue
+        lines = {}
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            names = [node.name] if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else [one.id for target in node.targets for one in ast.walk(target) if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Store)] if isinstance(node, ast.Assign) else []
+            for name in names:
+                lines.setdefault(name, []).append(node.lineno)
+        twice += [f"{path.name}: {name} on lines {' and '.join(map(str, where))}" for name, where in lines.items() if len(where) > 1]
+    return twice
+
+
 def main():
-    surprises = total = 0
+    twice = named_twice()
+    for one in twice:
+        print(f"a name used for two things: {one}")
+    surprises, total = len(twice), 0
     for name in ("test_commands.py", "test_shopping.py", "test_outings.py"):
         path = str(HERE / name)
         done = subprocess.run([sys.executable, "-c", ON.format(here=str(HERE), name=name, path=path)], capture_output=True, text=True)

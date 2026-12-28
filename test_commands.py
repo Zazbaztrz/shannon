@@ -54,6 +54,11 @@ OPENS = {
     "Google how to fix a slice": "https://www.google.com/search?q=how+to+fix+a+slice",
     "Search the web for cats": "https://www.google.com/search?q=cats",
     "Pull up charts of Apple and Nvidia": [CHART + "?symbol=AAPL", CHART + "?symbol=NVDA"],
+    **{said: [CHART + "?symbol=" + symbol for symbol in symbols.split()] for said, symbols in {  # every one of them is a chart, not the second one's website
+        "Pull up a chart of Nvidia and Tesla.": "NVDA TSLA", "Pull up a chart of Walmart and Costco.": "WMT COST", "Pull up a chart of Nike and Adidas.": "NKE ADDYY", "Show me a chart of Apple, Amazon and Netflix.": "AAPL AMZN NFLX", "Pull up the chart for Nvidia and Google.": "NVDA GOOGL",
+        "Pull up a chart of Nvidia and Microsoft.": "NVDA MSFT", "Pull up a chart of Nvidia and Bath and Body Works.": "NVDA BBWI", "Open a chart of Home Depot and Lowe's.": "HD LOW", "Pull up a chart of Coinbase and Robinhood.": "COIN HOOD", "Pull up a chart of Taco Bell and the maker of the iPhone.": "YUM AAPL",
+        "Pull up a chart of Taco Bell, Chipotle, and the company that makes Ozempic.": "YUM CMG NVO", "Pull up a chart of the company that makes Jeeps and the company that owns Marlboro.": "STLA MO", "Pull up Nike and Adidas stock.": "NKE ADDYY", "Pull up the Nvidia and Tesla charts.": "NVDA TSLA",
+    }.items()},
     # Real mishearings from speech tests
     "Fill up a chart of the Vayix.": CHART + "?symbol=TVC%3AVIX",
     "Pull up a chart of M D.": CHART + "?symbol=AMD",

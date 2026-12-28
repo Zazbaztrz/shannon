@@ -395,6 +395,8 @@ for _line in MORE_MARKETS.strip().splitlines():
     _symbol, _names = _line.split("|")
     for _name in _names.split(","):
         MARKETS.setdefault(_name, _symbol)
+        if _name.endswith(" yield"):  # "ten year yields"
+            MARKETS.setdefault(_name + "s", _symbol)
 
 # People's first names, so "how's Amy doing?" is about Amy and not about MES.
 FIRST_NAMES = set("""
@@ -537,6 +539,7 @@ SITES = {
     "financial times": "https://www.ft.com", "reuters": "https://www.reuters.com",
     "seeking alpha": "https://seekingalpha.com", "investopedia": "https://www.investopedia.com",
     "futures": "https://finviz.com/futures.ashx", "futures markets": "https://finviz.com/futures.ashx", "futures market": "https://finviz.com/futures.ashx",
+    **dict.fromkeys(("fedwatch", "fed watch", "fedwatch tool", "fed watch tool", "cme fedwatch", "cme fed watch", "cme fedwatch tool", "fed funds probabilities", "rate cut odds", "rate cut probabilities"), "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"),
     "finviz": "https://finviz.com", "fin viz": "https://finviz.com", "heat map": "https://finviz.com/map.ashx",
     "heatmap": "https://finviz.com/map.ashx", "barchart": "https://www.barchart.com",
     "sector heat map": "https://finviz.com/map.ashx", "market heat map": "https://finviz.com/map.ashx", "stock market heat map": "https://finviz.com/map.ashx", "stock heat map": "https://finviz.com/map.ashx",
@@ -566,6 +569,307 @@ SITES = {
     "cfa institute": "https://www.cfainstitute.org", "nasaa": "https://www.nasaa.org",
     "forex factory": "https://www.forexfactory.com", "economic calendar": "https://www.forexfactory.com/calendar",
 }
+
+MORE_SITES = """
+247sports.com|247 sports,247sports
+9to5mac.com|9to5mac,nine to five mac
+achievable.me|achievable
+airtable.com|airtable,air table
+aistudio.google.com|google ai studio,ai studio
+apextraderfunding.com|apex trader funding,apex trader,apex funding
+app.asana.com|asana
+arstechnica.com|ars technica
+aws.amazon.com|aws,amazon web services
+azure.microsoft.com|azure
+bandcamp.com|bandcamp,band camp
+bolt.new|bolt new
+brilliant.org|brilliant org
+calendly.com|calendly
+camelcamelcamel.com|camelcamelcamel,camel camel camel
+character.ai|character ai
+clickup.com|clickup,click up
+colab.research.google.com|colab,google colab
+connect.garmin.com|garmin connect
+console.cloud.google.com|google cloud,google cloud console
+cooking.nytimes.com|nyt cooking,new york times cooking
+copilot.microsoft.com|microsoft copilot
+cursor.com|cursor ai,cursor com
+downdetector.com|down detector,downdetector
+dribbble.com|dribbble,dribble com
+earth.google.com/web|google earth
+elevenlabs.io|elevenlabs,eleven labs
+evernote.com|evernote
+firebase.google.com|firebase
+flightaware.com|flightaware,flight aware
+football.fantasysports.yahoo.com|yahoo fantasy,yahoo fantasy football
+forms.google.com|google forms
+fortune.com|fortune,fortune magazine
+gamefaqs.gamespot.com|gamefaqs,game faqs
+giphy.com|giphy
+gizmodo.com|gizmodo
+hub.docker.com|docker hub
+imgur.com|imgur
+kalshi.com|kalshi
+keep.google.com|google keep
+kick.com|kick,kick com
+kotaku.com|kotaku
+leetcode.com|leetcode,leet code
+lichess.org|lichess
+lovable.dev|lovable,lovable dev
+mailchimp.com|mailchimp,mail chimp
+marketchameleon.com|market chameleon,marketchameleon
+miro.com|miro
+monday.com|monday com
+my.clevelandclinic.org|cleveland clinic
+mygolfspy.com|mygolfspy,golf spy
+nexusmods.com|nexus mods
+notebooklm.google.com|notebooklm,notebook lm,notebook l m
+nypost.com|new york post,ny post
+optionstrat.com|optionstrat,option strat,options strat
+owl.purdue.edu|purdue owl
+pluto.tv|pluto,pluto tv
+poki.com|poki
+polymarket.com|polymarket,poly market
+pypi.org|pypi
+read.amazon.com|kindle,kindle cloud reader,kindle library
+sleeper.com|sleeper,sleeper fantasy
+slickdeals.net|slick deals
+stockanalysis.com|stockanalysis,stock analysis com
+stockcharts.com|stockcharts,stockcharts com
+stripe.com|stripe
+studentaid.gov/h/apply-for-aid/fafsa|fafsa
+studentaid.gov|student aid,federal student aid
+suno.com|suno,suno ai
+supabase.com|supabase
+tastytrade.com|tastytrade,tasty trade
+time.com|time magazine
+todoist.com|todoist
+travel.state.gov|passport,state department travel
+trello.com|trello
+tv.youtube.com|youtube tv
+underdogfantasy.com|underdog,underdog fantasy
+us.etrade.com|e trade,etrade
+whalewisdom.com|whale wisdom,whalewisdom
+18birdies.com|18 birdies,eighteen birdies
+www.acorns.com|acorns com
+www.adobe.com/express|adobe express
+www.adp.com|adp
+www.alaskaair.com|alaska airlines
+www.aljazeera.com|al jazeera
+www.allegiantair.com|allegiant,allegiant air
+www.allrecipes.com|allrecipes,all recipes
+www.ally.com|ally,ally bank
+www.amctheatres.com|amc theatres,amc theaters,amc theater,amc movies
+www.americanexpress.com|american express,amex
+www.annualcreditreport.com|annual credit report
+www.avis.com|avis
+www.babypips.com|babypips,baby pips
+www.bankrate.com|bankrate,bank rate
+www.baseball-reference.com|baseball reference
+www.basketball-reference.com|basketball reference
+www.bea.gov|bea,bureau of economic analysis
+www.behance.net|behance
+www.binance.com|binance
+www.blackboard.com|blackboard learn
+www.blizzard.com|blizzard entertainment,battle net
+www.bls.gov|bls,bureau of labor statistics
+www.bonappetit.com|bon appetit
+www.breitbart.com|breitbart
+www.budget.com|budget rental car,budget car rental
+www.businessinsider.com|business insider
+www.buzzfeed.com|buzzfeed
+www.capcut.com|capcut,cap cut
+www.carnival.com|carnival cruise,carnival cruises,carnival cruise line
+www.cbssports.com|cbs sports
+www.cdc.gov|cdc
+www.cheddarflow.com|cheddar flow,cheddarflow
+www.choicehotels.com|choice hotels
+www.cinemark.com|cinemark
+www.citationmachine.net|citation machine
+www.citi.com|citi
+www.cnet.com|cnet,c net
+www.codecademy.com|codecademy,code academy
+www.coingecko.com|coingecko,coin gecko
+www.collegeboard.org|college board,collegeboard
+www.commonapp.org|common
+www.consumerreports.org|consumer reports
+www.coolmathgames.com|cool math games,coolmath games,cool math,coolmathgames
+www.coursehero.com|course hero
+www.dailymail.co.uk|daily mail
+www.dailywire.com|daily wire
+www.dataroma.com|dataroma
+www.deepl.com/translator|deepl
+www.delish.com|delish
+www.deviantart.com|deviantart,deviant art
+www.dictionary.com|dictionary com
+www.discover.com|discover,discover card
+www.docusign.com|docusign
+www.ea.com|ea sports
+www.earningswhispers.com|earnings whispers,earningswhispers
+www.easybib.com|easybib,easy bib
+www.economist.com|economist
+www.edx.org|edx
+www.engadget.com|engadget
+www.epicurious.com|epicurious
+www.equifax.com|equifax
+www.espn.com/fantasy|espn fantasy,espn fantasy football
+www.experian.com|experian
+www.fangraphs.com|fangraphs,fan graphs
+www.fda.gov|fda
+www.flickr.com|flickr
+www.flightradar24.com|flightradar,flight radar,flightradar24,flight radar 24
+www.flowalgo.com|flowalgo,flow algo
+www.flybreeze.com|breeze airways,breeze
+www.flyfrontier.com|frontier airlines
+www.foodnetwork.com|food network
+www.fool.com|motley fool
+www.forbes.com|forbes
+www.formula1.com|formula one,formula 1,f1
+www.foxsports.com|fox sports
+www.ftmo.com|ftmo
+www.fubo.tv|fubo,fubo tv,fubotv
+www.gamespot.com|gamespot,game spot
+www.geeksforgeeks.org|geeksforgeeks,geeks for geeks
+www.geico.com|geico
+www.gemini.com|gemini exchange
+www.gettyimages.com|getty images
+www.ghin.com|ghin
+www.golfchannel.com|golf channel
+www.golfwrx.com|golfwrx,golf w r x
+www.goodreads.com|goodreads,good reads
+www.goodrx.com|good rx
+www.greyhound.com|greyhound bus,greyhound
+www.gusto.com|gusto
+www.hackerrank.com|hackerrank,hacker rank
+www.healthline.com|healthline
+www.hilton.com|hilton,hilton hotels
+www.hopper.com|hopper com
+www.hotels.com|hotels com
+www.hrblock.com|h and r block,hr block,h r block
+www.hubspot.com|hubspot,hub spot
+www.huffpost.com|huffpost,huffington post
+www.ign.com|ign
+www.ihg.com|ihg,holiday inn
+www.ishares.com|ishares,i shares
+www.istockphoto.com|istock,i stock
+www.kaggle.com|kaggle
+www.kaplan.com|kaplan
+www.kitco.com|kitco
+www.kraken.com|kraken
+www.loom.com|loom com
+www.lucidchart.com|lucidchart
+www.macrotrends.net|macrotrends,macro trends
+www.macrumors.com|macrumors,mac rumors
+www.masterclass.com|masterclass
+www.medicare.gov|medicare
+www.merriam-webster.com|merriam webster
+www.midjourney.com|midjourney,mid journey
+www.minecraft.net|minecraft net
+www.mlssoccer.com|mls soccer
+www.ms.now|msnbc,ms now
+www.myfitnesspal.com|myfitnesspal,fitness pal
+www.myfxbook.com|myfxbook,fx book
+www.namecheap.com|name cheap
+www.nascar.com|nascar
+www.nationalgeographic.com|national geographic,nat geo
+www.nationalreview.com|national review
+www.nbcsports.com|nbc sports
+www.nerdwallet.com|nerdwallet,nerd wallet
+www.newsweek.com|newsweek
+www.newyorker.com|new yorker
+www.nih.gov|nih
+www.npmjs.com|npm
+www.nps.gov|national park service,nps
+www.nyse.com|nyse,new york stock exchange
+www.nytimes.com/crosswords/game/mini|nyt mini,mini crossword,nyt mini crossword
+www.nytimes.com/crosswords|nyt games,new york times games,nyt crossword,new york times crossword
+www.nytimes.com/games/connections|nyt connections,connections game,connections
+www.nytimes.com/games/strands|nyt strands
+www.nytimes.com/games/wordle/index.html|wordle
+www.nytimes.com/puzzles/spelling-bee|nyt spelling bee
+www.nytimes.com/wirecutter|wirecutter,wire cutter
+www.oanda.com|oanda
+www.on3.com|on3,on three
+www.pcmag.com|pcmag,pc mag
+www.pexels.com|pexels
+www.photopea.com|photopea
+www.polygon.com|polygon com
+www.premierleague.com|premier league
+www.priceline.com|priceline
+www.pro-football-reference.com|pro football reference
+www.progressive.com|progressive insurance
+www.quantconnect.com|quantconnect,quant connect
+www.quiverquant.com|quiver quant,quiver quantitative
+www.quora.com|quora
+www.ratemyprofessors.com|rate my professor,rate my professors,ratemyprofessor,ratemyprofessors
+www.recreation.gov|recreation gov
+www.regmovies.com|regal,regal cinemas,regal theaters,regal movies
+www.riotgames.com|riot games
+www.rivals.com|rivals
+www.roblox.com|roblox
+www.rocketmortgage.com|rocket mortgage
+www.rockstargames.com|rockstar games
+www.royalcaribbean.com|royal caribbean
+www.rtings.com|rtings,r tings
+www.salesforce.com|salesforce
+www.schweser.com|schweser,kaplan schweser
+www.scientificamerican.com|scientific american
+www.seriouseats.com|serious eats
+www.shutterstock.com|shutterstock,shutter stock
+www.si.com|sports illustrated
+www.skillshare.com|skillshare,skill share
+www.skyscanner.com|skyscanner,sky scanner
+www.sling.com|sling,sling tv
+www.smithsonianmag.com|smithsonian magazine
+www.snopes.com|snopes
+www.sofi.com|sofi
+www.sparknotes.com|sparknotes,spark notes
+www.speedrun.com|speedrun com
+www.spirit.com|spirit airlines
+www.sports-reference.com|sports reference
+www.spotrac.com|spotrac
+www.ssa.gov|social security,ssa
+www.statefarm.com|state farm
+www.surveymonkey.com|surveymonkey,survey monkey
+www.symbolab.com|symbolab
+www.thegrint.com|grint
+www.theringer.com|ringer
+www.thesaurus.com|thesaurus,thesaurus com
+www.tipranks.com|tipranks,tip ranks
+www.tomshardware.com|toms hardware
+www.tradezella.com|tradezella,trade zella
+www.transunion.com|transunion,trans union
+www.tsa.gov|tsa
+ttp.cbp.dhs.gov|global entry
+www.turnitin.com|turnitin,turn it in
+www.typeform.com|typeform
+www.ufc.com|ufc
+www.united.com|united
+www.urbandictionary.com|urban dictionary
+www.usa.gov|usa gov
+www.va.gov|va gov
+www.varsitytutors.com|varsity tutors
+www.vice.com|vice com
+www.vox.com|vox
+www.w3schools.com|w3schools,w3 schools
+www.whitepages.com|whitepages
+www.whoop.com|whoop
+www.wikihow.com|wikihow,wiki how
+www.workday.com|workday
+www.wunderground.com|weather underground,wunderground
+www.wwe.com|wwe
+www.wyndhamhotels.com|wyndham
+www.ynab.com|ynab,you need a budget
+www.zelle.com|zelle
+www.zocdoc.com|zocdoc,zoc doc
+www.zotero.org|zotero
+zapier.com|zapier
+"""  # by hand
+for _line in MORE_SITES.strip().splitlines():
+    _page, _names = _line.split("|")
+    for _name in _names.split(","):
+        SITES.setdefault(_name, f"https://{_page}")
+
 
 # Sites Shannon can search: "Safari, search YouTube for golf swing tips".
 # Parts of a site that have their own address: "go to the Shorts tab on YouTube".

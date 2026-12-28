@@ -33,12 +33,15 @@ Anything Shannon doesn't recognize goes to Claude.
 ## Stocks and charts
 - "Let me see the daily on this", "what does this look like on the weekly", "the four hour", "go to the 30 second", "do the same for Apple", "same time frame on MCL", "go back to the last chart", "next chart", "full screen the chart"
 - How far back: "show me Nvidia over the last five years", "year to date", "show me this week", "zoom out to ten years", "go back to 2008" switches to candles that fit it
+- More than one: "a chart of Nvidia and Tesla", "a daily of Nvidia and a five minute of Tesla", "the daily and the five minute on MNQ", "a chart of Tesla and the news on it". "Put Nvidia on the one minute" works too, and "show me the chip stocks" pulls up the fund that holds them
 - "Compare Nvidia and AMD", or "compare it to the S&P" with a chart up, puts two charts side by side. "Pull up four charts: ES, NQ, crude and gold" gives each its own tab
 - About the one in front of you, or any other by name: "show me the options chain", "what's the P/E on this?", "pull up Nvidia's balance sheet", "who are the top holders?", "are insiders selling?", "what does this company do?", "when do they report?", "pull up the 10-K", "what's in SCHD?"
 - "Look this up on Finviz", "pull this up on StockTwits", "what does Reddit say about this?"
 - Buffer funds: "pull up the January power buffer", "First Trust's March fund", "what's the cap on PJAN?", "how much buffer does FJAN have left?", "pull this up on Innovator", "pull up the rate sheet"
 - "Let me know when MNQ hits 22,000", "alert me if Nvidia drops below 180", "tell me when it moves 50 points", "let me know if Tesla is up 5 percent". Said short works too: "when it hits nine fifty".
-  Shannon reads the price in the name of that chart's tab, so keep the chart open and your Mac awake. It's as fresh as TradingView's price is for you, and it's a heads-up, not a stop
+  Shannon reads the price in the name of that chart's tab, and Safari stops updating pages you can't see, so keep at least some of the chart in sight. A hidden one is brought up when you set the alert, and your screen stays on while the market's open, for up to eight hours. To watch two, put them in windows side by side
+  If a price stops moving while it trades, Shannon says so: within about a minute for futures and the busy names, and five for a quiet one
+  It's a heads-up, not a stop, and only as fresh as TradingView's price is for you. For a price you can't miss, use TradingView's own alert, which works with your Mac closed: click on the chart, then press the left Option key and A
 - "What alerts do I have?", "cancel the alert on Nvidia", "cancel my price alerts"
 - "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
 - "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"

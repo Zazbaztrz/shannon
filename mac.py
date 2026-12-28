@@ -30,7 +30,7 @@ SPEAKING = KEPT.get("SPEAKING")  # the voice reading aloud right now
 TIMERS = KEPT.get("TIMERS", [])  # (when it goes off, what it's for, the timer)
 PAUSED = KEPT.get("PAUSED", [])  # (seconds left, what it's for, how long it was set for)
 AWAKE = KEPT.get("AWAKE", {})  # {"pid": the Mac's own caffeinate, "until": when it stops, or None}
-MINE = KEPT.get("MINE", set())  # other caffeinates of Shannon's own, for a price it's watching
+ALSO_AWAKE = KEPT.get("ALSO_AWAKE", set())  # other caffeinates of Shannon's own, for a price it's watching
 TYPED = KEPT.get("TYPED", 0.0)  # when Shannon last typed for you, so "scratch that" can undo it
 DICTATING = KEPT.get("DICTATING", False)
 HOLDING = KEPT.get("HOLDING", False)  # True while you hold the talk key
@@ -1243,7 +1243,7 @@ def awake(what):
         return True
     if how == "off":
         was = let_it_sleep()
-        for_timers = {str(alarm.up.pid) for _, _, alarm in TIMERS if alarm.up} | {str(pid) for pid in MINE}
+        for_timers = {str(alarm.up.pid) for _, _, alarm in TIMERS if alarm.up} | {str(pid) for pid in ALSO_AWAKE}
         others = [pid for pid in subprocess.run(["pgrep", "-x", "caffeinate"], capture_output=True, text=True).stdout.split() if pid not in for_timers]
         done = "Okay, your Mac can sleep again." if was else "I wasn't keeping it awake."
         tell(done + (" A caffeinate command in Terminal still is, though. Press Control-C in that window to stop it." if others else "" if was else " It goes to sleep like it normally does."), 7 if others else None)

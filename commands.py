@@ -298,6 +298,7 @@ def read_chart(text, guess=True):
     if re.search(r"\bzoom (?:in|out)\b", text, re.I):
         return [], None, ["zoom"]  # not Zoom's chart
     text = re.sub(r"[\"“”?!]", " ", text)
+    plainly = re.search(r"\b(?:charts?|graphs?) (?:of|for) (AI|ET|ON|PM)[\s.!]*$", text)  # said this way they're stocks: C3.ai, Energy Transfer, ON Semi and Philip Morris
     said = f" {norm(text)} "
     timely = next((name for name in TIMELY if f" {name} " in said), None)
     if timely:
@@ -332,7 +333,7 @@ def read_chart(text, guess=True):
         if named or len(re.findall(r"[A-Z]", letters[1])) > 2:
             return [named] if named else [], frame and interval(frame), [] if named else norm(letters[1]).split()
     if not found:
-        found = [(text.index(t), TICKERS.get(t, t)) for t in re.findall(r"\b[A-Z]{1,5}\b", text) if t not in NOT_TICKERS and (t in TICKERS or t not in companies.ACRONYMS)]
+        found = [(text.index(t), TICKERS.get(t, t)) for t in re.findall(r"\b[A-Z]{1,5}\b", text) if (t not in NOT_TICKERS or plainly and t == plainly[1]) and (t in TICKERS or t not in companies.ACRONYMS)]
         plain = " ".join(w for w in plain.split() if w.upper() not in {t for t in re.findall(r"\b[A-Z]{1,5}\b", text)} or w.upper() in NOT_TICKERS)
     extra = [w for w in plain.split() if w not in CHART_WORDS and w != "|"]
     if not found and len(extra) == 1 and len(extra[0]) >= 3 and extra[0].upper() in TICKERS and extra[0] not in ALSO_A_WORD:  # "nvda"
@@ -373,7 +374,7 @@ PULL_IT_UP = re.compile(r"^(?P<n>.{3,70}?)[\s,.!?]+(?:(?:can you|could you|pleas
 
 
 SHOWS = re.compile(rf"^{LOOKING}[\s,]+(?P<n>.*\b(?:charts?|graphs?)\b.*)$|^(?:what|how)(?:'s| does| do| is)? (?P<n2>.*\b(?:chart|graph)\b.*?) (?:look(?:s|ing)?(?: like)?|doing)(?: (?:today|now|right now|on .+))?$|^(?:type|put|enter|plug|throw|search)(?: in| up)? (?P<n3>.+?) (?:into|in|on|onto) (?:the |my )?(?:tradingview|charts?)$|^(?:put|throw|load|get|have) (?:the |a |up )?(?P<n4>.+\b(?:chart|graph)) up$", re.I)
-THE_STOCK = re.compile(r"^(?:(?:let me|can i|i (?:want|need|wanna)(?: to)?|i'd like to) (?:see|look at|check|get)|(?:show|give|get)(?: me)?|check(?: out)?|look at) (?P<n>.{2,60}?)(?:[’']s)? (?:stock|shares|ticker)(?: (?:now|please|for me|real quick))?$", re.I)  # "show me Hoka's stock"
+THE_STOCK = re.compile(r"^(?:(?:let me|can i|i (?:want|need|wanna)(?: to)?|i'd like to) (?:see|look at|check|get)|(?:show|give|get)(?: me)?|(?:pull|bring)(?: me)? up|check(?: out)?|look at) (?P<n>.{2,60}?)(?:[’']s)? (?:stock|shares|ticker)(?: (?:now|please|for me|real quick))?$", re.I)  # "show me Hoka's stock"
 ON_THAT_FRAME = re.compile(rf"^(?:what|how)(?:'s| does| do| is| are|s)? (?P<n>.{{2,60}}?) (?:look(?:s|ing)?(?: like)?|doing|trading) on (?:the|a) (?P<f>{A_FRAME})(?: (?:chart|time ?frame|candles?))?$", re.I)  # "what does Dutch Bros look like on the daily"
 SOUNDS_LIKE_CHART = re.compile(r"^(?:a |the )?(?:start|chard|char|chart|cart|shard|sharp) (?:of|for|on) (?P<n>(?!(?:the|a|my|our|this|that|it)\b).+)$", re.I)  # "start of JP Morgan"
 SHORT_FRAME = r"(?:1|2|3|5|10|15|30|45|one|two|three|five|ten|fifteen|thirty|forty[\s\-]five)"
@@ -450,6 +451,17 @@ def company_name(text):
     return text, frame and interval(frame)
 
 
+def each_company(names):
+    """The symbol of each one, keeping "Bath and Body Works" whole. None for a name that isn't a company."""
+    found, at = [], 0
+    while at < len(names):
+        both = norm(" and ".join(names[at : at + 2])) if at + 1 < len(names) else ""
+        together = both and (SYMBOLS.get(both) or (companies.look_up(both) or companies.Known(None, "")).symbol)
+        found.append(together or one_market(names[at]) or None)
+        at += 2 if together else 1
+    return found
+
+
 def company_chart(text, strict=False, usual=None):
     """Charts by what a company makes, who runs it, or what it's called: "the maker of the iPhone", "Taco Bell", "Nike and Adidas"."""
     name, frame = company_name(text)
@@ -459,9 +471,8 @@ def company_chart(text, strict=False, usual=None):
         return None
     found = companies.look_up(plain, strict)
     if not found and not strict:
-        parts = [part for part in AND_ALSO.split(name) if part.strip()]
-        each = [(SYMBOLS.get(norm(part)) or (companies.look_up(norm(part)) or companies.Known(None, "")).symbol) for part in parts]
-        return open_charts(list(dict.fromkeys(each)), frame) if 2 <= len(parts) <= 4 and all(each) else None
+        each = each_company([part.strip() for part in AND_ALSO.split(name) if part.strip()])
+        return open_charts(list(dict.fromkeys(each)), frame) if 2 <= len(each) <= 4 and all(each) else None
     if not found:
         return None
     HOW["exactly"] = True
@@ -650,6 +661,8 @@ def on_the_chart(text):
         if plug:  # "switch it to coin", "now hood"
             return open_charts([plug], LAST.get("frame"))
         known = (plainly or maybe) and not re.match(r"(?:my|our|his|her|their) ", rest, re.I) and company_chart(rest, strict=norm(rest) not in companies.MADE_BY, usual=LAST.get("frame"))
+        if not known and (plainly or re.match(r"now|next|try", match["o"], re.I)) and rest[:1].isupper() and simple_name(rest) in SITES and not app_named(rest):  # "what about United?", "now DocuSign"
+            known = open_charts([one_market(rest)], LAST.get("frame")) if not a_page(rest) else company_chart(rest) if norm(rest) in companies.NO_STOCK else None  # there's no stock for Stripe
         if not known and plainly and rest[:1].isupper():  # "what about Calloway?"
             known = company_by_sound(rest, 0.93, LAST.get("frame"))
         if known:
@@ -660,6 +673,26 @@ def on_the_chart(text):
 
 
 FUTURES_OF = re.compile(rf"^(?:{LOOKING}|(?:how|what|where)(?:'s|s| is| are)?)[\s,]+(?:the |a |an |some )?(?P<n>\S.{{0,30}}? futures?)(?: contracts?)?(?: (?:at|doing|looking|trading(?: at)?|up|down))?(?: (?:for me|please|real quick|today|now|right now|this morning|tonight|overnight))*$", re.I)
+
+
+def market_group(text):
+    """"Show me the chip stocks", "pull up some defense names": the fund that holds them."""
+    match = re.fullmatch(rf"(?:{LOOKING})\s+(?:(?:the|some|all the|all of the|those|a few)\s+)*(?P<n>[a-z][\w' \-]{{1,28}}?) (?:stocks|names|companies|etfs?|sector)(?: (?:for me|please|today|right now|now))*", text, re.I)
+    kind = match and norm(match["n"])
+    symbol = kind and next((companies.BY_THEME[name] for name in (f"{kind} stocks", f"{kind} etf", kind) if name in companies.BY_THEME), None)
+    return open_charts([symbol], None) if symbol else None
+
+
+def put_it_on(text):
+    """"Put Nvidia on the one minute" and "throw Tesla on the daily" ask for the same as "pull up"."""
+    match = re.fullmatch(rf"(?i:put|throw|stick|get|set) (?P<n>(?!(?i:it|that|this|them|me|us|you|him|her|an?|my|our|your) )[\w&'.,\- ]{{2,60}}?) on (?P<f>(?i:(?:the |an? ){A_FRAME}))(?i: (?:charts?|candles?|time ?frame))?", text)
+    if not match:
+        return None
+    frame = interval(FRAME.search(match["f"]))
+    symbols, other, extra = read_chart(match["n"], guess=False)
+    if extra or other or not symbols:
+        symbols = each_company([part.strip() for part in AND_ALSO.split(match["n"]) if part.strip()]) if match["n"][:1].isupper() else []
+    return open_charts(symbols, frame) if symbols and all(symbols) else None
 
 
 def market_view(text):
@@ -901,7 +934,10 @@ def chart(rest, asked):
         return open_charts(symbols, frame)  # "the hourly yon gold futures chart"
     if not symbols and len(extra) <= 1 and (asked or named) and not HOW_IT_LOOKS.search(rest) and not PERSONAL.search(rest) and not re.search(r"\b(?:in|to|into|on|for) (?:the|this|that|our|a) (?!tradingview|chart|screen)\w+$", rest, re.I):
         # Just "pull up a chart", or a name it didn't catch: open TradingView, then say the name.
-        return open_charts([], frame)  # just "pull up a chart"
+        if extra:
+            called = next((word for word in re.findall(r"[\w'&.\-]+", rest) if norm(word) == extra[0]), extra[0])
+            NOTES[CHART_PAGE] = f"I don't know a stock called {called.strip('.')}. Say the name again, or its ticker."
+        return open_charts([], frame)
     if named and symbols:
         return open_charts(symbols, frame)
     return None
@@ -1440,6 +1476,7 @@ def fix_words(text):
     text = re.sub(r"^Was (?=(?:[A-Z][\w&]*\s){1,3}worth(?: compared| right now| today|\W*$))", "What's ", text)
     text = re.sub(r"\b((?:show|give|get) me|pull up|bring up|open(?: up)?|let me see) (?:your|yet|you're|her) (chart|graph) (of|for)\b", r"\1 a \2 \3", text, flags=re.I)  # "a" is a short word
     text = re.sub(r"\bC ?(?:&|and|N) ?B[.,]? see\b", "CNBC", text, flags=re.I)
+    text = re.sub(r"\bUS Bank\b", "U.S. Bank", text)  # not a bank for us
     for heard, meant in FIXES:
         text = heard.sub(meant, text)
     return lessons.put_right(spelled_your_way(text))
@@ -1775,7 +1812,7 @@ def click_on(text):
             return "click", ("", number, kind)
         return None
     match = CLICK_ON.match(text)
-    if match and AND_ALSO.search(match["t"]):
+    if match and AND_THEN.search(match["t"]):
         return None  # "click submit and tell me if I got it right"
     if match and not (NOT_A_THING if CAN_CONTROL else NOT_A_LINK).search(re.sub(ON_PAGE + "$", "", match["t"], flags=re.I)):
         said = re.sub(r"\s+(?:one|link|video|result)$", "", re.sub(ON_PAGE + "$", "", match["t"], flags=re.I), flags=re.I) if len(match["t"].split()) > 2 and not re.search(r"\bofficial (?:music )?video$", match["t"], re.I) else match["t"]
@@ -1783,7 +1820,7 @@ def click_on(text):
     return None
 
 
-AND_ALSO = re.compile(r"(?<!\bsave )\band (?:then |also )?(?:go (?:to|back)|tell|ask|scroll|click|press|type|take|pull up|search|read|show|explain|play|wait|let|give|see|check|open|refresh|copy|paste|send|close|switch|minimi[sz]e|zoom)\b", re.I)
+AND_THEN = re.compile(r"(?<!\bsave )\band (?:then |also )?(?:go (?:to|back)|tell|ask|scroll|click|press|type|take|pull up|search|read|show|explain|play|wait|let|give|see|check|open|refresh|copy|paste|send|close|switch|minimi[sz]e|zoom)\b", re.I)
 
 SHOW_ME = re.compile(rf"^(?:show|give|get|find)(?: me| us)?\b{GAP}|^(?:let me|i want to|i wanna|can i) see\b{GAP}", re.I)
 
@@ -2094,6 +2131,16 @@ def chart_by_name(name):
     return ("url", chart_url(symbol, None)) if symbol and (chart or called.isupper() or stocks.shares(symbol)) else None
 
 
+def a_page(name):
+    """True for YouTube, Gmail, ESPN and Slack, which belong to a company with another name: "a chart of Nvidia and YouTube" is a chart and a page. Not for Tesla, Google, or Taco Bell."""
+    symbol, plain = one_market(name), simple_name(name)
+    if not symbol:
+        return True
+    company, in_one = norm(companies.name_of(symbol) or "").split(), plain.replace(" ", "")
+    its_own = plain in SYMBOLS and plain != "instagram" or in_one == "fanduel" or in_one.upper() == symbol.split(":")[-1] or company and (set(plain.split()) <= set(company) or in_one.startswith(company[0]) or "".join(company).startswith(in_one))
+    return (plain in SITES or plain in APPS) and not its_own and not shopping.KNOWN.get(shopping.squeeze(plain))
+
+
 def ran_on(name, app_first):
     """["TradingView", "Gmail"] for "TradingView Gmail". None when it's one name, or something else."""
     said = name.split()
@@ -2121,29 +2168,88 @@ def several(text):
     charts = compared(text, bool(controls.CLAUDE_APP.search(controls.FRONT["app"])))
     if charts:  # "pull up Apple and Nvidia"
         return charts
-    names = [re.sub(rf"^(?:(?:also|then|both)\s+)*(?:{OPENING}\s+)?", "", name.strip(), flags=re.I) for name in re.split(r"\s*,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and then|and also|and|then|plus|&)\s+", match["names"], flags=re.I)]
-    found, at, app_first = [], 0, bool(re.match(r"(?:open|launch|start|fire|boot|load|get|set)", text.lower()))
+    said = [re.sub(r"^(?:(?:also|then|both)\s+)+", "", name.strip(), flags=re.I) for name in re.split(r"\s*,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and then|and also|and|then|plus|&)\s+", match["names"], flags=re.I)]
+    names = [re.sub(rf"^{OPENING}\s+", "", name, flags=re.I) for name in said]
+    verbs = {name for name, before in zip(names, said) if name != before}  # the ones with an "open" or a "go to" of their own
+    if len(names) > 1 and not verbs and re.search(r"(?<!['’]s) (?:stocks?|shares|charts?|graphs?)$", names[-1], re.I) and not re.match(r"(?:the|my|an?)\b", names[-1], re.I) and not any(a_page(name) for name in names[:-1]):
+        return None  # "Nike and Adidas stock" is two charts
+    found, at, app_first, charting = [], 0, bool(re.match(r"(?:open|launch|start|fire|boot|load|get|set)", text.lower())), False
     if len(names) > 1:  # "TradingView Gmail and Google Calendar", without its comma
         names = [part for name in names for part in (ran_on(name, app_first) or [name])]
     while at < len(names):
         pair = opens(" and ".join(names[at : at + 2]), app_first) if at + 1 < len(names) else None  # "Target and Barnes and Noble"
-        one_of_them = pair or opens(names[at], app_first) or len(names) > 1 and chart_by_name(names[at])
+        name = " and ".join(names[at : at + 2]) if pair else names[at]
+        a_chart = re.match(r"(?:(?:an?|the|my) )?(?:chart|graph)s? (?:of|for) |.+ (?:chart|graph)$", name, re.I)
+        charting = name not in verbs and (charting or bool(a_chart))
+        on_there = ("url", CHART_PAGE) in found and simple_name(name) not in SITES  # Tesla, in "open TradingView and Tesla". Amazon is somewhere else to go
+        symbol = (charting or on_there) and not a_chart and not re.match(r"(?:an?|the|my) ", name, re.I) and not a_page(name) and one_market(name)  # and in "a chart of Nvidia and Tesla"
+        one_of_them = symbol and ("url", chart_url(symbol, None)) or pair or opens(names[at], app_first) or len(names) > 1 and chart_by_name(names[at])
         if not one_of_them and found and re.match(r"my \w", names[at], re.I):  # "...and my sales dashboard"
             one_of_them = one(f"open {names[at]}") or something_of_yours(f"open {names[at]}")
         if not one_of_them:
             return None
         found.append(one_of_them)
         at += 2 if pair else 1
+    if any(str(step[1]).startswith(CHART_PAGE + "?") for step in found):  # the chart is on TradingView
+        found = [step for step in found if step != ("url", CHART_PAGE)]
     if any(step[0] == "url" for step in found):  # "open Safari and go to YouTube"
         found = [step for step in found if step != ("app", "Safari")]
     if len(found) == 1:
         return found[0]
-    if sum(str(step[1]).startswith(CHART_PAGE) for step in found) >= 2:
-        return None  # those get a tab each
-    return ("steps", found) if 2 <= len(found) <= 6 and len(set(found)) == len(found) else None
+    charts = [step[1] for step in found if str(step[1]).startswith(CHART_PAGE)]
+    if len(charts) == len(found):
+        return ("two windows" if on_charts() and len(charts) == 2 else "urls", charts) if len(set(charts)) == len(charts) <= 6 else None
+    if not 2 <= len(found) <= 6 or len(set(found)) < len(found):
+        return None
+    together = [("urls", charts) if step[1] in charts[:1] else step for step in found if step[1] not in charts[1:]] if len(charts) > 1 else found
+    return "steps", together
 
 
 AND_NOW = re.compile(r"(?:then )?(?:(?:set|start) (?:a|an|another|the|my) (?:[\w\-]+ ){0,4}?(?:timer|alarm)|pull up|open (?:my |the )?(?!garage|door|windows?|mail|letter|box|present|package|store|shop|gate)|play |pause|mute|go to (?:youtube|google|gmail|tradingview|amazon))\b", re.I)  # after a reminder, these are for now
+
+
+def each_on_its_own(text):
+    """"A daily chart of Nvidia and a five minute of Tesla", "Nvidia on the daily and Tesla on the five minute"."""
+    match = re.match(rf"^(?:{OPENING}|{stocks.SHOW}|chart|{LOOKING})\s+(?P<r>.+)$", tidy(POLITE.sub("", BY_NAME.sub("", text))), re.I) if len(FRAME.findall(text)) > 1 else None
+    each = []
+    for part in re.split(r",? and (?:then |also )?|, ", match["r"]) if match else []:
+        name, frame = company_name(re.sub(r" (?:on|with|at) (?:the |an? )?(?=\S+(?: \S+)?$)", " ", part) if FRAME.search(part) and part.rstrip().endswith(FRAME.search(part)[0]) else part)
+        symbol = frame and one_market(name)
+        if not symbol:
+            return None
+        each.append((symbol, frame))
+    return ("urls", [chart_url(symbol, frame) for symbol, frame in each[:4]]) if len({frame for _, frame in each}) > 1 else None
+
+
+THE_FRAME = rf"(?:(?:the|an?) )?(?:{A_FRAME}|{SHORT_FRAME})"
+SOME_FRAMES = rf"(?:both )?{THE_FRAME}(?:(?:, and |,? and |, ){THE_FRAME})+(?: (?:charts?|graphs?|candles?|time ?frames?|views?))?"
+ON_SOME_FRAMES = re.compile(rf"^(?:{OPENING}|{stocks.SHOW}|{LOOKING})\s+(?:(?P<fs>{SOME_FRAMES})(?: (?:of|on|for) (?P<n>\S.{{0,40}}))?|(?P<n2>\S.{{0,40}}?)(?: (?:charts?|graphs?))?,? on (?P<fs2>{SOME_FRAMES}))$", re.I)
+
+
+def on_each_frame(text):
+    """"The daily and the five minute on MNQ", "Tesla on the 5, the 15 and the hourly": the same market more than once. With a chart in front you needn't say which."""
+    match = ON_SOME_FRAMES.match(tidy(POLITE.sub("", BY_NAME.sub("", text))))
+    if not match:
+        return None
+    called = match["n"] or match["n2"]
+    symbol = one_market(company_name(called)[0]) if called else stocks.in_front(controls.FRONT)
+    said = [(FRAME.search(part), re.search(rf"\b{SHORT_FRAME}\b", part, re.I)) for part in re.split(r",? and |, ", match["fs"] or match["fs2"])]
+    frames = [interval(whole) if whole else str(int(controls.number(short[0].replace("-", " ")))) for whole, short in said]
+    return ("urls", [chart_url(symbol, frame) for frame in dict.fromkeys(frames)][:4]) if symbol and len(set(frames)) > 1 and (called or any(whole for whole, _ in said)) else None
+
+
+def chart_and_more(text):
+    """"Pull up a chart of Tesla and the news on it", "...and its earnings", "...and show me the option chain": the chart, and that page for the same stock."""
+    text = tidy(POLITE.sub("", BY_NAME.sub("", text)))
+    if len(text.split()) > 20:
+        return None
+    for join in re.finditer(r"(?:,? and(?: then| also)?|,? then|, | along with| plus| with) (?=\S)", text):
+        left, right = text[: join.start()], re.sub(rf"^(?:(?:also|then|please) )*(?:(?:{stocks.SHOW}|search(?: for| up)?|look (?:up|for|at)|google|find)(?: me)? )?", "", text[join.end() :], flags=re.I)
+        if stocks.and_its(f"and {right}", {"page": CHART_PAGE + "?symbol=NVDA"}):  # the news, earnings, options: something a stock has
+            chart = one(left)
+            page = chart and chart[0] == "url" and str(chart[1]).startswith(CHART_PAGE + "?") and stocks.and_its(f"and {right}", {"page": chart[1]})
+            return ("steps", [chart, page]) if page else None
+    return None
 
 
 def something_of_yours(part):
@@ -2260,6 +2366,8 @@ def steps(text):
         if first[0] == second[0] == "url" and (first[1] in SITES.values() or first[1] == CHART_PAGE) and urlparse(first[1]).netloc == urlparse(second[1]).netloc:
             return False  # "on TradingView, pull up a chart of MCL" is one thing
         if first[0] == second[0] == "url":
+            if str(first[1]).startswith(CHART_PAGE) and re.match(r"(?:play|put on|listen to|watch) ", right, re.I):
+                return True  # "pull up a chart of Tesla and play some jazz"
             hosts = [urlparse(page[1]).netloc for page in (first, second)]
             if re.match(r"(?:(?:yeah|yes|and|but|maybe|preferably|please|thanks|thank you)[\s,.]+)*(?:i'm|i am|i'd|i want|i need|i would|how about|what about)\b", right, re.I):
                 return False  # "I'm hungry for pizza. How about Domino's?" isn't two errands
@@ -2533,7 +2641,7 @@ def its_own_name(name, symbol):
     return name.replace(" ", "") in called.replace(" ", "") or any(len(word) > 3 and word in called.split() for word in name.split())
 
 
-ONLY_A_STOCK = {"d wave", "dwave", "super micro", "supermicro", "lam research", "taiwan semi", "taiwan semiconductor", "applied digital", "applied materials", "intel", "oracle", "texas instruments", "micron technology", "morgan stanley", "general electric", "lockheed martin", "lockheed", "archer aviation", "joby", "rocket lab", "arista", "first solar", "enphase"}  # nobody pulls these up for anything else
+ONLY_A_STOCK = {"sofi", "citi", "roblox", "salesforce", "workday", "equifax", "hilton", "royal caribbean", "american express", "amex", "d wave", "dwave", "super micro", "supermicro", "lam research", "taiwan semi", "taiwan semiconductor", "applied digital", "applied materials", "intel", "oracle", "texas instruments", "micron technology", "morgan stanley", "general electric", "lockheed martin", "lockheed", "archer aviation", "joby", "rocket lab", "arista", "first solar", "enphase"}  # nobody pulls these up for anything else
 
 
 def a_company(text):
@@ -2550,7 +2658,8 @@ def a_company(text):
     plain, symbol = re.sub(r"[\s\-]+", " ", norm(name)), one_market(name)
     if plain in ONLY_A_STOCK and symbol:
         return open_charts([symbol], None)
-    if simple_name(name) in SITES or simple_name(text[match.start("n") :]) in SITES or norm(name) in COULD_BE_A_WORD or simple_name(name) in installed_apps() or shopping.KNOWN.get(shopping.squeeze(name)) or any(shopping.everyday(word) or word in lessons.PLAIN_WORDS for word in norm(name).split()):
+    looking = symbol and simple_name(name) in SITES and (on_charts() or re.match(r"(?:.* )?(?:look at|check out) ", text, re.I)) and not a_page(name)  # "take a look at DocuSign", with a website of its own
+    if not looking and (simple_name(name) in SITES or simple_name(text[match.start("n") :]) in SITES or norm(name) in COULD_BE_A_WORD) or simple_name(name) in installed_apps() or shopping.KNOWN.get(shopping.squeeze(name)) or any(shopping.everyday(word) or word in lessons.PLAIN_WORDS for word in norm(name).split()):
         return None
     return open_charts([symbol], None) if symbol and stocks.shares(symbol) and its_own_name(name, symbol) else None
 
@@ -2581,7 +2690,7 @@ def exactly(text):
     placed = CAN_CONTROL and CAN_CLOSE and tabs_to_close(text)
     if placed:
         return placed, False
-    return CAN_CONTROL and (corrected(text) or everyday.later(text) or several(text) or with_the_picture(steps(text))) or one(text) or None, False
+    return CAN_CONTROL and (corrected(text) or everyday.later(text) or each_on_its_own(text) or on_each_frame(text) or chart_and_more(text) or several(text) or with_the_picture(steps(text))) or one(text) or None, False
 
 
 MARKET_TALK = re.compile(r"\b(?:points?|ticks?|contracts?|expires?|expiring|expiration|margins?|roll(?:s|over)?|stops?|trading at|(?:open(?:ed)?|close[ds]?) at|worth|reports?|reporting|earnings|market cap|short interest|float|(?:short interest|news|volume|alert|chart|high|low) (?:on|of|for)|doing|at right now)\b", re.I)
@@ -2670,6 +2779,7 @@ def parse(text):
     WORKED_OUT.clear()
     MEANT_IT.clear()
     EXACT_TAB = GUESSED = False
+    NOTES.pop(CHART_PAGE, None)
     raw = BY_NAME.sub("", text)
     text = re.sub(r"(?<=\w)[\s,]+please and thank you[\s.!]*$", "", text.replace("\u2019", "'"), flags=re.I)
     manners = CAN_CONTROL and good_manners(text)
@@ -2720,7 +2830,8 @@ def parse(text):
 
 COULD_BE_A_WORD = set(  # said alone, these could mean something else
     """apartments apple athletic atlantic booking canvas dell delta dicks fred futures gemini genius guardian handshake indeed innovator kayak masters medium meetup nitrogen notion orion peacock pandora sec target threads ups verge watchlist
-    watchlists wired x axios altruist realtor premium cash app home games preview keynote finder books podcasts contacts clock numbers pages journal chess freeform chase unity shell phone uber lyft""".split()) | {"the fed", "first trust", "right capital", "e money", "blue sky", "cash app", "find my", "the masters"}
+    watchlists wired x axios altruist realtor premium cash app home games preview keynote finder books podcasts contacts clock numbers pages journal chess freeform chase unity shell phone uber lyft
+    kick sling pluto regal kindle economist fortune guardian ringer connections thesaurus discover ally breeze sleeper underdog rivals united polygon stripe azure gusto copilot lovable suno kraken binance whoop achievable greyhound avis medicare workday""".split()) | {"the fed", "first trust", "right capital", "e money", "blue sky", "cash app", "find my", "the masters"}
 
 
 def just_a_name(text):
@@ -3532,7 +3643,7 @@ PUBLIC = [re.compile(ask, re.I) for ask in (  # "is Chick-fil-A publicly traded?
     r"(?:can|could) (?:i|you|we|people|someone|anyone) (?:buy|own|trade) (?P<n>.+?) (?:stock|shares)(?: yet| now)?",
     r"(?:is|are) there (?:a |any )?(?:stock|shares|ticker) (?:for|of|in) (?P<n>.+)",
 )]
-WHICH_ONE = re.compile(  # "what company is CALY?" The ticker has to be in capitals
+WHOSE_TICKER = re.compile(  # "what company is CALY?" The ticker has to be in capitals
     rf"(?i:(?:what|which)(?: is|'s)? (?:the )?{A_STOCK}(?: symbol)? (?:is |has the (?:ticker|symbol) |called |named |with the (?:ticker|symbol) )?)(?P<s>[A-Z][A-Z.]{{0,5}})|"
     rf"(?i:what(?:'s| is) (?:the )?)(?P<s2>[A-Z]{{3,5}})(?i: (?:the )?{A_STOCK})|(?i:what (?:does|is) (?:the )?(?:ticker|symbol) )(?P<s3>[A-Z.]{{1,6}})(?i:(?: (?:stand for|mean))?)")
 
@@ -3542,7 +3653,7 @@ def company_fact(text):
     said = tidy(POLITE.sub("", BY_NAME.sub("", text.strip()))).rstrip("?. ").replace("’", "'")
     if len(said.split()) > 14:
         return None
-    which = WHICH_ONE.fullmatch(said)
+    which = WHOSE_TICKER.fullmatch(said)
     if which:
         symbol = which["s"] or which["s2"] or which["s3"]
         name = companies.name_of(symbol)
@@ -3795,7 +3906,7 @@ def read_command(text):
         return pointed
     if CAN_CONTROL and in_claude and pointed is False:
         return None  # said to Claude, "look that up" is for Claude
-    found = CAN_CONTROL and (some_artist(text) or right_now.on_tv(text) or not in_claude and right_now.in_the_news(own_words(said)) or more_about_charts(text) or on_this(text) or stocks.about(text, controls.FRONT, one_market, in_claude and not by_name) or on_the_chart(said) or on_the_chart(text)) or market_view(text)
+    found = CAN_CONTROL and (put_it_on(text) or not in_claude and market_group(own_words(said)) or some_artist(text) or right_now.on_tv(text) or not in_claude and right_now.in_the_news(own_words(said)) or more_about_charts(text) or on_this(text) or stocks.about(text, controls.FRONT, one_market, in_claude and not by_name) or on_the_chart(said) or on_the_chart(text)) or market_view(text)
     if found:
         return found
     if CAN_CONTROL:
@@ -3826,7 +3937,8 @@ def read_command(text):
         if re.search(r"\b(?:scores?|news|prices?|odds|schedule|standings|stats|recipes?|reviews?|weather|forecast|results?|rankings?|hours|menu|jobs|tickets?|article|story|videos?|latest|highlights)\b", what_for["w"], re.I):
             return "url", google(f"{what_for['w']} {what_for['s']}")  # "pull up ESPN for the Clemson score"
         return "url", SITES[simple_name(what_for["s"])]  # "pull up Volland for SPX"
-    if exact and {norm(exact["n"]), simple_name(exact["n"])} & SITES.keys() and not (on_charts() and one_market(exact["n"])):  # a name Shannon has, before it starts to guess: "go to Epic Games"
+    its_chart = exact and simple_name(exact["n"]) in ONLY_A_STOCK and re.match(r"(?:pull|bring|put|throw)\b", exact["v"], re.I)  # "pull up SoFi". "Go to SoFi" is the website
+    if exact and {norm(exact["n"]), simple_name(exact["n"])} & SITES.keys() and not its_chart and not (on_charts() and one_market(exact["n"])):  # a name Shannon has, before it starts to guess: "go to Epic Games"
         found = named_thing(exact["n"], opening=bool(re.match(r"(?:open|launch|switch)", text, re.I)), going=bool(re.search(r"\bto$", exact["v"], re.I)))
         if found:
             return found

@@ -199,7 +199,7 @@ for text in ("Buy one MNQ", "Sell my position", "Go long here", "Cancel my order
     check(f"{text} (in Claude)", ask(text, "", "", "com.anthropic.claudefordesktop"), None)
 for text in ("Sell half", "Put a stop to this", "Take me out", "Cancel the order", "Cancel my order from Amazon", "Add two contracts", "Short answer please", "Sell my car", "Long story short"):  # away from a chart, those could be anything
     check(f"{text} (on the news)", ask(text, "https://www.cnbc.com/", ""), None)
-check("Pull up FAFSA", ask("Pull up FAFSA", "https://www.cnbc.com/", ""), ("url", "https://www.google.com/search?q=FAFSA"))
+check("Pull up FAFSA", ask("Pull up FAFSA", "https://www.cnbc.com/", ""), ("url", "https://studentaid.gov/h/apply-for-aid/fafsa"))
 
 # ---------------------------------------------------------------- what goes along to Claude
 FRONT = {"page": CHART + "?symbol=NVDA", "title": "NVDA 187.5 \u25b2 +1% x"}

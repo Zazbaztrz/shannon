@@ -288,15 +288,22 @@ def looks(hear, name, cores):
         return heard, "" if heard else "it doesn't say, so \u201cstop\u201d won't pause anything outside a video page"
 
     def prices():
-        """Whether a price can be read off a chart's tab, for "let me know when MNQ hits 22,000", and whether it keeps moving when the tab is behind another one. Only how many: not which charts, and not the prices."""
+        """Whether a price can be read off a chart's tab, for "let me know when MNQ hits 22,000", and whether it keeps moving when you can't see the chart. Only how many: not which charts, and not the prices."""
         charts = [one for one in safari.read_tabs(quietly=True) or [] if "tradingview.com/chart" in one["address"]] if pid else []
         if not charts:
             return None, "no chart open"
         before = price_watch.on_the_tabs(charts)
-        time.sleep(4)
-        moved = {name for name, price in price_watch.on_the_tabs(safari.read_tabs(quietly=True)).items() if name in before and price != before[name]}
-        behind = moved & set(price_watch.on_the_tabs([one for one in charts if not one["current"]]))
-        return bool(before), f"{len(before)} of {len(charts)} charts, {len(moved)} moved in 4 seconds, {len(behind)} of those behind another tab" if before else "there's no price in the tab's name"
+        if not before:
+            return False, "there's no price in the tab's name"
+        showing, last, moved = {name for one in charts if safari.in_sight(one) for name in price_watch.on_the_tabs([one])}, dict(before), set()
+        for _ in range(6):
+            time.sleep(1.5)
+            now = price_watch.on_the_tabs(safari.read_tabs(quietly=True))
+            moved |= {name for name, price in now.items() if name in last and price != last[name]}
+            last.update(now)
+        hidden = set(before) - showing
+        still = " The market's open, so a chart that doesn't move has been stopped." if price_watch.trading() and len(moved) < len(before) else ""
+        return True, f"{len(before)} of {len(charts)} charts. In sight: {len(showing)}, and {len(moved & showing)} moved in 9 seconds. Hidden: {len(hidden)}, and {len(moved & hidden)} moved.{still}"
 
     def finds_files():
         """Whether Spotlight can find a file by the words in its name. It looks for one that has to be here: its own."""
