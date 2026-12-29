@@ -173,6 +173,15 @@ check("or when it's a browser, where the page can change", did, ["turn the volum
 scripts.remember(every=[{"days": "moment", "at": OPEN("Zoom"), "does": "turn the volume up", "done": 5}, {"days": [0], "at": "9:15", "does": "pull up MNQ", "done": 0}])
 check("it wrote down when", routines.saved()[0]["done"] > 0 and routines.saved()[1]["done"] == 0)
 
+# the self-check says whether it can notice things on this Mac, and never which apps are open
+import checkup
+
+before, moments.asked_of = moments.asked_of, lambda *command: {"ps": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder\n/System/Applications/Notes.app/Contents/MacOS/Notes\n", "pmset": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t81%; charging\n", "lsappinfo": "ASN:0x0-0x5f05f:"}[command[0]]
+check("everything can be noticed", checkup.noticing(), (True, "2 apps, the one in front, and a battery at 81% that's plugged in"))
+moments.asked_of = lambda *command: ""
+check("nothing can", checkup.noticing()[0], False)
+moments.asked_of = before
+
 import hands
 
 check("Claude can't set one up", "every" in hands.MAY_DO, False)

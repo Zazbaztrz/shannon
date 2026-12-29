@@ -62,6 +62,9 @@ for said, query in {
     check(f"{said}  (on YouTube)", got == ("url", f"https://www.youtube.com/results?search_query={query}"), got)
 for said, where in {"OpenASBN": "espn.com", "Opendell": "dell.com", "Boot after pay": "afterpay.com", "voter threads": "threads.", "Goed after pay.": "afterpay.com", "Goo to Reddit": "reddit.com", "Open NB, see news.": "nbcnews.com", "Take me to Superbase.": "supabase.com", "Go to Jiffy!": "giphy.com", "Go to TradeZa": "tradezella.com", "Take me to Am. See movies.": "amctheatres.com", "Open best by": "bestbuy.com", "Open Barstool Sports": "barstoolsports.com", "Go to Khan Academy": "khanacademy.org", "Open Klarna": "klarna.com", "Go to Progressive": "progressive.com", "Open the Progressive website": "progressive.com", "Pull up the Motley Fool website": "fool.com", "Put on ESPN": "espn.com"}.items():
     check(f"{said}  (its own site)", where in str(commands.parse(commands.fix_words(said))), commands.parse(commands.fix_words(said)))
+for heard, said in {"Search YouTube before dude perfect": "Search YouTube for Dude Perfect", "Search you too for putting drills": "Search YouTube for putting drills", "Search Google four golf gloves": "Search Google for golf gloves", "Search YouTube for me Kevin": "Search YouTube for Meet Kevin", "Search YouTube for Fyship.": "Search YouTube for Fireship", "Play the latest DM golf video.": "Play the latest GM Golf video",
+                    "Search Amazon fur golf shoes": "Search Amazon for golf shoes"}.items():
+    check(f"{heard}  (the same as {said})", commands.parse(commands.fix_words(heard)) == commands.parse(said), commands.parse(commands.fix_words(heard)))
 controls.FRONT.update(app="com.apple.Safari", page="https://www.tradingview.com/chart/?symbol=CME_MINI:MNQ1!", title="MNQ1! 22,000")
 got = commands.parse(commands.fix_words("Put on the daily"))
 check("Put on the daily, on a chart, is the daily chart", "youtube" not in str(got), got)

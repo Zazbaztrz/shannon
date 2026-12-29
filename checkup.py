@@ -28,6 +28,7 @@ import links
 import mac
 import meaning
 import mic
+import moments
 import price_watch
 import quick
 import replies
@@ -151,6 +152,13 @@ def low_power():
     if re.search(r"lowpowermode\s+1", subprocess.run(["pmset", "-g"], capture_output=True, text=True).stdout or ""):
         return None, "it's on, so your Mac takes longer to hear you. To have it only when you need it: System Settings > Battery > Low Power Mode > Only on Battery"
     return True, "off"
+
+
+def noticing():
+    """Whether it can tell when an app opens or closes, and how the battery is, for "whenever I open Zoom...". It never says which apps."""
+    apps, which, power = moments.names_of(moments.asked_of("ps", "-axww", "-o", "comm=")), moments.asked_of("lsappinfo", "front").strip(), moments.battery_of(moments.asked_of("pmset", "-g", "batt"))
+    seen = [f"{len(apps)} apps" if apps else "", "the one in front" if which else "", f"a battery at {power[0]}% that's {'plugged in' if power[1] else 'not plugged in'}" if power else "no battery"]
+    return bool(apps and which), ", ".join(filter(None, seen[:-1])) + (", and " if any(seen[:-1]) else "") + seen[-1]
 
 
 def quick_ear(spoken):
@@ -431,7 +439,7 @@ def looks(hear, name, cores):
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Low Power Mode", low_power), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", may_press),
         ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Bringing an app forward", comes_forward), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("Price alerts", alerts), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Spotify's buttons", spotifys_buttons), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
-        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("The quick ear", lambda: quick_ear(spoken)), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
+        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("The quick ear", lambda: quick_ear(spoken)), ("Your own voice", own_voice), ("Noticing when something happens", noticing), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 
 

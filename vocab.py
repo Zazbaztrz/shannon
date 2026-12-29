@@ -12,7 +12,7 @@ HINTS = (
 # Mishearings: "what it hears" (a regular expression) -> "what you mean".
 FIXES = {
     r"to morrow": "tomorrow", r"(?<!day )to[ -]night": "tonight", r"(?<!day )(?<!from day )to day(?! to)": "today",
-    r"(?<=skip )(\w+) sounds?(?=\W*$)": r"\1 songs",
+    r"(?<=skip )(\w+) sounds?(?=\W*$)": r"\1 songs", r"(?<=search )you ?(?:too|two|2|to|tubes?)(?= (?:for|before|four|and|to) )": "YouTube", r"(search (?:you ?tube|google|amazon|spotify|safari|reddit|netflix|ebay|walmart|target)) (?:before|four|fore|fur|fer|fore)(?= [a-z])": r"\1 for",
     r"some jizz\b": "some jazz", r"li[vtd]\w{0,3}j\w{0,3}'?s music": "live jazz music", r"box scar(?:ed|e|f)?": "box score", r"good,? good(?= (?:golf|videos?|channel|episodes?|vlogs?|boys|guys|merch)\b)": "Good Good",  # the golf channel
     r"get meaty (?:times?|tons?)": "get me tee times", r"(?<=me )(?:t-? ?tons?|tee-?tons?|titans|t-? ?times|teat times)(?= (?:near|at|for|in|around|on)\b)": "tee times",
     r"chat ?(?:gp|g p|gbt|gpd|gtp|cpt|jpt|duty|g p t|gee pee tee)(?: ?(?:t|tea|tee))?": "ChatGPT", r"(?:c ?(?:&|and|n|in|an)|scene|seen|sien) ?b[.,]? ?(?:c|see|sea)(?=\W|$)": "CNBC",

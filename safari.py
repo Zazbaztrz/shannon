@@ -642,6 +642,13 @@ def open_page(page, new_tab=False):
     """Opens a page in the tab you're already using for that site, or in a new one. Spotify's pages open in its app, if you have it."""
     if spotify.takes(page):
         return spotify.page(page)
+    symbol = commands.PRICE_OF.pop(page, None)
+    if symbol:  # "what's IonQ at?", and its chart is open somewhere
+        import price_watch
+
+        price = price_watch.off_a_tab(symbol)
+        if price:
+            return mac.speak(price)
     note = commands.NOTES.pop(page, None)
     tell(note or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
     if page == commands.CHART_PAGE and not note:

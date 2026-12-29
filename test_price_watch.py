@@ -1,6 +1,7 @@
 """Checks "let me know when MNQ hits 22,000": what counts as one, which price you meant, and when it goes off. Run: python3 test_price_watch.py"""
 
 import subprocess
+import re
 import sys
 import tempfile
 import threading
@@ -195,7 +196,7 @@ price_watch.tell = hud.tell = lambda text, *_: SAID.append(text)
 hud.show = lambda text, *_: SAID.append(text)
 mac.speak = lambda text: SPOKEN.append(text) or True
 mac.run = lambda *_: (True, "", "")
-safari.open_page = lambda page, new_tab=False: OPENED.append((page, new_tab)) or NOW.update({"NVDA": (187.54, 1.2)}) or True
+really_open, safari.open_page = safari.open_page, lambda page, new_tab=False: OPENED.append((page, new_tab)) or NOW.update({"NVDA": (187.54, 1.2)}) or True
 price_watch.looked_at = lambda: dict(NOW)
 begin, price_watch.begin, real_sleep = price_watch.begin, lambda: None, time.sleep
 maybe_late, price_watch.maybe_late = price_watch.maybe_late, lambda *_: False  # as if you pay for live futures. The other way is further down
@@ -843,6 +844,47 @@ for page, title in (("https://www.cnbc.com/", "CNBC"), (CHART + "NVDA", "Trading
     check(f"no chart with a price: {title}", bool(got) and got[0] == "answer", False)
 controls.FRONT.update(app="com.anthropic.claudefordesktop", page="", title="")
 check("asked in Claude, it's for Claude", commands.parse("What's the price?"), None)
+
+# "what's IonQ at?" with its chart open in some tab: she tells you, and doesn't open another
+def a_page_of(title, words="live 1m 5m", current=False):
+    return {"window": "7", "index": "3", "current": current, "address": CHART + title.split(" ")[0].replace("MNQ1!", "CME_MINI%3AMNQ1%21"), "title": title, "words": words}
+
+
+told, opened = [], []
+keep_these = safari.read_tabs, safari.page_words, safari.open_in_same_tab, mac.speak, safari.open_page
+safari.open_page = really_open
+safari.page_words = lambda tab: tab["words"]
+safari.open_in_same_tab = lambda page: opened.append(page) or True
+mac.speak = lambda words: told.append(words) or True
+controls.FRONT.update(app="com.apple.Safari", page="https://www.cnbc.com/", title="CNBC")
+for said, title, words, answer in (
+    ("What's IonQ at?", "IONQ 32.05 \u25b2 +8.39% Unnamed", "live", "IONQ is at 32.05 on your chart, up 8.39%."), ("How's Nvidia doing today?", "NVDA 187.54 \u25bc \u22121.2% Unnamed", "live", "NVDA is at 187.54 on your chart, down 1.2%."),
+    ("Where's MNQ at?", "MNQ1! 22,014.25 \u25b2 +0.43% Unnamed", "live", "MNQ is at 22,014.25 on your chart, up 0.43%."), ("Is Tesla up or down?", "TSLA 410 0.00% Unnamed", "live", "TSLA is at 410 on your chart, flat."),
+):
+    safari.read_tabs = lambda quietly=False, title=title, words=words: [a_page_of(title, words)]
+    told.clear(), opened.clear()
+    commands.LAST.clear(), commands.OPENED.clear()
+    action = commands.parse(commands.fix_words(said))
+    check(f"{said}: a chart, if it comes to that", action[0] == "url" and "tradingview" in action[1])
+    check(f"{said}: read off the tab, with nothing opened", (safari.open_page(action[1]), told[-1:], opened), (True, [answer], []))
+safari.read_tabs = lambda quietly=False: [a_page_of("SPY 690.10 +0.1%")]
+told.clear()
+action = commands.parse("What's IonQ at?")
+safari.open_page(action[1])
+check("its chart isn't open, so it opens", (told, opened), ([], [action[1]]))
+opened.clear()
+action = commands.parse("Pull up IonQ")
+safari.read_tabs = lambda quietly=False: [a_page_of("IONQ 32.05 \u25b2 +8.39% Unnamed")]
+safari.open_page(action[1])
+check("asking for the chart is asking for the chart", (told, len(opened)), ([], 1))
+opened.clear()
+safari.read_tabs = lambda quietly=False: [a_page_of("IONQ 32.05 \u25b2 +8.39% Unnamed", "Your session has been disconnected. Connect")]
+usual, price_watch.CUT_OFF = price_watch.CUT_OFF, re.compile("session has been disconnected", re.I)
+action = commands.parse("What's IonQ at?")
+safari.open_page(action[1])
+check("TradingView cut that chart off, so its price is old: open it", (told, len(opened)), ([], 1))
+price_watch.CUT_OFF = usual
+safari.read_tabs, safari.page_words, safari.open_in_same_tab, mac.speak, safari.open_page = keep_these
 
 print(f"{checked} price alerts checked, {wrong} wrong")
 sys.exit(bool(wrong))

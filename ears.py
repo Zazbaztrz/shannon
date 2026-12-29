@@ -543,7 +543,8 @@ def hear_short(model, audio, how_sure, begun=None):
             agreed = begun.first and begun.guesses and commands.norm(begun.first.text) == commands.norm(begun.guesses[0][1]) and begun.first.least >= -0.6 and begun.guesses[0][0] >= -0.4
             plainly = agreed and not commands.nameless_chart(choice)  # both ears heard the same words, so they aren't one of your charts in disguise
             chart = None if plainly else one_you_use(sorted(guesses, key=lambda g: g[0], reverse=True), choice)
-            site = None if plainly and commands.everyday_place(choice) else a_site(sorted(guesses, key=lambda g: g[0], reverse=True), choice, chart, plainly)
+            settled = plainly and (commands.everyday_place(choice) or commands.opens_a_chart(commands.would_do(choice)))
+            site = None if settled else a_site(sorted(guesses, key=lambda g: g[0], reverse=True), choice, chart, plainly)
             if site or chart:
                 sure, choice, CLEARLY = 2, site or chart, True
             elif sure < 2:

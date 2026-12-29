@@ -375,10 +375,27 @@ def price_here(text):
     chart = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or "")
     if not chart or not WHATS_THE_PRICE.match(text.replace("\u2019", "'").strip()):
         return None
+    return "answer", ("say", in_words(chart, controls.FRONT["title"]))
+
+
+def in_words(chart, title):
+    """"MNQ is at 22,014.25 on your chart, up 0.43%." chart: what's in the tab's name."""
     moved = (chart["c"] or "").replace("\u2212", "-")
-    which = "down" if moved.startswith("-") or "\u25bc" in controls.FRONT["title"] else "up"
+    which = "down" if moved.startswith("-") or "\u25bc" in title else "up"
     way = "" if not moved else ", flat" if not float(moved.strip("+-") or 0) else f", {which} {moved.strip('+-')}%"
-    return "answer", ("say", f"{re.sub(r'(?<=[A-Z])[1-9]!$', '', chart['s'])} is at {chart['p']} on your chart{way}.")
+    return f"{re.sub(r'(?<=[A-Z])[1-9]!$', '', chart['s'])} is at {chart['p']} on your chart{way}."
+
+
+def off_a_tab(symbol):
+    """The same for a chart that's open in some other tab: "what's IonQ at?". "" when it isn't open, or when TradingView has cut it off and the price is old."""
+    import safari
+
+    for tab in safari.read_tabs(quietly=True) or []:
+        if price_in(on_the_tabs([tab]), symbol):
+            said = safari.page_words(tab) or ""
+            behind = BEHIND.search(said)
+            return "" if CUT_OFF.search(said) else in_words(IN_THE_NAME.match(tab["title"]), tab["title"]) + (f" That's {behind[1] or behind[2]} minutes behind." if behind else "")
+    return ""
 
 
 # ---------------------------------------------------------------- reading it off the tabs

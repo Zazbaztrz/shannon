@@ -295,6 +295,9 @@ text, _ = both("Open overt leave.", -0.9, [(-0.5, "Open oval leave.")], fits={"O
 check("and not when none of them fits", text not in ("Open overleaf", "Open over leaf", "Open old navy"), text)
 text, _ = both("Open overt leave.", -0.4, [(-0.2, "Open overt leave.")], fits={"Open overleaf": -0.1, "Open overt leave": -0.3})
 check("or when both ears heard the same words", text == "Open overt leave.", text)
+commands.near_sites = lambda texts, choice: [(0.0, "Pull up sofi", "https://www.sofi.com")]
+text, _ = both("Pull up Sophie.", -0.4, [(-0.2, "Pull up Sophie.")], fits={"Pull up sofi": -0.1, "Pull up Sophie": -0.3})
+check("both heard a chart she knows by that sound, so it stays a chart", commands.opens_a_chart(commands.would_do(text)), text)
 commands.near_sites = near
 SAYS.update(plain=quick.Heard("", 0.0), names=None)
 quick.EAR = "here"

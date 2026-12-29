@@ -416,6 +416,7 @@ CHART_OPENER = re.compile(
     r"(?P<r>(?:the |a |an )?.+?)(?:\s+(?:now|instead|next|please|chart|time ?frame|candles?|view|again|real quick|for me|over here))*$", re.I)
 
 
+PRICE_OF = {}  # {a chart's address: its symbol} when you asked what it's at, so the answer can come off a chart that's open already
 NOTES = {}  # what to say when a page opens, instead of its address: "Ozempic is Novo Nordisk (NVO)"
 JUST_THE_NAME = re.compile(  # what's around the name: "a chart of", "'s stock", "for me"
     r"^(?:(?:a|an|the|me|us|up|of|for|on|off|to|with|stock|stocks|share price|price|ticker|company (?:called|named)|live|current|tradingview|charts?|graphs?|candles?|candlesticks?|show|see|look at|pull up)\b[\s,.:]*)+(?=\S)|"
@@ -2916,6 +2917,7 @@ def parse(text):
     MEANT_IT.clear()
     EXACT_TAB = GUESSED = False
     NOTES.pop(CHART_PAGE, None)
+    PRICE_OF.clear()
     raw = BY_NAME.sub("", text)
     text = re.sub(r"(?<=\w)[\s,]+please and thank you[\s.!]*$", "", text.replace("\u2019", "'"), flags=re.I)
     known = CAN_CONTROL and (price_watch.price_here(raw) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))))
@@ -3752,7 +3754,10 @@ def price(said):
             continue
         symbols, frame, extra = read_chart(match["n"] + (" futures" if "futures" in (match["t"] or "").lower() else ""), guess=False)
         if len(symbols) == 1 and not frame and not extra:
-            return open_charts(symbols, None)
+            chart = open_charts(symbols, None)
+            if chart and chart[0] == "url":
+                PRICE_OF[chart[1]] = symbols[0]
+            return chart
     return None
 
 

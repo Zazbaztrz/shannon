@@ -49,7 +49,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - "Go to my charts", "put on some lofi", "turn on CNBC", "log into Schwab" (your password stays yours to type)
 
 ## Stocks and charts
-- "What's the price?", "how's it doing?", "is it up or down?" reads it off the chart in front of you, out loud
+- "What's the price?", "how's it doing?", "is it up or down?" reads it off the chart in front of you, out loud. "What's IonQ at?" does the same when its chart is open in any tab, and opens it when it isn't
 - "Let me see the daily on this", "what does this look like on the weekly", "the four hour", "go to the 30 second", "do the same for Apple", "same time frame on MCL", "go back to the last chart", "next chart", "full screen the chart"
 - How far back: "show me Nvidia over the last five years", "year to date", "show me this week", "zoom out to ten years", "go back to 2008" switches to candles that fit it
 - More than one: "a chart of Nvidia and Tesla", "a daily of Nvidia and a five minute of Tesla", "the daily and the five minute on MNQ", "a chart of Tesla and the news on it". "Put Nvidia on the one minute" works too, and "show me the chip stocks" pulls up the fund that holds them
