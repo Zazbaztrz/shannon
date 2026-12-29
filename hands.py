@@ -190,7 +190,7 @@ def look(everything=False, find="", picture=False):
     if "tradingview" in links.host(place["page"] or ""):
         return "\n".join([*top, "It's a TradingView chart. To see it, look with picture: true. `do` can change the symbol and the timeframe. Shannon doesn't read or press anything else there."]), True
     if not buttons.allowed():
-        return "Shannon isn't allowed to look at windows yet. Terminal needs to be on under Device Control and Data Access (Accessibility before macOS 27) in System Settings > Privacy & Security.", False
+        return f"Shannon isn't allowed to look at windows yet. {buttons.how_to_allow('To let it')}", False
     if not place["pid"]:
         return "\n".join(top), True
     app = buttons.program(place["pid"], place["name"])

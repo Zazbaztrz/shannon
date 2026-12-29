@@ -6,6 +6,7 @@ and checkout pages, Terminal and password managers. Those are yours to press.
 """
 
 import re
+import subprocess
 import time
 from collections import namedtuple
 
@@ -121,11 +122,59 @@ def walk(top, room=None, most=4000, seconds=2.5):
 # ---------------------------------------------------------------- what's in the window
 
 
+MACOS = {}  # which macOS this is, looked up once
+
+
+def version():
+    """(27, 2) on macOS 27.2.1."""
+    if "version" not in MACOS:
+        try:
+            said = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout
+        except OSError:
+            said = ""
+        MACOS["version"] = tuple(int(number) for number in re.findall(r"\d+", str(said or ""))[:2])
+    return MACOS["version"]
+
+
+def its_page():
+    """What System Settings calls the page where you allow this. Apple has renamed it twice."""
+    return "System & App Protection Override" if version() >= (27, 3) else "Device Control and Data Access" if version() >= (27,) else "Accessibility"
+
+
 def allowed():
-    """True if the Mac lets Shannon see and press buttons."""
+    """True if the Mac lets Shannon see, press and type."""
     from ApplicationServices import AXIsProcessTrusted
 
-    return bool(AXIsProcessTrusted())
+    return bool(AXIsProcessTrusted()) and not only_some_apps()
+
+
+def only_some_apps():
+    """From macOS 27.3 on there's also "Choose Apps". With that the Mac says yes when it's asked, but nothing Shannon types gets anywhere."""
+    if version() < (27, 3):
+        return False
+    from ApplicationServices import AXIsProcessTrusted
+    from Quartz import CGPreflightPostEventAccess
+
+    return bool(AXIsProcessTrusted()) and not CGPreflightPostEventAccess()
+
+
+def how_to_allow(why):
+    """"To press buttons, turn Terminal on in System Settings > ...". From macOS 27.3 on, it has to be added there by hand."""
+    if version() < (27, 3):
+        return f"{why}, turn Terminal on in System Settings > Privacy & Security > {its_page()}."
+    if only_some_apps():
+        return f"{why}, I need more than Choose Apps. In System Settings > Privacy & Security > {its_page()}, take Terminal out with \u2212, add it again with +, and choose Override System Protections."
+    return f"{why}, open System Settings > Privacy & Security > {its_page()}, press +, add Terminal, and choose Override System Protections."
+
+
+def ask_for_it():
+    """Makes the Mac ask you. From macOS 27.3 on it doesn't, so this opens the page where you add it."""
+    if version() >= (27, 3):
+        return subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"], capture_output=True).returncode == 0
+    from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+
+    AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
+    return True
 
 
 def program(pid, name=""):

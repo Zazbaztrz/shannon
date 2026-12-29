@@ -51,6 +51,7 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+import buttons
 import checkup
 import commands
 import controls
@@ -277,6 +278,10 @@ def finish_setup():
     if quicker:
         threading.Thread(target=add_mlx, daemon=True).start()
     meanwhile = " Meanwhile I'm getting the speed-up, about 50 MB. I'll restart when it's in." if quicker else ""
+    if not buttons.allowed():
+        buttons.ask_for_it()
+        tell(f"{buttons.how_to_allow('To let me type and press buttons')} Then say \u201cShannon, finish setting up\u201d again.{meanwhile}", 14)
+        return True
     if not hands.connected():
         worked = hands.connect()
         if worked:
@@ -288,6 +293,18 @@ def finish_setup():
         return True
     tell(f"Almost there.{meanwhile}" if quicker else "Everything's set up.", 8)
     return True
+
+
+def ask_for_hands():
+    """Until the Mac lets Shannon type and press, nothing reaches Claude, so that comes first. The first time, it also gets the Mac to ask."""
+    if buttons.allowed():
+        return
+    how = buttons.how_to_allow("To let me type and press buttons")
+    print(how)
+    hud.show(f"Shannon is ready. {how}", 20)
+    if not scripts.settings().get("asked"):
+        scripts.remember(asked=True)
+        buttons.ask_for_it()
 
 
 ON_THE_PAGE = {"click", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
@@ -754,6 +771,8 @@ def main():
     key.start()
     print(f"Ready. Hold {talk_name} and talk. Ctrl+C quits.")
     hud.show(f"Shannon is ready. Hold {talk_name} and talk.", 4)
+    if IS_MAC:
+        ask_for_hands()
 
     testing = None
     if IS_MAC and checkup.due():
@@ -831,8 +850,7 @@ def main():
                 where = traceback.extract_tb(error.__traceback__)[-1]
                 note_miss(f"{error} ({Path(where.filename).name} line {where.lineno})", type(error).__name__)
                 if IS_MAC and isinstance(error, subprocess.CalledProcessError):
-                    print("In System Settings > Privacy & Security, turn Terminal on under Device Control")
-                    print("and Data Access (Accessibility before macOS 27) and under Automation.")
+                    print(f"{buttons.how_to_allow('If your Mac blocked it')} And look under Automation there.")
             finally:
                 if mac.LET_GO <= times.get("let go", mac.LET_GO):  # unless you've said something else since
                     mac.LET_GO = 0.0

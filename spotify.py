@@ -752,7 +752,7 @@ def do(what):
     kind, words, show = what
     if not buttons.allowed():
         go({"liked": "spotify:collection:tracks", "play": "spotify:search:" + quote(what_kind(words)[0])}.get(kind, "spotify:"), True)
-        hud.tell("Here it is in Spotify. To let me press its buttons, turn Terminal on in System Settings > Privacy & Security > Device Control and Data Access (Accessibility before macOS 27).", 10)
+        hud.tell(f"Here it is in Spotify. {buttons.how_to_allow('To let me press its buttons')}", 10)
         return True
     if not is_open():
         if kind in ("next", "previous", "over", "pause", "shuffle", "repeat", "like"):

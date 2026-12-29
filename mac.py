@@ -59,8 +59,10 @@ def script(code, *words):
     """Runs AppleScript. Returns (worked, what it said)."""
     worked, said, complaint = run(code, *words)
     if not worked and re.search(r"not allowed|not authori[sz]ed|-1743|-25211|-1719|assistive", complaint):
-        tell("Your Mac blocked that. In System Settings > Privacy & Security, turn Terminal on under Device Control and Data Access")
-        tell("(Accessibility before macOS 27) and under Automation, then try again.")
+        if re.search(r"-1743|Apple events", complaint):
+            tell("Your Mac blocked that. In System Settings > Privacy & Security > Automation, switch on what's under Terminal, then try again.", 9)
+        else:
+            tell(f"Your Mac blocked that. {buttons.how_to_allow('To let me do it')}", 9)
     elif not worked:
         tell(f"That didn't work: {complaint[-160:]}")
     return worked, said

@@ -958,6 +958,31 @@ check("get faster on an older Mac", not do("faster", None) and not mac.QUITTING,
 
 # "Shannon, finish setting up"
 voice.platform, voice.subprocess, voice.ears.ON = Bag(machine=lambda: "arm64"), usual[2], "the processor"
+allowed_all = buttons.allowed, buttons.version, buttons.ask_for_it, buttons.only_some_apps
+opened = []
+buttons.version, buttons.ask_for_it, buttons.allowed, buttons.only_some_apps = lambda: (27, 3), lambda: opened.append("its page"), lambda: False, lambda: False
+SHOWN.clear()
+voice.ask_for_hands()
+check("starting without its permission", "press +, add Terminal, and choose Override System Protections" in said() and opened == ["its page"], (said(), opened))
+SHOWN.clear()
+voice.ask_for_hands()
+check("the page only opens the first time", "add Terminal" in said() and opened == ["its page"], (said(), opened))
+check("finish setting up: that permission comes first", do("set up", None) and "System & App Protection Override" in said() and opened == ["its page"] * 2 and not any(d[:3] == ("open", "-a", "Claude") for d in MAC.did), (said(), opened))
+mac.QUITTING = False
+MAC.reset(app="Notes", page="")
+SHOWN.clear()
+buttons.only_some_apps = lambda: True
+check("only some apps", screen.ready(mac.front()) is None and "more than Choose Apps" in said(), said())
+looked = hands.look()
+check("Claude hears why", not looked[1] and "Override System Protections" in looked[0], looked)
+MAC.reset(page="https://www.example.com/")
+buttons.allowed = lambda: True
+SHOWN.clear()
+voice.ask_for_hands()
+check("nothing to say when it's allowed", not SHOWN, said())
+buttons.allowed, buttons.version, buttons.ask_for_it, buttons.only_some_apps = allowed_all
+scripts.remember(asked=False)
+MAC.did.clear()
 hands.HERE = voice.MISSED.parent
 (hands.HERE / "Shannon.mcpb").write_bytes(b"zip")
 scripts.remember(claude="")

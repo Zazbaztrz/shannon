@@ -48,10 +48,19 @@ macOS asks for a few permissions, all for Terminal, in System Settings > Privacy
 |---|---|
 | Microphone | hearing you |
 | Input Monitoring | noticing the talk key |
-| Device Control and Data Access (Accessibility before macOS 27) | typing, scrolling, pressing buttons |
+| System & App Protection Override (Accessibility before macOS 27, Device Control and Data Access on 27.0 to 27.2) | typing, scrolling, pressing buttons |
 | Automation: Safari, System Events, Notes, Reminders | tabs, windows, notes and reminders |
 | Screen & System Audio Recording | only for "look at my screen" and screenshots |
 | Contacts | only for "text Katie...", "email Katie" and "call mom" |
+
+**On macOS 27.3 or newer**, your Mac doesn't ask about System & App Protection Override, so you add it yourself. Shannon opens the page the first time it starts:
+
+1. Press + and add Terminal. It's in Applications > Utilities.
+2. Choose Override System Protections (Apple's help page calls it Bypass System Protections). With Choose Apps, your Mac lets Shannon look but not type, so nothing would reach Claude.
+3. Your Mac lists what that lets a program do, which is nearly everything, and asks for your password.
+
+That's what any tool needs to type and press buttons for you, and it's worth thinking about before you say yes. All of Shannon's code is in this folder, and
+"What it won't do" says where it stops. If you gave the permission before updating to 27.3, it carries over. Your Mac shows a small sign in the menu bar while it's in use.
 
 Say "Shannon, run a checkup" to see what works and what's still switched off.
 

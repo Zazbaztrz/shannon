@@ -46,7 +46,7 @@ def ready(place):
         tell(why)
         return None
     if not buttons.allowed():
-        tell("To press buttons, turn Terminal on in System Settings > Privacy & Security > Device Control and Data Access (Accessibility before macOS 27).", 9)
+        tell(buttons.how_to_allow("To press buttons"), 9)
         return None
     return buttons.program(place["pid"], place["name"])
 

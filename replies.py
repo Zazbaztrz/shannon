@@ -224,7 +224,7 @@ def read_out(said):
 
 def read_it():
     if not buttons.allowed():
-        tell("To read Claude's answers, turn Terminal on in System Settings > Privacy & Security > Device Control and Data Access (Accessibility before macOS 27).", 9)
+        tell(buttons.how_to_allow("To read Claude's answers"), 9)
         return False
     said, writing = latest()
     if writing:
@@ -244,7 +244,7 @@ def show_it(what=None):
     if what == "aloud":
         return read_out(REST) if REST else read_it()
     if not buttons.allowed():
-        tell("To see Claude's answers here, turn Terminal on in System Settings > Privacy & Security > Device Control and Data Access (Accessibility before macOS 27).", 9)
+        tell(buttons.how_to_allow("To see Claude's answers here"), 9)
         return False
     said, writing = latest()
     if writing:
