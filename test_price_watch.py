@@ -155,6 +155,23 @@ got = ask("Let me know when it hits to 100.", "chart")
 check("two hundred, written down as to 100", got and got[1][3], [("hits", "200")])
 check("cancel, misheard", ask("Hansel my price alerts."), ("price watch", ("stop", "")))
 
+# and something to do when it gets there
+for text, symbol, marks, does in (
+    ("When MNQ hits 22,000, open my Topstep dashboard", MNQ, [("hits", "22,000")], "open my Topstep dashboard"), ("When MNQ hits 22,000 pull up the five minute chart of MNQ", MNQ, [("hits", "22,000")], "pull up the five minute chart of MNQ"),
+    ("If Nvidia drops below 180 open CNBC", "NVDA", [("below", "180")], "open CNBC"), ("Open CNBC when Nvidia drops below 180", "NVDA", [("below", "180")], "Open CNBC"), ("Once Apple gets over 300, turn the volume up and open TradingView", "AAPL", [("above", "300")], "turn the volume up and open TradingView"),
+    ("When MNQ hits 22,000 let me know and open my Topstep dashboard", MNQ, [("hits", "22,000")], "open my Topstep dashboard"), ("Let me know when MNQ hits 22,000 and open my Topstep dashboard", MNQ, [("hits", "22,000")], "open my Topstep dashboard"),
+    ("As soon as Tesla is up 5 percent, open CNBC", "TSLA", [("up percent", "5")], "open CNBC"), ("When MNQ hits 22,000 or 21,900, open CNBC", MNQ, [("hits", "22,000"), ("hits", "21,900")], "open CNBC"), ("When MNQ hits 22,000, ask Claude what's moving the market", MNQ, [("hits", "22,000")], "ask Claude what's moving the market"),
+    ("Shannon, when MNQ hits 22,000, then open CNBC", MNQ, [("hits", "22,000")], "open CNBC"),
+):
+    for where in ("notes", "claude", "news"):
+        got = ask(text, where)
+        check(f"{text}  (in {where})", got and got[0] == "price watch" and len(got[1]) == 5 and (got[1][1], got[1][3], got[1][4]), (symbol, marks, does))
+for text in ("When MNQ hits 22,000 buy two contracts", "When MNQ hits 22,000, sell", "When MNQ hits 22,000 close my position", "If Nvidia drops below 180 open a short position", "When oil hits 80 open a long", "When MNQ hits 22,000 click buy", "When MNQ hits 22,000 press the buy button", "If Nvidia hits 200 sell half", "When MNQ hits 22,000 flatten everything",
+             "When MNQ hits 22,000 scroll down", "When MNQ hits 22,000 what should I do", "When Nvidia hits 200 I'm selling", "When MNQ hits 22,000 let me know", "When MNQ hits 22,000 empty the trash", "When MNQ hits 22,000 shut down my Mac", "What do I do when MNQ hits 22,000", "Open the chart when you can", "When I hit 22,000 followers open Instagram"):
+    for where in ("notes", "claude", "news"):
+        got = ask(text, where)
+        check(f"{text}  (nothing to do by itself, in {where})", bool(got) and got[0] == "price watch" and len(got[1]) > 4, False)
+
 # which price you meant, going by where it is now
 for said, now, way, at in (
     ("22,000", 21987.25, "hits", 22000), ("twenty two thousand", 21987.25, "hits", 22000), ("21.950", 21987.25, "hits", 21950), ("21 950", 21987.25, "hits", 21950), ("nine fifty", 21987.25, "hits", 21950), ("9.50", 21987.25, "hits", 21950), ("9:50", 21987.25, "hits", 21950), ("9.50", 9.12, "hits", 9.5), ("950", 21987.25, "hits", 21950), ("twenty one nine fifty", 21987.25, "hits", 21950),
@@ -230,6 +247,30 @@ price_watch.do(("set", "NVDA", "NVIDIA", [("hits", "200")]))
 check("its chart wasn't open", (OPENED, len(price_watch.WATCHING), "Opening NVIDIA's chart" in SAID[0]), ([(CHART + "NVDA", True)], 1, True))
 price_watch.do(("set", "NVDA", "NVIDIA", [("hits", "200")]))
 check("asking twice is one alert", len(price_watch.WATCHING), 1)
+
+# doing something when it gets there
+DUE = []
+mac.due = lambda does, late=0: DUE.append(does)
+fresh(MNQ=(21987.25, 0.46))
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000")], "open my Topstep dashboard"))
+check("it says what it will do", SAID, ["I'll tell you when MNQ hits 22,000, then \u201copen my Topstep dashboard\u201d. It's at 21,987.25 now. Keep its chart open, and I'll keep your screen on."])
+check("and that's written down with it", [watch.get("then") for watch in scripts.settings()["watching"]], ["open my Topstep dashboard"])
+price_watch.do(("list",))
+check("and it's in the list", SPOKEN[-1], "I'll tell you when MNQ hits 22,000, then \u201copen my Topstep dashboard\u201d.")
+price_watch.do(("change", "", "22,100", ""))
+check("moving the price keeps it", [(watch["at"], watch.get("then")) for watch in price_watch.WATCHING], [(22100.0, "open my Topstep dashboard")])
+check("not before it's there", (price_watch.look({"MNQ1!": (22050.0, 0.5)}), DUE), ([], []))
+price_watch.ring(*price_watch.look({"MNQ1!": (22100.0, 0.51)})[0])
+check("then it does it, once, after telling you", (SPOKEN[-1], DUE), ("MNQ hit 22,100", ["open my Topstep dashboard"]))
+fresh(MNQ=(21987.25, 0.46))
+DUE.clear()
+price_watch.do(("set", MNQ, "MNQ", [("hits", "22,000"), ("hits", "21,900")], "open CNBC"))
+price_watch.ring(*price_watch.look({"MNQ1!": (21899.0, 0.1)})[0])
+check("either price does it", DUE, ["open CNBC"])
+price_watch.do(("instead", MNQ, "MNQ", [("hits", "22,100")], "open CNBC"))
+check("make that 22,100", [(watch["at"], watch.get("then")) for watch in price_watch.WATCHING], [(22100.0, "open CNBC")])
+fresh()
+price_watch.do(("set", "NVDA", "NVIDIA", [("hits", "200")]))
 
 # hearing about them, and taking them off
 price_watch.do(("list",))

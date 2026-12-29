@@ -322,9 +322,9 @@ does("Schedule a meeting with Keith", ("url", everyday.EVENT + "&text=Meeting+wi
 for text in ("Set up a meeting", "Set up a call center", "Set up the coffee machine", "Create a review of this article", "Add a review with five stars", "Schedule a post for tomorrow at 9", "Book a call for Thursday", "Plan dinner for Friday"):
     does(text, None)
 does("Book dinner for two at Husk", ("url", "https://www.google.com/search?q=Husk+reservations"))
-for text, who in {"Email Katie": "Katie", "New email to Keith": "Keith", "Start an email to my mom": "my mom"}.items():
+for text, who in {"Email Katie": "Katie", "New email to Keith": "Keith", "Start an email to my mom": "my mom", "Write an email to Katie": "Katie", "Send Keith an email": "Keith", "Compose an email to Jake Smith": "Jake Smith"}.items():
     does(text, ("email to", who))
-for text in ("Email Katie about the report", "Write an email to Katie", "Draft an email to Keith about Friday"):  # those take writing
+for text in ("Email Katie about the report", "Write an email to Katie about the report", "Draft an email to Keith about Friday", "Write a nice email to Katie", "Write an email to Katie thanking her for lunch"):  # those take writing
     does(text, None)
 does("Email Katie", None, "claude")
 for text in ("Make a note", "Take a note for me", "Take some notes"):
@@ -445,7 +445,7 @@ for text, wanted in {"Send it": "Return", "Okay, go ahead and send it": "Return"
     got = commands.parse(text)
     check(f"{text}  (a text is ready)", bool(got) and got[0] == "refuse" and wanted in got[1], True)
 does("Don't send it", ("leave it", None), "texts"), does("Make a new folder", None, "news")
-does("Make a new folder", ("key", "new folder"), "finder"), does("Snooze", ("press", ("snooze", "button")), "inbox"), does("Take me home", ("url", "https://www.google.com/maps/dir/?api=1&destination=home"), "notes"), does("Take me home", None, "news")
+does("Make a new folder", ("in app", ("Finder", "Make a new folder", [["n", "command", "shift"]])), "finder"), does("Snooze", ("press", ("snooze", "button")), "inbox"), does("Take me home", ("url", "https://www.google.com/maps/dir/?api=1&destination=home"), "notes"), does("Take me home", None, "news")
 for text in ("Write this down", "Save this to my notes", "Send a text to mom", "Create a grocery list", "Make a list called packing", "Say that again please", "What can you do?", "Help", "Put it to sleep", "Change my wallpaper", "Send it", "Take me home", "What's the surf like?"):
     fresh("claude")
     got = commands.parse(text)

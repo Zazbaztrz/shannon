@@ -3,6 +3,8 @@
 It uses a pretend speech model, so it needs no microphone and downloads nothing.
 """
 
+import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -231,6 +233,114 @@ check("longer than that", model.passes == ["long"] and text == "the long way rou
 text, model = hears([(-0.1, "over and " * 12)])
 check("stuck repeating itself", text == "the long way round", text)
 
+# both ears together: the quick one answers when it's sure, and otherwise they work it out
+import quick  # noqa: E402
+
+controls.FRONT.update(app="com.apple.Safari", page="https://www.example.com/")
+ears.SPARE.clear()
+SAYS = {"plain": quick.Heard("", 0.0), "names": None}
+
+
+def both(first, least, whisper, second=None, hinted=(), fits=None, sure=commands.how_sure, on=Model):
+    """The quick ear makes it `first`, and was `least` sure of the shakiest word. Whisper has its own guesses."""
+    SAYS.update(plain=quick.Heard(first, least), names=second and quick.Heard(second, -0.3))
+    quick.EAR = "here"
+    MISSING[0] = -80.0
+    text, model = hears(whisper, hinted, fits=fits if fits is not None else {}, sure=sure, on=on)
+    quick.EAR = None
+    return text, model
+
+
+quick.hear = lambda audio, expecting=False: SAYS["names"] if expecting else SAYS["plain"]
+text, model = both("Next tab.", -0.1, [(-0.1, "Next cab.")])
+check("sure of a command: that's it, and Whisper isn't asked", text == "Next tab." and not model.passes and ears.TOOK["alone"], (text, model.passes))
+text, model = both("Next tab.", -1.0, [(-0.1, "Next tab.")])
+check("not sure, so both listen", text == "Next tab." and "plain" in model.passes and not ears.TOOK["alone"], (text, model.passes))
+text, model = both("Search YouTube for golf gloves.", -0.1, [(-0.1, "x")])
+check("very sure of every word in a search", text == "Search YouTube for golf gloves." and not model.passes, (text, model.passes))
+text, model = both("Search YouTube for golf clubs.", -0.35, [(-0.1, "Search YouTube for golf gloves.")])
+check("a word it isn't quite sure of, in a search", text == "Search YouTube for golf gloves.", (text, model.passes))
+text, model = both("Play.", -0.6, [(-0.1, "Wait.")])
+check("one word is all there is to go by, so it has to be surer", "plain" in model.passes, model.passes)
+text, model = both("What's 2, 134 times 18?", -0.01, [(-0.1, "What's 234 times 18?")])
+check("numbers that came out odd get a second listen", text == "What's 234 times 18?", text)
+for first, least, theirs, why in (
+    ("Play Zac Bryan.", -0.54, "Please act praying.", "Play Zach Bryan."), ("New note.", -0.62, "You know...", "New note."), ("What time is it?", -0.91, "With aim is it.", "What time is it?"), ("Play my like songs.", -0.78, "They might like songs.", "Play my like songs."),
+):
+    text, _ = both(first, least, [(-0.28, theirs)])
+    check(f"the quick one made sense of it and Whisper didn't: {first}", text == why, text)
+text, _ = both("Skip that at.", -0.9, [(-0.4, "Skip ad.")])
+check("and the other way around", text == "Skip ad.", text)
+text, _ = both("Hide this app.", -1.6, [(-0.2, "How did he snap?")])
+check("not when it was mostly guessing", text == "How did he snap?", text)
+text, _ = both("Pull up a chart of Cummins.", -0.75, [(-0.16, "Pull up a chart of comments.")])
+check("a chart of something beats a chart of nothing she knows", text == "Pull up a chart of Cummins.", text)
+text, _ = both("Put the following events in chronological order.", -0.16, [(-0.06, "for the following events in chronological order.")])
+check("a message for Claude, heard two ways: the quick one when it's fairly sure", text == "Put the following events in chronological order.", text)
+text, _ = both("What is my dentist appointment?", -0.57, [(-0.11, "When is my dentist appointment?")])
+check("and Whisper when it isn't", text == "When is my dentist appointment?", text)
+controls.FRONT.update(page=ON_CHARTS)
+for symbol in ("CME_MINI:MNQ1!", "CME_MINI:MES1!", "NVDA"):
+    for _ in range(9):
+        lessons.count(("url", commands.chart_url(symbol, None)), f"pull up {symbol}") if hasattr(commands, "chart_url") else None
+near, commands.near_charts = commands.near_charts, lambda texts, choice: ("nothing", [(0.1, "Look for tee times at wild MES", "CME_MINI:MES1!", 1.0)])
+text, _ = both("Look for tee times at Wild Dunes.", -0.35, [(-0.21, "Look for tee times at Wild Dunes.")], fits={"Look for tee times at wild MES": -0.1, "Look for tee times at Wild Dunes": -2.0})
+check("they agree on what you said, so it isn't turned into one of your charts", text == "Look for tee times at Wild Dunes.", text)
+commands.near_charts = near
+controls.FRONT.update(page="https://www.example.com/")
+SAYS.update(plain=quick.Heard("", 0.0), names=None)
+quick.EAR = "here"
+text, model = hears([(-0.1, "Scroll down.")])
+check("the quick one heard nothing, so Whisper does it alone", text == "Scroll down.", text)
+quick.EAR = None
+
+# on the graphics chip, the quick one goes first by itself: at the same time, they slow each other down
+class Chip(Model):
+    """Notes when it was asked, like the one on the graphics chip."""
+
+    def __init__(self, *guesses):
+        super().__init__(*guesses)
+        self.asked = []
+
+    def encode(self, sound):
+        self.asked.append(time.time() - BEGAN[0])
+        return super().encode(sound)
+
+
+BEGAN, HINTED, TAKES = [0.0], [], [0.05]
+usual_chip, ears.on_the_chip = ears.on_the_chip, lambda model: isinstance(model, Chip)
+quick.hear = lambda audio, expecting=False: (HINTED.append(1), SAYS["names"])[1] if expecting else (time.sleep(TAKES[0]), SAYS["plain"])[1]
+
+
+def on_chip(first, least, whisper, takes, second=None, fits=None):
+    SAYS.update(plain=quick.Heard(first, least), names=second and quick.Heard(second, -0.3))
+    TAKES[0], quick.EAR, model = takes, "here", Chip(whisper, whisper, fits)
+    HINTED.clear()
+    BEGAN[0] = time.time()
+    text = ears.hear(model, speech, commands.how_sure)
+    quick.EAR = None
+    return text, model
+
+
+check("something longer gets longer", 0.4 < ears.patience(speech[:16_000]) < 0.5 and 0.95 < ears.patience(np.zeros(5 * 16_000)) < 1.15, ears.patience(speech))
+text, model = on_chip("Next tab.", -0.1, [(-0.1, "Next cab.")], 0.05)
+time.sleep(ears.patience(speech) + 0.1)
+check("it's done and it's sure, so the careful one never starts", text == "Next tab." and not model.asked and not HINTED, (text, model.asked))
+text, model = on_chip("Next tab.", -1.2, [(-0.1, "Next tab.")], 0.05)
+check("it's done and it isn't sure, so the careful one starts right then", text == "Next tab." and len(model.asked) == 1 and 0.04 < model.asked[0] < 0.3, (text, model.asked))
+check("that settled it, so nobody listens for names", not HINTED and model.passes == ["plain"], (HINTED, model.passes))
+text, model = on_chip("Next tab.", -0.1, [(-0.1, "Next cab.")], ears.patience(speech) + 0.4)
+check("it's taking long, so the careful one starts in the meantime", text == "Next tab." and len(model.asked) == 1 and ears.patience(speech) - 0.02 < model.asked[0] < ears.patience(speech) + 0.3, (text, model.asked))
+with_scripts = ears.scripts.settings
+ears.scripts.settings = lambda: {"quick_together": True}
+text, model = on_chip("Next tab.", -0.1, [(-0.1, "Next cab.")], 0.2)
+check("on a Mac where they don't slow each other down, they start together", text == "Next tab." and len(model.asked) == 1 and model.asked[0] < 0.15, (text, model.asked))
+ears.scripts.settings = with_scripts
+text, model = on_chip("Oh pen goats.", -1.4, [(-0.4, "Hope in boats.")], 0.05, second="Open Notes.", fits={"Open Notes": -0.2, "Hope in boats": -1.0, "Oh pen goats": -1.5})
+check("neither made sense of it, so the quick one listens again for names", text == "Open Notes." and len(HINTED) == 1 and "hinted" in model.passes, (text, HINTED, model.passes))
+ears.on_the_chip = usual_chip
+quick.hear = lambda audio, expecting=False: SAYS["names"] if expecting else SAYS["plain"]
+
 # getting to work while you're still holding the key
 second, hush = speech[:16_000], np.zeros(16_000, "float32")
 check("how long it's been quiet", 0.45 < ears.quiet_for(np.concatenate([second, hush[:8000]])) < 0.55 and ears.quiet_for(second) < 0.05, ears.quiet_for(np.concatenate([second, hush[:8000]])))
@@ -251,6 +361,11 @@ model, shown = Model([(-0.1, "Scroll down."), (-0.4, "Scroll town.")]), []
 begun, audio, _ = holding(model, second, hush[:3200], shown=shown)
 check("a pause is enough to start on it", begun is not None and model.passes == ["plain", "hinted"] and shown == ["Scroll down."], (begun, model.passes, shown))
 check("and then it only has to choose", ears.hear(model, audio, commands.how_sure, begun) == "Scroll down." and model.passes == ["plain", "hinted"] and ears.TOOK["early"], (model.passes, ears.TOOK))
+_, audio, ahead = holding(Model([(-0.1, "Scroll down.")]), second, hush[:3200])
+check("it can say what it has so far", ahead.knows(16_000) == "Scroll down.", ahead.knows(16_000))
+check("and not when you've gone on since", ahead.knows(30_000) == "", ahead.knows(30_000))
+_, audio, ahead = holding(Model([(-0.1, "Scroll down.")]), second)
+check("or haven't paused yet", ahead.knows(16_000) == "", ahead.knows(16_000))
 model = Model([(-0.2, "Pull up A on cute.")], [(-0.4, "Pull up IonQ.")])
 begun, audio, _ = holding(model, second, hush[:3200])
 check("the names are ready too", ears.hear(model, audio, commands.how_sure, begun) == "Pull up IonQ." and model.passes == ["plain", "hinted"], model.passes)
@@ -302,6 +417,17 @@ ears.SPARE.append(other)
 model.passes.clear()
 ears.wake(model)
 check("the one that's in use is the one to wake", other.passes == [WAKING] and not model.passes, (other.passes, model.passes))
+ears.SPARE.clear()
+ORDER, usual_quick = [], quick.hear
+quick.EAR, quick.hear = "here", lambda audio, expecting=False: (ORDER.append("quick starts"), time.sleep(0.05), ORDER.append("quick is done"))[2]
+model = Model([(-0.1, "Scroll down.")])
+model.encode = lambda sound: ORDER.append("careful") or Model.encode(model, sound)
+ears.wake(model)
+check("the quick one is woken first, and then the careful one, because at once they slow each other down", ORDER == ["quick starts", "quick is done", "careful"], ORDER)
+ORDER.clear()
+ears.wake(model, needed=lambda: False)
+check("you've let go already, so the careful one stays asleep and out of the way", ORDER == ["quick starts", "quick is done"], ORDER)
+quick.EAR, quick.hear = None, usual_quick
 ears.SPARE.clear()
 
 # on the graphics chip
@@ -360,7 +486,7 @@ ears.SETUP.write_text('{"kind": "int8", "cores": 4}')
 library({("mps", "float16", 4): 0.02, ("cpu", "int8", 4): 0.06}, says="Pull up a chart of Nvidia.")
 found = ears.quickest("small.en", spoken, 4)
 check("it's quicker but hears the wrong thing", ears.setup(4) == ("cpu", "int8", 4) and "it heard" in found["the graphics chip"], found)
-library({("mps", "float16", 4): 0.058, ("cpu", "int8", 4): 0.06})
+library({("mps", "float16", 4): 0.29, ("cpu", "int8", 4): 0.3})  # long enough that a busy computer doesn't change who wins
 ears.quickest("small.en", spoken, 4)
 check("hardly quicker, so stay", ears.setup(4) == ("cpu", "int8", 4), ears.kept())
 library({("cpu", "int8", 4): 0.02}, broken=("mps",))
@@ -372,8 +498,8 @@ ears.quickest("small.en", spoken, 4)
 check("the first time, every way is tried", ears.setup(4) == ("cpu", "float32", 4) and len(TRIED) == 5, (ears.kept(), TRIED))
 NOW[0] = "I want to redo the first page so it's shorter."
 library({("mps", "float16", 4): 0.05, ("cpu", "float32", 4): 0.4}, says="I want to redo the first page, so it's shorter")
-ears.quickest("small.en", [("I want to redo the first page so it's shorter.", speech)], 4)
-check("a comma doesn't matter in something for Claude", ears.setup(4) == ("mps", "float16", 4), ears.kept())
+timed = ears.quickest("small.en", [("I want to redo the first page so it's shorter.", speech)], 4)
+check("a comma doesn't matter in something for Claude", ears.setup(4) == ("mps", "float16", 4), (ears.kept(), timed))
 library({}, broken=("mps",))
 model = ears.load("small.en", 4)
 check("it won't start anymore, so it's the processor from now on", model.model.device == "cpu" and ears.ON.startswith("the processor (the graphics chip didn't start") and ears.setup(4) == ("cpu", "int8", 4), (ears.ON, ears.kept()))
@@ -401,5 +527,28 @@ ears.SPARE.clear()
 model = Model([(-0.1, "x")])
 del Model.get_prompt
 check("another version of the speech library", ears.hear(model, speech, commands.how_sure) == "the long way round", model.passes)
+# reading in a new version of the file while it's running
+import importlib  # noqa: E402
+
+ears.IN_USE[:], ears.SPARE[:], ears.ON = ["the model"], ["the spare"], "the graphics chip"
+importlib.reload(ears)
+check("a new version of the file still knows which model is running, and on what", (ears.IN_USE, ears.SPARE, ears.ON) == (["the model"], ["the spare"], "the graphics chip"), (ears.IN_USE, ears.SPARE, ears.ON))
+ears.IN_USE.clear(), ears.SPARE.clear()
+ears.ON = "the processor"
+
+# the rules are worked out before you say anything, so the first thing you say isn't the slow one
+CODE = """import re, commands, controls
+commands.CAN_CLOSE = commands.CAN_SWITCH = commands.CAN_CLICK = commands.CAN_CONTROL = True
+controls.FRONT.update(app="com.apple.Safari", page="https://www.cnbc.com/")
+commands.practice(); before = len(re._cache)
+did = [len(kept) for kept in (commands.DID, commands.OPENED, commands.LAST)]
+for text in ("Pull up a five minute chart of Nvidia", "Search YouTube for golf tips and play the first one", "Turn it down a little", "Next tab", "Remind me at 5 to call Sam", "Open Notes"):
+    commands.sort_of(commands.fix_words(text))
+print(before, len(re._cache), did)"""
+done = subprocess.run([sys.executable, "-c", CODE], capture_output=True, text=True, cwd=Path(__file__).resolve().parent)
+before, after = [int(number) for number in re.findall(r"\d+", done.stdout)[:2]] or [0, 1]
+check("the rules are ready before the first thing you say", before > 1500 and after - before < before * 0.12, (done.stdout, done.stderr[-300:]))
+check("getting them ready does nothing", "[0, 0, 0]" in done.stdout, done.stdout)
+
 print(f"{checked} listening checks, {wrong} wrong")
 sys.exit(bool(wrong))

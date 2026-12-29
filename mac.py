@@ -883,6 +883,12 @@ def brightness(steps):
     return press("brighter" if steps > 0 else "dimmer", times=abs(steps))
 
 
+def brightness_to(percent):
+    """There are 16 steps. It goes all the way up first and down from there, so the screen never goes black."""
+    down = min(15, 16 - round(16 * percent / 100))
+    return press("brighter", times=16) and (not down or press("dimmer", times=down))
+
+
 # ---------------------------------------------------------------- files, notes and pictures
 
 
@@ -1807,6 +1813,6 @@ def show_help(_):
 DOES = {
     "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
     "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
-    "system": system, "settings": settings, "brightness": brightness, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder, "reminder moved": reminder_moved, "reminder off": reminder_off,
+    "system": system, "settings": settings, "brightness": brightness, "brightness to": brightness_to, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder, "reminder moved": reminder_moved, "reminder off": reminder_off,
     "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,
 }

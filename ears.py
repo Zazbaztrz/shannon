@@ -10,6 +10,9 @@ don't fit any command that well, so they're left as they are.
 
 It doesn't wait for you to let go of the key, either. Each time you pause, it starts on what you've said so far. If that turns out to
 be all of it, most of the work is already done.
+
+With the quick ear (quick.py) there are two of them listening. When the quick one is sure, its words are used right away. When it isn't,
+they join Whisper's guesses, and the one that fits the recording best wins.
 """
 
 import json
@@ -22,8 +25,10 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 import commands
+import quick
 import scripts
 
+KEPT = globals()  # these survive when Shannon picks up new versions of its files
 HERE = Path(__file__).resolve().parent
 SAMPLE_RATE = 16_000
 MIN_SECONDS = 0.3  # ignore accidental taps
@@ -35,9 +40,14 @@ LEAST = -20.7  # as unlikely as a word can get
 COMMON, SOUND, YOURS = 0.7, 60, 6  # telling charts apart: how much to discount a common phrase, how much to go by how it sounds, and how much to lean towards the ones you use. Measured on 540 recordings
 QUIET = 0.16  # a pause this long, in seconds, is worth starting on
 CLEARLY = True  # whether the last phrase was heard clearly
+PLAIN = True  # the same, for deciding whether to ask you again: False when neither ear could make it out
 TOOK = {}  # how long each part took last time, for the checkup
-ON = "the processor"  # what the speech model runs on
-SPARE = []  # the processor's copy of it, if the graphics chip ever lets us down
+ON = KEPT.get("ON", "the processor")  # what the speech model runs on
+SPARE = KEPT.get("SPARE", [])  # the processor's copy of it, if the graphics chip ever lets us down
+CAREFULLY = threading.Lock()  # Whisper does one thing at a time
+SURE = {"set": -0.7, "chart": -0.7, "words": -0.2, "claude": -0.25}  # how sure the quick ear has to be of its least sure word to be believed alone, by what you asked for
+FAIRLY = -1.2  # sure enough to be taken over Whisper when its words mean something to Shannon and Whisper's don't
+LEAN = 0.12  # the quick ear is right more often, so its words get a head start over Whisper's own
 ASKED = ["small.en", 4]
 
 
@@ -105,13 +115,41 @@ def quiet_for(audio):
 class Begun:
     """What's been worked out from a recording so far: the sound the way the model sees it, and the model's first guesses."""
 
-    def __init__(self, model, audio):
+    def __init__(self, model, audio, first=None, later=False):
+        self.model, self.audio, self.length, self.guesses, self.named, self.lock = model, audio, len(audio), [], None, threading.Lock()
+        self.first, self.second = first, None  # what the quick ear made of it: on its own, and told which names to expect
+        self.listened, self.over, self.listening, self.trouble = threading.Event(), False, 0.0, None
+        self.ahead = False  # True when this was started while you were still holding the key
+        if not later:
+            self.listen()
+
+    def listen(self):
+        """Whisper's part. Only once, however many ask for it."""
+        with CAREFULLY:
+            if not self.listened.is_set() and not self.over:
+                self.work()
+                self.listened.set()
+
+    def at_the_same_time(self):
+        """Whisper's part, while the quick ear is still working on its own."""
+        def go():
+            try:
+                self.listen()
+            except Exception as reason:
+                self.trouble = reason
+
+        threading.Thread(target=go, daemon=True).start()
+
+    def drop(self):
+        """The quick ear was enough, so Whisper can stop before the slow part."""
+        self.over = True
+
+    def work(self):
         import numpy as np
         from faster_whisper.tokenizer import Tokenizer
         from faster_whisper.vad import VadOptions, collect_chunks, get_speech_timestamps
 
-        start = time.time()
-        self.model, self.length, self.guesses, self.named, self.lock = model, len(audio), [], None, threading.Lock()
+        start, model, audio = time.time(), self.model, self.audio
         chunks, _ = collect_chunks(audio, get_speech_timestamps(audio, VadOptions()))
         self.voice = np.concatenate(chunks) if chunks else audio[:0]
         if len(self.voice):
@@ -120,7 +158,7 @@ class Begun:
             self.encoded = model.encode(np.pad(sound[:, :window], ((0, 0), (0, max(0, window - sound.shape[1])))))
             self.words = Tokenizer(model.hf_tokenizer, model.model.is_multilingual, task="transcribe", language="en")
         self.listening = time.time() - start
-        if len(self.voice):
+        if len(self.voice) and not self.over:
             self.guesses = self.guess(None)
         USED[0] = time.time()
 
@@ -132,6 +170,11 @@ class Begun:
             return []
         return [(score, commands.fix_words(self.words.decode(ids).strip())) for ids, score in zip(found.sequences_ids, found.scores)]
 
+    def expecting(self):
+        """The quick ear again, told which names to expect. It leans towards them, so this is only ever one more guess."""
+        if self.first is not None and self.second is None:
+            self.second = quick.hear(self.audio, True) or quick.Heard("", 0.0)
+
     def with_names(self):
         """More guesses. Names like IonQ and thinkorswim are easier to hear when you know to expect them."""
         with self.lock:
@@ -140,15 +183,20 @@ class Begun:
         return self.named
 
 
-USED, IN_USE = [0.0], []  # when the speech model last had something to do, and the model itself
+USED, IN_USE = KEPT.get("USED", [0.0]), KEPT.get("IN_USE", [])  # when the speech model last had something to do, and the model itself
 RESTED = 60
 
 
-def wake(model):
-    """A Mac puts memory away when it hasn't been needed for a while, and getting a speech model back takes a second or two. Asking for all of it, with a bit of silence, gets that over with before it matters."""
+def wake(model, needed=lambda: True):
+    """A Mac puts memory away when it hasn't been needed for a while, and getting a speech model back takes a second or two. Asking for all of it, with a bit of silence, gets that over with before it matters.
+    The quick one goes first, because it answers first and the two slow each other down. needed() says whether there's still time for the other."""
     import numpy as np
 
     USED[0] = time.time()
+    if quick.EAR is not None:
+        quick.hear(np.random.default_rng(1).normal(0, 0.001, SAMPLE_RATE).astype("float32"))
+    if not needed():
+        return
     try:
         model = SPARE[0] if SPARE else model
         model.model.generate(model.encode(np.zeros((80, FRAMES), "float32")), [[50257, 50362]], beam_size=1, num_hypotheses=1, max_length=4)
@@ -161,13 +209,14 @@ class HeadStart:
 
     def __init__(self, model, so_far, show=None):
         self.model, self.so_far, self.show, self.begun, self.quiet = model, so_far, show, None, None
+        self.heard = None, ""  # the last recording it has the words of, and the words
         self.over, self.lock = threading.Event(), threading.Lock()
         threading.Thread(target=self.watch, daemon=True).start()
 
     def watch(self):
         try:
             if time.time() - USED[0] > RESTED:  # it's been a while, and you've only just started talking
-                wake(self.model)
+                wake(self.model, lambda: not self.over.is_set())
             while not self.over.wait(0.05):
                 audio = self.so_far()
                 if SAMPLE_RATE * MIN_SECONDS < len(audio) < 28 * SAMPLE_RATE:
@@ -181,11 +230,25 @@ class HeadStart:
         with self.lock:
             if self.over.is_set() or self.begun and last_word <= self.begun.length:
                 return
-            self.begun = Begun(SPARE[0] if SPARE else self.model, audio)
-        if not self.over.is_set():  # still holding, so do the next part too
-            if self.show and self.begun.guesses and not stuck(self.begun.guesses[0][1]):
-                self.show(self.begun.guesses[0][1])
-            self.begun.with_names()
+            begun = self.begun = started(SPARE[0] if SPARE else self.model, audio)
+            begun.ahead = True
+        if self.over.is_set():
+            return
+        words = commands.fix_words(begun.first.text) if begun.first else begun.guesses[0][1] if begun.guesses else ""
+        self.heard = begun, words
+        if self.show and words and not stuck(words):
+            self.show(words)
+        if begun.first and believed(begun.first, words, commands.how_sure):
+            begun.drop()
+        else:  # still holding, so do the next part too
+            begun.listen()
+            begun.expecting()
+            begun.with_names()
+
+    def knows(self, said):
+        """The words so far, or "" while they don't cover all of it yet. said: where the last word ends, in samples."""
+        begun, words = self.heard
+        return words if begun and said <= begun.length + 0.03 * SAMPLE_RATE else ""
 
     def finish(self, audio):
         """What's done, if it covers everything you said. None means starting from the beginning."""
@@ -199,12 +262,62 @@ class HeadStart:
         return begun if quiet is not None and len(audio) - quiet * SAMPLE_RATE <= begun.length + 0.03 * SAMPLE_RATE else None
 
 
+def patience(audio):
+    """How many seconds the quick ear gets to itself, on a Mac where the two slow each other down. That's about twice what it needs, and the self-check finds out which kind of Mac this is."""
+    return 0.3 + 0.15 * len(audio) / SAMPLE_RATE
+
+
+def started(model, audio):
+    """What the quick ear makes of a recording. Whisper starts at the same time where that's free, and otherwise only if it's taking long. Without the quick one, it's all Whisper."""
+    if quick.EAR is None:
+        return Begun(model, audio)
+    begun = Begun(model, audio, later=True)
+    late = threading.Timer(patience(audio), begun.at_the_same_time)
+    late.daemon = True
+    if on_the_chip(model):
+        begun.at_the_same_time() if scripts.settings().get("quick_together") else late.start()
+    try:
+        begun.first = quick.hear(audio) or quick.Heard("", 0.0)
+    finally:
+        late.cancel()
+    return begun
+
+
+def makes_sense(text, how_sure):
+    """True when Shannon knows just what to do with it."""
+    return how_sure(text, True) == 2 and not commands.nameless_chart(text)
+
+
+def believed(first, text, how_sure):
+    """True when the quick ear needs no second opinion: it was sure of every word, and it's something that isn't easily something else."""
+    if not text or stuck(text) or re.search(r"\d, ?\d", text):  # "2, 134 times 18"
+        return False
+    kind = commands.sort_of(text) if how_sure else "words"  # taking dictation, every word counts
+    return kind is not None and first.least >= (max(SURE[kind], -0.45) if len(text.split()) == 1 else SURE[kind])  # "Play" and "Wait" are all there is to go by
+
+
 def hear(model, audio, how_sure=None, begun=None):
     """What you said. how_sure(text, clearly) is 2 when Shannon knows what to do with it, 1 when it's a guess, and 0 when it's for Claude."""
-    global CLEARLY, ON
-    CLEARLY = True
+    global CLEARLY, ON, PLAIN
+    CLEARLY = PLAIN = True
     if len(audio) < SAMPLE_RATE * MIN_SECONDS:
         return ""
+    if quick.EAR is not None and len(audio) < 29 * SAMPLE_RATE:
+        start = time.time()
+        begun = begun or started(SPARE[0] if SPARE else model, audio)
+        asked = time.time()
+        TOOK.update(quick=asked - start, early=begun.ahead)
+        text = commands.fix_words(begun.first.text) if begun.first else ""
+        enough = begun.first and believed(begun.first, text, how_sure)
+        TOOK["sure"] = time.time() - asked
+        if enough:
+            begun.drop()
+            TOOK.update(listening=0.0, names=0.0, checks=0.0, deciding=0.0, alone=True)
+            return re.sub(r"^[.\s]+", "", text)
+        TOOK.update(alone=False)
+        if begun.over:  # it looked good enough a moment ago, and it isn't
+            begun, ahead = Begun(begun.model, begun.audio, first=begun.first, later=True), begun.ahead
+            begun.ahead = ahead
     if on_the_chip(model):
         if not SPARE:
             try:
@@ -229,6 +342,16 @@ def hear_long(model, audio):
         return " ".join(text for text in (hear_short(model, stretch, None) for stretch in stretches if len(stretch)) if text)
     segments, _ = model.transcribe(audio, beam_size=1, vad_filter=True, hotwords=commands.HINTS, temperature=[0.0, 0.4])
     return commands.fix_words(" ".join(part.text.strip() for part in segments).strip())
+
+
+def heard_plainly(guesses, first):
+    """False when it was hard to make out: Whisper wasn't sure, and the quick ear wasn't either or heard something else."""
+    if guesses and guesses[0][0] >= CLEAR:
+        return True
+    if not first or not first.text:
+        return False
+    same = SequenceMatcher(None, commands.norm(first.text), commands.norm(guesses[0][1])).ratio() if guesses else 0
+    return first.least >= -0.8 or same >= 0.9
 
 
 def stuck(text):
@@ -297,9 +420,12 @@ def get_names_ready(model, most=8):
 
 
 def hear_short(model, audio, how_sure, begun=None):
-    global CLEARLY
+    global CLEARLY, PLAIN
     start = time.time()
-    early, begun = bool(begun), begun or Begun(model, audio)
+    early, begun = bool(begun) and (begun.ahead or begun.first is None), begun or Begun(model, audio)
+    begun.listen()
+    if not begun.listened.is_set():
+        raise begun.trouble or ValueError("the speech model stopped halfway")
     TOOK.update(listening=0.0 if early else begun.listening, early=early, names=0.0, checks=0.0)
     if not len(begun.voice):
         return ""
@@ -372,25 +498,47 @@ def hear_short(model, audio, how_sure, begun=None):
         lead = score - next((other for other, _, _, another in ranked[1:] if another != symbol), score - 99)
         return phrase if commands.fits_a_question(score - max(scores[len(phrases) :]), lead, away) else None
 
+    def from_the_quick_one(guesses):
+        """What the quick ear made of it, scored by Whisper like one of its own guesses."""
+        said = [commands.fix_words(one.text) for one in (begun.first, begun.second) if one and one.text]
+        texts = [text for text in dict.fromkeys(said) if not stuck(text)]
+        try:
+            return [(score / (len(words.encode(" " + text)) + 2) + (LEAN if text == said[0] else 0), text) for text, score in zip(texts, likely(texts))] if texts else []
+        except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):  # another version of the speech library: go by the best of Whisper's
+            return [(guesses[0][0] if guesses else -0.3, texts[0])]
+
     guesses = list(begun.guesses)
+    PLAIN = heard_plainly(guesses, begun.first)
+    guesses += from_the_quick_one(guesses)
     sure, choice, CLEARLY = choose(guesses)
     asked = time.time()
     if sure < 2:
+        if begun.first and begun.second is None:  # it listens again, for the names it knows
+            begun.expecting()
+            guesses += [guess for guess in from_the_quick_one(guesses) if guess not in guesses]
         guesses += begun.with_names()
         TOOK["names"] = time.time() - asked
         sure, choice, CLEARLY = choose(guesses)
     asked = time.time()
     if how_sure and guesses:
         try:
-            chart = one_you_use(sorted(guesses, key=lambda g: g[0], reverse=True), choice)
+            agreed = begun.first and begun.guesses and commands.norm(begun.first.text) == commands.norm(begun.guesses[0][1]) and begun.first.least >= -0.6 and begun.guesses[0][0] >= -0.4
+            plainly = agreed and not commands.nameless_chart(choice)  # both ears heard the same words, so they aren't one of your charts in disguise
+            chart = None if plainly else one_you_use(sorted(guesses, key=lambda g: g[0], reverse=True), choice)
             if chart:
                 sure, choice, CLEARLY = 2, chart, True
             elif sure < 2:
                 ranked = sorted(guesses, key=lambda g: g[0], reverse=True)
-                choice = about_one_you_use(ranked, choice) or listen_again(ranked) or choice
+                choice = not plainly and about_one_you_use(ranked, choice) or listen_again(ranked) or choice
                 CLEARLY = True  # that was a better check than comparing spellings, so commands.py doesn't have to
         except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):  # another version of the speech library
             pass
+    if how_sure and begun.first and begun.first.text and begun.first.least >= FAIRLY:
+        own = commands.fix_words(begun.first.text)
+        if not makes_sense(choice, how_sure) and makes_sense(own, how_sure):  # "Play Zach Bryan", and Whisper made it "Please act praying"
+            choice, CLEARLY, PLAIN = own, True, True
+        elif begun.first.least >= -0.5 and not how_sure(choice, True) and not how_sure(own, True) and not stuck(own):  # words for Claude, and the quick one spells those better
+            choice = own
     TOOK.update(deciding=time.time() - start - TOOK["listening"], checks=time.time() - asked)
     if stuck(choice):
         if hasattr(model, "transcribe"):

@@ -581,9 +581,12 @@ for closes, stays_on, phrases in (
     for words in phrases.split("|"):
         got = with_tabs(words)
         check(f"{words} (five tabs open)", got == (closes, stays_on, False), got)
-for words in ("Close the deal", "Close the gap", "Get rid of the first bullet", "Drop the last two sentences", "Lose the second paragraph", "Clear the cache", "Close the first position", "Shut the front door", "Go back to sleep"):
+for words in ("Close the deal", "Get rid of the first bullet", "Drop the last two sentences", "Lose the second paragraph", "Clear the cache", "Close the first position", "Shut the front door", "Go back to sleep"):
     got = with_tabs(words)
     check(f"{words}: that's not about tabs", got == ("", "Fed", True), got)
+got = with_tabs("Close the gap")  # it sounds just like something she knows
+check("Close the gap: she asks", got == ("", "Fed", False) and voice.asking.waiting() == "Did you mean \u201cclose the tab\u201d?", (got, voice.asking.NOW))
+voice.asking.NOW.clear()
 
 # apps and windows
 MAC.reset()
@@ -607,6 +610,12 @@ usual, MAC.claudes = MAC.claudes, []
 check("the last app skips Shannon's own window", do("last app", None) and MAC.app == "Notes")
 check("lock", do("system", "lock") and MAC.keys() == [("q", "control", "command")])
 check("dimmer", do("brightness", -3) and MAC.keys() == [(145, "x3")])
+MAC.did.clear()
+check("half brightness: all the way up, then down to it, so the screen never goes black", do("brightness to", 50) and MAC.keys() == [(144, "x16"), (145, "x8")], MAC.keys())
+MAC.did.clear()
+check("no brightness at all still leaves you a little", do("brightness to", 0) and MAC.keys() == [(144, "x16"), (145, "x15")], MAC.keys())
+MAC.did.clear()
+check("full brightness", do("brightness to", 100) and MAC.keys() == [(144, "x16")], MAC.keys())
 MAC.clipboard = "some words"
 check("paste into Notes makes a note", do("paste into", "Notes") and MAC.did[-1][-1] == "some words")
 check("paste into Messages", do("paste into", "Messages") and MAC.keys() == [("v", "command")])
@@ -1664,6 +1673,231 @@ def opened():
     return [did for did in MAC.did if did[0] in ("open", "go") and "Claude" not in did]
 
 
+# free flow: which sentences do something, and which are left alone
+import flow  # noqa: E402
+
+
+def out_loud(words, held=False):
+    """Something said while free flow is on."""
+    MAC.did.clear()
+    SHOWN.clear()
+    controls.FRONT.update(mac.front())
+    return voice.respond_freely(words, held, Bag(here=False), True)
+
+
+fresh_start()
+flow.LEFT.clear()
+flow.ON.set()
+MAC.volume = 50
+out_loud("Turn it up")
+check("free flow: something she knows", MAC.volume == 65 and not went_to_claude(), (MAC.volume, MAC.did))
+flow.LATELY["useful"] = 0.0
+out_loud("How was your weekend?")
+check("free flow: talk with someone goes nowhere, not even to Claude", not went_to_claude() and not opened() and said().strip() == "" and flow.LATELY["useful"] == 0.0, (MAC.did, said()))
+check("and isn't written down", "weekend" not in (voice.MISSED.read_text(encoding="utf-8") if voice.MISSED.exists() else ""))
+out_loud("Claude, how was the market today?")
+check("free flow: with his name, it goes to Claude", went_to_claude() and flow.LATELY["useful"] > 0, MAC.did)
+out_loud("Shannon, what's the best way to hedge this?")
+check("free flow: so does anything hard with hers", went_to_claude(), MAC.did)
+out_loud("Open the")
+check("free flow: half a sentence waits for the rest", not opened() and "Open the\u2026" in said(), (MAC.did, said()))
+out_loud("downloads folder")
+check("and gets it", "Downloads" in str(MAC.did), MAC.did)
+out_loud("What's the best way to hedge this", held=True)
+check("free flow: with the key down, it's all for her", went_to_claude(), MAC.did)
+usual_sound, mac.making_sound = mac.making_sound, lambda: True
+out_loud("Turn it up")
+check("free flow: a song can't turn itself up", MAC.volume == 65 and "Shannon" in said(), (MAC.volume, said()))
+out_loud("Shannon, turn it up")
+check("but you can", MAC.volume == 80, MAC.volume)
+mac.making_sound = usual_sound
+out_loud("")
+check("free flow: a cough is nothing", not MAC.did and "catch" not in said(), (MAC.did, said()))
+out_loud("That's all, thanks")
+check("free flow: and that's the end of it", not flow.ON.is_set() and "done listening" in said(), said())
+mac.DICTATING = True
+MAC.program.focus = Node("AXTextArea", "Note")
+flow.ON.set()
+out_loud("The meeting went well.")
+check("free flow while dictating: everything is typed", "The meeting went well." in str(MAC.did), MAC.did)
+mac.DICTATING = False
+MAC.program.focus = None
+flow.ON.clear()
+flow.WISH[:] = [Bag(put=lambda what: MAC.did.append(("asked for", what)))]
+check("asking for it", tell_shannon("Free flow") and ("asked for", "flow") in MAC.did, MAC.did)
+MAC.did.clear()
+check("Claude can't turn the microphone on", not claude("do", say="free flow").fine and ("asked for", "flow") not in MAC.did, MAC.did)
+check("and it can't be left to come on by itself", commands.would_do("Every weekday at 9, free flow") is None and commands.would_do("In ten minutes, free flow") is None)
+flow.WISH.clear()
+
+# inside the app in front of you
+def a_menu(name, *items):
+    return Node("AXMenuBarItem", name, inside=[Node("AXMenu", inside=[item if isinstance(item, Node) else Node("AXMenuItem", item) for item in items])])
+
+
+def in_front_of(app, *menus, page="", things=(), focus=None):
+    """An app with these menus and buttons."""
+    PretendMac.IDS.update({"Microsoft Excel": "com.microsoft.Excel", "zoom.us": "us.zoom.xos", "Finder": "com.apple.finder", "Preview": "com.apple.Preview", "Calendar": "com.apple.iCal", "Keynote": "com.apple.iWork.Keynote"})
+    fresh_start()
+    window = Node("AXWindow", "A window", (0, 25, 1400, 800), [Node("AXGroup", spot=(0, 100, 1400, 700), inside=things)])
+    MAC.reset(app=app, page=page, program=Program(window, Node("AXMenuBar", inside=[a_menu("Apple", "Lock Screen"), *menus]), focus))
+
+
+in_front_of("Microsoft Excel")
+check("the next sheet", tell_shannon("Go to the next sheet") and MAC.keys() == [(124, "option")] and not went_to_claude(), (MAC.keys(), said()))
+check("a cell", tell_shannon("Go to cell B12") and MAC.keys()[0] == ("g", "control") and ("pasted", "B12") in MAC.did and MAC.keys()[-1] == (36,), MAC.did)
+in_front_of("Microsoft Excel", a_menu("Insert", "Cells...", "Rows", "Columns"))
+check("a menu command", tell_shannon("Insert a row") and MAC.did[-1] == ("AXPress", "Rows"), (MAC.did, said()))
+in_front_of("Microsoft Excel", a_menu("Insert", "Chart"))
+check("one that isn't there: she says so, and Claude doesn't get it", not tell_shannon("Insert a row") and "rows" in said().lower() and not went_to_claude() and not MAC.did, (MAC.did, said()))
+in_front_of("zoom.us", a_menu("Meeting", "Mute audio", "Stop video"))
+check("mute me", tell_shannon("Mute me") and MAC.did[-1] == ("AXPress", "Mute audio"), (MAC.did, said()))
+check("the sound on your Mac stays as it was", "muted true" not in str(MAC.did), MAC.did)
+in_front_of("zoom.us", a_menu("Meeting", "Unmute audio", "Stop video"))
+check("muted already, so nothing flips", tell_shannon("Mute me") and not MAC.did and "muted already" in said(), (MAC.did, said()))
+in_front_of("zoom.us", a_menu("Meeting", "Join meeting"))
+check("she never says you're muted when she can't tell", not tell_shannon("Mute me") and "already" not in said() and not MAC.did, (MAC.did, said()))
+in_front_of("Safari", page="https://meet.google.com/abc-defg-hij", things=[Node("AXButton", "Turn off microphone (\u2318 + d)"), Node("AXButton", "Leave call")])
+check("the same in Google Meet, by the button", tell_shannon("Mute myself") and MAC.did[-1][0] == "AXPress" and "Turn off microphone" in MAC.did[-1][1], (MAC.did, said()))
+in_front_of("Safari", page="https://meet.google.com/abc-defg-hij", things=[Node("AXButton", "Turn on microphone (\u2318 + d)")])
+check("muted already there too", tell_shannon("Mute myself") and not MAC.did and "muted already" in said(), (MAC.did, said()))
+in_front_of("Preview")
+check("a page in a PDF", tell_shannon("Go to page five") and MAC.keys()[0][0] == "g" and ("pasted", "5") in MAC.did and MAC.keys()[-1] == (36,), MAC.did)
+in_front_of("Finder")
+check("list view", tell_shannon("Show it as a list") and MAC.keys() == [("2", "command")], MAC.keys())
+in_front_of("Safari", page="https://calendar.google.com/calendar/u/0/r/week")
+check("a letter on a page", tell_shannon("Month view") and MAC.keys() == [("m",)], MAC.keys())
+in_front_of("Safari", page="https://calendar.google.com/calendar/u/0/r/week", focus=Node("AXTextField", "Search"))
+check("not while you're typing: it would land in your words", not tell_shannon("Month view") and not MAC.keys() and "typing" in said(), (MAC.keys(), said()))
+in_front_of("Safari", page="https://www.nytimes.com/")
+check("it was for another app", not do("in app", ("Excel", "Next sheet", [["right", "option"]])) and not MAC.keys() and "Excel" in said(), (MAC.keys(), said()))
+in_front_of("Finder")
+check("Claude can do these too", claude("do", say="Switch to list view").fine and MAC.keys() == [("2", "command")], MAC.did)
+in_front_of("Finder", a_menu("View", Node("AXMenuItem", "Sort By", inside=[Node("AXMenu", inside=[Node("AXMenuItem", "Name"), Node("AXMenuItem", "Date Modified")])])))
+check("a menu inside a menu", tell_shannon("Sort by date") and MAC.did[-1] == ("AXPress", "Date Modified"), (MAC.did, said()))
+in_front_of("Finder", a_menu("File", "New Finder Window", "Compress \u201cQ4 report\u201d", "Move to Trash"))
+check("a command with a file's name in it", tell_shannon("Compress this") and MAC.did[-1] == ("AXPress", "Compress \u201cQ4 report\u201d"), (MAC.did, said()))
+
+# asking back, and what your answer does
+import asking  # noqa: E402
+
+fresh_start()
+check("half a request: she asks for the rest, and nothing happens yet", tell_shannon("Open the") and "Open what?" in said() and not opened() and not went_to_claude(), (said(), MAC.did))
+check("the rest is enough", tell_shannon("Downloads folder") and "Downloads" in str(MAC.did) and not went_to_claude(), MAC.did)
+fresh_start()
+tell_shannon("Search YouTube for")
+check("never mind", tell_shannon("Never mind") and not opened() and not went_to_claude() and not asking.waiting(), MAC.did)
+fresh_start()
+mac.TIMERS.clear()
+check("a timer with no time asks how long, and stops nothing", tell_shannon("Set a timer") and "how long" in said() and "cancel" not in said().lower() and not mac.TIMERS, said())
+check("and then sets it", tell_shannon("Ten minutes") and len(mac.TIMERS) == 1, (said(), mac.TIMERS))
+mac.TIMERS.clear()
+voice.hands.new_question()
+check("Claude is told what's missing", not claude("do", say="Set a timer").fine and "how long" in claude("do", say="Set a timer").text and not mac.TIMERS, claude("do", say="Set a timer").text)
+fresh_start()
+MAC.tabs = [["1", "1", False, "https://a.com/", "A"], ["1", "2", True, "https://b.com/", "B"]]
+check("something close to what she knows: she asks", tell_shannon("Close the gap") and "Did you mean \u201cclose the tab\u201d?" in said() and len(MAC.tabs) == 2, (said(), MAC.tabs))
+check("yes", tell_shannon("Yes") and len(MAC.tabs) == 1 and not went_to_claude(), MAC.tabs)
+MAC.tabs = [["1", "1", False, "https://a.com/", "A"], ["1", "2", True, "https://b.com/", "B"]]
+check("and she remembers", later("Close the gap") and len(MAC.tabs) == 1 and "Did you mean" not in said() and not went_to_claude(), (said(), MAC.tabs))
+check("without saying Claude taught her", "from Claude" not in said(), said())
+check("only those words, not ones like them", lessons.saved()["phrases"] and lessons.saved()["phrases"][-1].get("exact") is True, lessons.saved()["phrases"])
+check("no: she forgets it again", tell_shannon("No") and not lessons.saved()["phrases"], lessons.saved())
+fresh_start()
+tell_shannon("Close the gap")
+check("no, and then it's for Claude if you say so", tell_shannon("No") and "another way" in said() and not went_to_claude() and tell_shannon("Send it to Claude") and ("pasted", "Close the gap") in MAC.did, MAC.did)
+asking.NOW.clear()
+
+# one thing right after another
+fresh_start()
+usual_wait, waited = safari.wait_for_page, []
+safari.wait_for_page = lambda page, before, *more, **how: waited.append(page) or True
+tell_shannon("Go to CNBC")
+tell_shannon("Scroll down")
+check("scrolling waits for the page you just asked for", waited == ["https://www.cnbc.com"], waited)
+waited.clear()
+tell_shannon("Scroll down")
+check("only once", not waited, waited)
+tell_shannon("Go to CNBC")
+tell_shannon("Turn it up")
+check("the volume doesn't wait for a page", not waited, waited)
+tell_shannon("Go to CNBC")
+CLOCK[0] += 30
+tell_shannon("Scroll down")
+check("nor does anything a while later", not waited, waited)
+safari.wait_for_page = usual_wait
+
+# starting on the first part while you're still talking
+def still_talking(words, app="Safari", page="https://www.example.com/"):
+    """What happens at a pause, with the key still down."""
+    fresh_start()
+    MAC.reset(app=app, page=page)
+    voice.EARLY.clear()
+    voice.TALKING.set()
+    voice.begin_early(words, time.time(), mac.front())
+    voice.TALKING.clear()
+    return list(MAC.did)
+
+
+begun = still_talking("Open Notes and go to CNBC")
+check("the first part starts while you're talking", ("open", "-a", "Notes") in begun and "cnbc" not in str(begun), begun)
+controls.FRONT.update(mac.front())
+early = voice.respond("Open Notes and go to CNBC and scroll down", Bag(here=False), True) and list(MAC.did)
+fresh_start()
+usual = tell_shannon("Open Notes and go to CNBC and scroll down") and list(MAC.did)
+check("and the rest comes after it, the same as ever", early and early == usual, (early, usual))
+begun = still_talking("Go to CNBC and scroll down")
+check("a site counts too", "cnbc.com" in str(begun), begun)
+controls.FRONT.update(mac.front())
+check("and isn't opened twice", voice.respond("Go to CNBC and scroll down", Bag(here=False), True) and str(MAC.did).count("cnbc.com") == 1 and ("wheel", -5) in MAC.did, MAC.did)
+check("the next request starts from the beginning", tell_shannon("Go to CNBC and scroll down") and "wheel" in str(MAC.did), MAC.did)
+still_talking("Open Notes and go to CNBC")
+check("it turned out you'd said something else", tell_shannon("Open Messages and go to CNBC") and ("open", "-a", "Messages") in MAC.did and "cnbc.com" in str(MAC.did), MAC.did)
+for words, why in (
+    ("Open Notes", "only one part so far, and it may still change"),
+    ("Search YouTube for cats and play the first video", "a search may not be over"),
+    ("Type hello and press enter", "typing"),
+    ("Close this tab and go to CNBC", "closing something"),
+    ("Text Katie I'm on my way and open Notes", "a message"),
+    ("Open Notes, no wait, open Safari and go to CNBC", "you changed your mind"),
+    ("Pause and open Notes", "anything but opening something"),
+):
+    begun = still_talking(words)
+    check(f"not yet: {why}", not begun, begun)
+check("not while you're looking at Claude: it may be a message", not still_talking("Open Notes and go to CNBC", app="Claude", page=""), MAC.did)
+voice.WORKING.set()
+check("not while the last thing is still happening", not still_talking("Open Notes and go to CNBC"), MAC.did)
+voice.WORKING.clear()
+fresh_start()
+voice.begin_early("Open Notes and go to CNBC", time.time(), mac.front())
+check("not once you've let go", not MAC.did, MAC.did)
+fresh_start()
+voice.EARLY.clear()
+voice.TALKING.set()
+now, place = time.time(), mac.front()
+voice.begin_early("Open Notes and go to CNBC", now, place)
+voice.begin_early("Open Notes and go to CNBC and open Messages", now, place)
+voice.TALKING.clear()
+check("once each time you talk", len([one for one in MAC.did if one[0] == "open"]) == 1, MAC.did)
+voice.EARLY.clear()
+fresh_start()
+MAC.reset(page="https://www.example.com/")
+usual_look, real_sleep = safari.looking_at, threading.Event().wait
+safari.looking_at = lambda: real_sleep(0.3) and None or ("https://www.example.com/", "")
+voice.TALKING.set()
+over = threading.Event()
+import _thread  # noqa: E402
+
+_thread.start_new_thread(lambda: (voice.begin_early("Go to CNBC and scroll down", time.time(), mac.front()), over.set()), ())
+real_sleep(0.1)
+voice.TALKING.clear()
+controls.FRONT.update(mac.front())
+voice.respond("Go to CNBC and scroll down", Bag(here=False), True)
+over.wait(5)
+safari.looking_at = usual_look
+check("you let go just as it was starting: it still opens once", len([one for one in MAC.did if "cnbc.com" in str(one)]) == 1 and ("wheel", -5) in MAC.did, MAC.did)
+voice.EARLY.clear()
+
 fresh_start()
 check("the first time, it goes to Claude", tell_shannon("Slap on some Morgan Wallen") and went_to_claude(), MAC.did)
 check("Claude does it", claude("do", say="play Morgan Wallen on Spotify").fine)
@@ -2010,6 +2244,13 @@ tell_shannon("Every trading day at 3:45 pull up SPY")
 check("what repeats", tell_shannon("What do you do every day?") and "Every weekday at 9:15 AM: pull up MNQ" in said() and "Every day the market is open, at 3:45 PM" in said(), said())
 check("Claude can't set one up", not claude("do", say="every weekday at 9 open TradingView").fine and len(routines.saved()) == 2, routines.saved())
 check("or stop one", not claude("do", say="cancel all my routines").fine and len(routines.saved()) == 2, routines.saved())
+mac.TIMERS.clear()
+check("Claude can put off what it may do itself", claude("do", say="in ten minutes open TradingView").fine and len(mac.TIMERS) == 1, mac.TIMERS)
+for alarm in list(mac.TIMERS):
+    alarm[2].cancel()
+mac.TIMERS.clear()
+for later_on in ("in ten minutes run my morning shortcut", "in ten minutes ask Claude to open my email", "when MNQ hits 22,000, run my morning shortcut", "when MNQ hits 22,000, ask Claude to check my email", "in ten minutes quit Shannon"):
+    check(f"Claude can't put off what has to come from your own voice: {later_on}", not claude("do", say=later_on).fine and not mac.TIMERS and not voice.price_watch.WATCHING, (mac.TIMERS, voice.price_watch.WATCHING))
 MAC.did.clear(), SHOWN.clear()
 check("when its time comes", voice.do_it_now(voice.Due("pull up MNQ"), True) and "MNQ1" in str(MAC.did) and "It's time: pull up MNQ" in said(), (said(), MAC.did))
 check("stopping one", tell_shannon("Stop pulling up MNQ every day") and [one["does"] for one in routines.saved()] == ["pull up SPY"], (said(), routines.saved()))

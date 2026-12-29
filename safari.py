@@ -633,7 +633,7 @@ def looking_at():
     return (tab["address"], page_source(tab)) if tab else ("", "")
 
 
-def wait_for_page(address, before, limit=9.0, enough=lambda: False):
+def wait_for_page(address, before, limit=9.0, enough=lambda: False, settle=0.4):
     """Gives a page time to open, so the next step doesn't act on the one you just left. enough() ends it early."""
     wanted, start, last = without_www(address), time.time(), None
     while time.time() - start < limit and not enough():
@@ -645,7 +645,7 @@ def wait_for_page(address, before, limit=9.0, enough=lambda: False):
             source = page_source(tab)
             new = source and (source != before[1] or without_www(before[0]) == here)
             if new and links.up_to_date(tab["address"], source) and ("</html" in source[-3000:].lower() or source == last):
-                time.sleep(0.4)
+                time.sleep(settle)
                 return True
             last = source
         time.sleep(0.25)

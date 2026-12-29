@@ -78,6 +78,12 @@ for text, wanted in {
 for text in ("Show me the news on Spotify", "Pull up a chart of Spotify", "Show me the earnings on Spotify", "What's the stock price of Spotify", "Find me jobs at Spotify", "Music", "The music is too loud", "Is Spotify down", "Can you explain how Spotify makes money"):
     got = say(text)
     check(f"{text}: that isn't about playing anything", bool(got) and (got[0] == "spotify" or "open.spotify.com" in str(got)), False)
+for text, wanted in {"Turn on shuffle": does("shuffle", "on"), "Shuffle": does("shuffle", "on"), "Shuffle my music": does("shuffle", "on"), "Turn off shuffle": does("shuffle", "off"), "Turn on repeat": does("repeat", "on"), "Turn off repeat": does("repeat", "off"), "Repeat this song": does("repeat", "on"), "Put it on shuffle": does("shuffle", "on")}.items():
+    check(f"nothing else has that: {text}", say(text), wanted)
+for text in ("Repeat that", "Repeat", "Shuffle the deck", "Repeat after me", "Can you repeat the question", "Loop in Keith"):
+    got = say(text)
+    check(f"that isn't about music: {text}", bool(got) and got[0] == "spotify", False)
+check("without its app, it's no use", say("Turn on shuffle", apps={"safari": "Safari"}), None)
 check("at 5", say("At 5 play my liked songs")[1][1], "play my liked songs")
 check("every morning", say("Play my liked songs every morning at 8")[1][2], "Play my liked songs")
 
@@ -167,8 +173,8 @@ check("sure about a name", spotify.pick(spotify.rows(page(*AN_ARTIST)), "Morgan 
 check("not sure about something else", spotify.pick(spotify.rows(page(*AN_ARTIST)), "Zach Bryan")[1] < 0.8)
 now = spotify.bar(page(*AN_ARTIST))
 check("what's playing", (now["song"], now["by"], now["on"]), ("I Ain't Worried", "OneRepublic", False))
-now = spotify.bar(page(*TOP, *LIBRARY, *along_the_bottom("GASS (feat. Travis Brian)", ("Nemzzz", "Travis Brian"), on=True), *CHIPS))
-check("two artists", (now["song"], now["by"], now["on"]), ("GASS (feat. Travis Brian)", "Nemzzz, Travis Brian", True))
+now = spotify.bar(page(*TOP, *LIBRARY, *along_the_bottom("GASS (feat. Travis Scott)", ("Nemzzz", "Travis Scott"), on=True), *CHIPS))
+check("two artists", (now["song"], now["by"], now["on"]), ("GASS (feat. Travis Scott)", "Nemzzz, Travis Scott", True))
 check("no bar, no answer", spotify.bar(page(*TOP)), {})
 
 # ---------------------------------------------------------------- pressing things
@@ -289,12 +295,12 @@ carry_out(("nth", "2", False), page=AN_ARTIST)
 check("play the second one", PRESSED, ["Play Just Good Music"])
 # your liked songs with the first one on: its button only says "Pause", and its name comes after
 SONGS = ("button Change visible columns", "text 1", "button Pause", "text Music All Over E", "link Finn Askew", "link Music All Over", "button Add to playlist", "text 2:33", "menu More options for Music All Over by Finn Askew",
-         "text 2", "button Play 4 Raws by EsDeeKid", "text 4 Raws E", "link EsDeeKid", "link Rebel", "button Add to playlist", "text 2:27", "menu More options for 4 Raws by EsDeeKid", "text 3", "button Play GASS by Nemzzz, Travis Brian", "text GASS E", "link Nemzzz", "link Travis Brian", "menu More options for GASS")
+         "text 2", "button Play 4 Raws by EsDeeKid", "text 4 Raws E", "link EsDeeKid", "link Rebel", "button Add to playlist", "text 2:27", "menu More options for 4 Raws by EsDeeKid", "text 3", "button Play GASS by Nemzzz, Travis Scott", "text GASS E", "link Nemzzz", "link Travis Scott", "menu More options for GASS")
 THE_LIKES = (*TOP, *LIBRARY, *along_the_bottom("Music All Over", ("Finn Askew",), on=True), "text Playlist", "link Sam", "button Pause Liked Songs", "button Enable Shuffle for Liked Songs", "button Download", *SONGS)
 check("a playlist's songs", [(row.name, row.on) for row in spotify.listed(page(*THE_LIKES))], [("Music All Over", True), ("4 Raws", False), ("GASS", False)])
 there = {"spotify:collection:tracks": THE_LIKES}
 check("from the first song, when it's on: back to its start", (carry_out(("from", (1, "liked"), False), page=HOME, links=there), PRESSED[:], OPENED[:]), (True, ["Previous"], [("spotify:collection:tracks", False)]))
-check("from the third", (carry_out(("from", (3, "liked"), False), page=HOME, links=there), PRESSED[:]), (True, ["Play GASS by Nemzzz, Travis Brian"]))
+check("from the third", (carry_out(("from", (3, "liked"), False), page=HOME, links=there), PRESSED[:]), (True, ["Play GASS by Nemzzz, Travis Scott"]))
 check("one that isn't showing", (carry_out(("from", (40, "liked"), False), page=HOME, links=there), PRESSED[:], SAID[-1]), (True, [], "I don't see song number 40 in your liked songs."))
 check("the one that's playing, from the top", (carry_out(("from", (2, ""), False), page=HOME, links=there), PRESSED[:], OPENED[:]), (True, ["Play 4 Raws by EsDeeKid"], [("spotify:collection:tracks", False)]))
 IN_THE_GYM = (*TOP, *LIBRARY, *along_the_bottom(shuffle="Enable Shuffle for Gym Music"), "text Playlist", "link Sam", "button Play Gym Music", "button Enable Shuffle for Gym Music", "button Play Some Song by Some Band", "text Some Song", "link Some Band", "button Play Another by Someone", "link Someone")

@@ -165,8 +165,11 @@ heard_it, shown, played = [], [], []
 scripts.SETTINGS = Path(tempfile.mkdtemp()) / "my_speed.json"
 voice.IS_MAC, voice.play, voice.print = True, lambda name, loud=1.0: played.append((name, loud)), lambda *_: None
 voice.mac = types.SimpleNamespace(hush=lambda: False, front=lambda: {"name": "Safari", "app": "com.apple.Safari", "page": "", "pid": "5"})
-voice.screen, voice.hud = types.SimpleNamespace(notice=lambda place: None), types.SimpleNamespace(show=lambda words, seconds=0: shown.append(words))
-voice.ears = types.SimpleNamespace(quiet_for=lambda audio: 0.0, HeadStart=lambda model, so_far, show: types.SimpleNamespace(so_far=so_far, show=show))
+voice.screen, voice.hud = types.SimpleNamespace(notice=lambda place: None), types.SimpleNamespace(show=lambda words, seconds=0: shown.append(words), clear=lambda: shown.append(""))
+freely, TALKED = [], {"for": 0.0, "then": ""}  # how often free flow was started, and how long since the last word in a recording
+voice.flow = types.SimpleNamespace(WISH=[], go=lambda recorder, events, heard, model: freely.append((recorder, model)) or TALKED["then"])
+voice.mac.DICTATING = False
+voice.ears = types.SimpleNamespace(quiet_for=lambda audio: TALKED["for"], HeadStart=lambda model, so_far, show: types.SimpleNamespace(so_far=so_far, show=show, over=threading.Event()))
 events, heard = queue.Queue(), queue.Queue()
 voice.MODEL = "the model"
 threading.Thread(target=voice.record, args=(events, heard), daemon=True).start()
@@ -210,6 +213,54 @@ check("the microphone won't start: say so, and unmute", isinstance(problem, Zero
 mic.Recorder.start = usual
 _, muted = hold(0.1)
 check("and the next one works", muted == 1 and SPEAKER["mute"] == 0)
+
+
+# a tap, two taps, or asking for free flow
+def tap(how="tap", said=False):
+    """A quick press. Returns (what came out, what's on the screen)."""
+    shown.clear(), did.clear()
+    TALKED["for"] = 0.0 if said else None
+    before = len(opened)
+    events.put("down")
+    while len(opened) == before or "start" not in did:
+        pass
+    opened[-1].callback(np.full((640, 1), 0.1, "float32"), 640, None, None)
+    events.put(how)
+    try:
+        out = heard.get(timeout=5 if said else 0.6)
+    except queue.Empty:
+        out = None
+    TALKED["for"] = 0.0
+    return out, list(shown)
+
+
+out, seen = tap()
+check("a tap isn't something you said", out is None and SPEAKER["mute"] == 0 and did[-1] == "close" and not freely, (out, did[-1:]))
+check("it says how it works", "Hold the key" in seen[-1] and "twice" in seen[-1], seen)
+voice.mac.hush = lambda: True
+out, seen = tap()
+check("a tap to stop her reading is only that", out is None and "twice" not in seen[-1], seen)
+voice.mac.hush = lambda: False
+out, seen = tap(said=True)
+check("quick, but you said something", out is not None and out[0].shape == (640,), out)
+out, seen = tap("twice")
+check("two taps start free flow", out is None and len(freely) == 1 and freely[0][1] == "the model" and SPEAKER["mute"] == 0, (out, freely))
+_, muted = hold(0.1)
+check("and holding the key works again after it", muted == 1 and SPEAKER["mute"] == 0)
+events.put("flow")
+for _ in range(500):
+    if len(freely) == 2:
+        break
+    threading.Event().wait(0.01)
+check("asking for it starts it too", len(freely) == 2, len(freely))
+voice.mac.DICTATING = True
+out, seen = tap("twice")
+check("two taps work while you're dictating", len(freely) == 3, len(freely))
+voice.mac.DICTATING = False
+usual, voice.voice_test = voice.voice_test, types.SimpleNamespace(going=lambda: True, reading=lambda: "Read this")
+out, seen = tap("twice")
+check("not while you're reading lines out loud", len(freely) == 3 and seen[-1] == "Read this", (len(freely), seen))
+voice.voice_test = usual
 before = len(opened)
 events.put("down")
 while len(opened) == before or SPEAKER["mute"] == 0:

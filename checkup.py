@@ -29,6 +29,7 @@ import mac
 import meaning
 import mic
 import price_watch
+import quick
 import replies
 import safari
 import scripts
@@ -103,16 +104,29 @@ def clips(phrases=SAMPLES):
                 yield words, np.frombuffer(file.readframes(file.getnframes()), dtype="<i2").astype("float32") / 32768
 
 
+def wake_them():
+    """Pressing the key wakes the speech models up, and they're awake by the time you've said something. Returns how long that took."""
+    import numpy as np
+
+    start = time.time()
+    if ears.IN_USE:
+        ears.wake(ears.IN_USE[0])
+    if quick.EAR is not None:
+        quick.hear(np.random.default_rng(1).normal(0, 0.001, 16000).astype("float32"))
+    return time.time() - start
+
+
 def speech(hear, spoken):
     """What Shannon makes of them, and how long it takes: the sound first, then the words."""
-    right, took, heard = 0, [], []
+    woke, right, took, heard = wake_them(), 0, [], []
     for words, audio in spoken:
         start = time.time()
         text = hear(audio)
-        took.append(f"{time.time() - start:.2f} s ({ears.TOOK.get('listening', 0):.2f} + {ears.TOOK.get('deciding', 0):.2f})")
+        parts = ("quick", "sure") if ears.TOOK.get("alone") else ("quick", "sure", "listening", "deciding") if quick.EAR else ("listening", "deciding")
+        took.append(f"{time.time() - start:.2f} s ({' + '.join(f'{ears.TOOK.get(part, 0):.2f}' for part in parts)})")
         right += commands.would_do(text) == commands.would_do(words)
         heard.append(text)
-    return right == len(SAMPLES), f"{right} of {len(SAMPLES)} understood, {', '.join(took)} ({' | '.join(heard)})"
+    return right == len(SAMPLES), f"{right} of {len(SAMPLES)} understood, {', '.join(took)} ({' | '.join(heard)}). They woke up in {woke:.2f} s"
 
 
 def kinds_of_things(app):
@@ -130,6 +144,47 @@ def awake():
     except ImportError:
         return True
     return not (CGSessionCopyCurrentDictionary() or {}).get("CGSSessionScreenIsLocked") and not CGDisplayIsAsleep(CGMainDisplayID())
+
+
+def low_power():
+    """Low Power Mode makes everything on a Mac slower, and hearing you is no exception."""
+    if re.search(r"lowpowermode\s+1", subprocess.run(["pmset", "-g"], capture_output=True, text=True).stdout or ""):
+        return None, "it's on, so your Mac takes longer to hear you. To have it only when you need it: System Settings > Battery > Low Power Mode > Only on Battery"
+    return True, "off"
+
+
+def quick_ear(spoken):
+    """How quick the quick ear is here, and how often its words were enough on their own."""
+    if not quick.here():
+        return None, "not on this Mac yet. \u201cShannon, get faster\u201d brings it in"
+    if quick.EAR is None:
+        return None, "it isn't quicker on this Mac, so it's not in use" if scripts.settings().get("quick") == "no" else "it's here, and it still has to show what it can do"
+    took, right = [], 0
+    for words, sound in spoken:
+        start = time.time()
+        heard = quick.hear(sound)
+        took.append(time.time() - start)
+        right += bool(heard and ears.alike(words, heard.text))
+    more = ""
+    if spoken and ears.IN_USE and ears.on_the_chip(ears.IN_USE[0]):  # do they slow each other down? That's different on every Mac
+        by_itself, at_once = [], []
+        for _, sound in spoken:
+            start = time.time()
+            quick.hear(sound)
+            by_itself.append(time.time() - start)
+        for _, sound in spoken:
+            start, careful = time.time(), ears.Begun(ears.IN_USE[0], sound, later=True)
+            careful.at_the_same_time()
+            quick.hear(sound)
+            at_once.append(time.time() - start)
+            careful.drop()
+            careful.listened.wait(3)
+        again, together = sum(by_itself) / len(spoken), sum(at_once) / len(spoken)
+        scripts.remember(quick_together=together < 1.3 * again)
+        more = f", {again:.2f} s right after, {together:.2f} s with the careful one at work too"
+    alone = re.findall(r"alone ([\d.]+)", TIMES.read_text(encoding="utf-8"))[-60:] if TIMES.exists() else []
+    enough = f", and its words were enough for {sum(float(one) > 0 for one in alone)} of the last {len(alone)} things you said" if alone else ""
+    return right >= 0.75 * len(spoken), f"{sum(took) / max(1, len(took)):.2f} s a phrase{more}, {right} of {len(spoken)} right{enough}"
 
 
 def looks(hear, name, cores):
@@ -374,9 +429,9 @@ def looks(hear, name, cores):
     except (OSError, subprocess.CalledProcessError, wave.Error):
         spoken = []
     return [
-        ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", may_press),
+        ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Low Power Mode", low_power), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", may_press),
         ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Bringing an app forward", comes_forward), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("Price alerts", alerts), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Spotify's buttons", spotifys_buttons), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
-        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
+        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("The quick ear", lambda: quick_ear(spoken)), ("Your own voice", own_voice), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 
 

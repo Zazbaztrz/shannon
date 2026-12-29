@@ -51,6 +51,8 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+import apps
+import asking
 import buttons
 import checkup
 import commands
@@ -58,6 +60,7 @@ import controls
 import ears
 import everyday
 import filling
+import flow
 import following
 import routines
 import hands
@@ -68,6 +71,7 @@ import mic
 import pages
 import pointing
 import price_watch
+import quick
 import quiz
 import replies
 import safari
@@ -96,7 +100,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "commands", "chip", "ears", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "commands", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -114,9 +118,19 @@ def reload_words():
             if name in sys.modules:
                 importlib.reload(sys.modules[name])
         scripts.begin()
+        quick.expect(commands.names_to_expect())
         print("Picked up your latest words and commands.")
     except Exception as error:
         print(f"There's a mistake in one of the files, so I'm still using the old one: {error}")
+
+
+def up_to_date(version, now=False):
+    """Reads in files that have changed, once they've settled and nobody's waiting. now: you've just said something, so whatever is there counts."""
+    latest = words_version()
+    if latest == version or not now and time.time() - max(latest) / 1e9 < 4:
+        return version
+    reload_words()
+    return latest
 
 
 ME = {"version": Path(__file__).stat().st_mtime_ns}
@@ -217,7 +231,7 @@ def run_command(kind, target):
         return all([webbrowser.open(page or "https://www.google.com") for page in ([target] if kind == "url" else target)])
     if controls.NUMBERS and kind not in ("numbers", "press number"):
         screen.numbers(False)  # they're about to be in the wrong place
-    for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands, spotify, filling):
+    for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands, spotify, filling, flow, apps):
         if kind in part.DOES:
             return bool(part.DOES[kind](target))
     tell(f"Opening {target}" if kind == "app" else f"Opening your {target} folder")
@@ -234,8 +248,12 @@ def run_command(kind, target):
 
 def faster():
     """Moves the listening to your graphics chip, if it's quicker there."""
+    if quick.EAR is None and IS_MAC:
+        threading.Thread(target=get_quick, daemon=True).start()
+        if not quick.here():
+            return True
     if ears.ON == "the graphics chip":
-        tell("I'm already on your graphics chip. That's as fast as I go.")
+        tell("I'm already on your graphics chip" + (", with the quick ear on. That's as fast as I go." if quick.EAR is not None else ". Trying the quick ear too."))
         return True
     if not IS_MAC or platform.machine() != "arm64":
         tell("That needs a Mac with an Apple chip.")
@@ -256,6 +274,79 @@ def get_quicker():
         note_miss(str(reason), "trying the graphics chip didn't work")
     tell("Getting Apple's mlx library, about 50 MB. I'll restart when it's in.")
     add_mlx()
+
+
+def get_quick():
+    """The quick ear: what it needs, one try-out on this Mac, and then it's in use."""
+    try:
+        if not quick.here():
+            tell(f"Getting the quick ear, about {quick.SIZE} MB. I'll tell you when it's in.", 8)
+            told = [0.0]
+
+            def progress(share):
+                if share - told[0] >= 0.25:
+                    told[0] = share
+                    hud.show(f"The quick ear: {share:.0%} of the way in", 4)
+
+            quick.fetch(progress)
+        trouble = quick.library()
+        if trouble:
+            raise ValueError(trouble)
+        if not try_quick(again=True):
+            tell("The quick ear is in, but it isn't quicker on this Mac, so I'll go on as I was.", 8)
+    except Exception as reason:
+        tell("The quick ear didn't go in, so I'm staying as I am.")
+        note_miss(f"quick ear: {reason}", "faster didn't work")
+
+
+def try_quick(again=False):
+    """Starts using the quick ear if it's here and has shown it's quicker. again: have it show that now."""
+    known = scripts.settings()
+    if not quick.here() or known.get("quick") == "no" and not again or not quick.load(known.get("quick_cores") or fast_cores()):
+        return False
+    quick.expect(commands.names_to_expect())
+    if again or known.get("quick") != "yes":
+        spoken = [*checkup.clips(), *checkup.clips(checkup.MORE)]
+        took = {}
+        for cores in dict.fromkeys((2, fast_cores())):  # more cores aren't always quicker
+            if quick.load(cores):
+                took[cores] = sum(time_of(lambda sound=sound: quick.hear(sound)) for _, sound in spoken[:4])
+        best = min(took, key=took.get) if took else fast_cores()
+        if list(took)[-1:] != [best] and not quick.load(best):
+            return False
+        scripts.remember(quick_cores=best)
+        ear, quick.EAR = quick.EAR, None  # the careful one on its own first
+        try:
+            careful = [time_of(lambda sound=sound: ears.hear(MODEL, sound, commands.how_sure)) for _, sound in spoken]
+        finally:
+            quick.EAR = ear
+        good, mine, theirs, wrong = quick.compare(spoken, careful, ears.alike)
+        scripts.remember(quick="yes" if good else "no", quick_took=round(mine, 3), careful_took=round(theirs, 3))
+        if not good:
+            quick.EAR = None
+            note_miss(f"{mine:.2f} s instead of {theirs:.2f} s, {len(wrong)} of {len(spoken)} wrong", "the quick ear isn't better here")
+            return False
+        tell(f"I hear you quicker now: {mine:.1f} seconds instead of {theirs:.1f}.", 8)
+    return True
+
+
+def wake_quick(after=None):
+    """When Shannon starts: the quick ear is loaded if it's in use. If it's here and hasn't shown what it can do yet, that comes after the self-check, so they don't slow each other down."""
+    known = scripts.settings()
+    if known.get("quick") == "yes":
+        if not try_quick():
+            note_miss("it was working before", "the quick ear didn't start")
+    elif known.get("quick") != "no" and quick.here() and time.time() - known.get("quick_tried", 0) > 86400:
+        if after:
+            after.join(240)
+        scripts.remember(quick_tried=int(time.time()))
+        get_quick()
+
+
+def time_of(job):
+    start = time.time()
+    job()
+    return time.time() - start
 
 
 def add_mlx():
@@ -282,6 +373,9 @@ def finish_setup():
         buttons.ask_for_it()
         tell(f"{buttons.how_to_allow('To let me type and press buttons')} Then say \u201cShannon, finish setting up\u201d again.{meanwhile}", 14)
         return True
+    if quick.EAR is None and scripts.settings().get("quick") != "no":
+        threading.Thread(target=get_quick, daemon=True).start()
+        meanwhile += f" I'm getting the quick ear too, about {quick.SIZE} MB, so I hear you faster." if not quick.here() else ""
     if not hands.connected():
         worked = hands.connect()
         if worked:
@@ -307,15 +401,43 @@ def ask_for_hands():
         buttons.ask_for_it()
 
 
-ON_THE_PAGE = {"click", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
+ON_THE_PAGE = {"in app", "click", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
+
+
+WORKING = threading.Event()  # set while something you said is being done
+BEGINNING = threading.Lock()  # held while that's going on
+EARLY = {}  # the step that was started while you were still talking, when, and what was in front of you before it
+
+
+def begin_early(words, turn, place):
+    """"Open Safari and go to CNBC and..." You're still talking, but the first part won't change any more, so it starts now. Only opening things, and never the last part so far. turn: when you pressed the key."""
+    if WORKING.is_set() or not place or controls.CLAUDE_APP.search(place.get("app") or "") or re.search(r"\b(?:no|wait|actually|i mean|not)\b", words, re.I):  # the last thing you said is still happening, or this may be for Claude
+        return
+    with BEGINNING:
+        if EARLY.get("turn") == turn or not TALKING.is_set():
+            return
+        controls.FRONT.update(place)
+        action = commands.would_do(words)
+        if not action or action[0] != "steps" or len(action[1]) < 2:
+            return
+        kind, target = action[1][0]
+        if kind != "app" and not (kind == "url" and (target in commands.HOME_PAGES or target.startswith(commands.CHART_PAGE + "?symbol="))):
+            return
+        EARLY.update(turn=turn, step=(kind, target), when=time.time(), before=safari.looking_at() if kind == "url" else ("", ""))
+        print(f"Starting on the first part: {kind}")
+        run_command(kind, target)
 
 
 def run_steps(actions):
     """Does each part in order, letting a page or app open before the next part uses it."""
+    with BEGINNING:  # let go just as it was starting? Then this waits for that
+        begun = dict(EARLY) if EARLY.get("step") == tuple(actions[0]) and time.time() - EARLY["when"] < 45 else {}
+        EARLY.pop("step", None)
     for number, (kind, target) in enumerate(actions):
         waiting = kind in ("url", "urls", "click", "this one") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE and not (kind == "url" and spotify.takes(target))
-        before = safari.looking_at() if waiting else ("", "")
-        if not run_command(kind, target):
+        ahead = bool(begun) and not number  # this one is under way already
+        before = begun["before"] if ahead else safari.looking_at() if waiting else ("", "")
+        if not ahead and not run_command(kind, target):
             if number:
                 tell(f"I did the first {'part' if number == 1 else f'{number} parts'}, then got stuck.")
             return False
@@ -459,7 +581,6 @@ def deliver(text, to_claude, send, extra="", picture=False):
 # ---------------------------------------------------------------- deciding
 
 MISSED = HERE / "missed.txt"
-LIKE_A_COMMAND = re.compile(r"^(?:(?:ok|okay|now|hey|please|can you)[\s,]+)*(?:shannon|open|pull|bring|play|pause|click|press|hit|tap|go|close|switch|scroll|turn|show|find|search|look up|start|stop|skip|type|set|put|move|make it|zoom|mute|next|previous|back)\b", re.I)
 
 
 def note_miss(text, why):
@@ -520,6 +641,15 @@ def notice_what_you_meant(text):
         tell(f"Got it. When I hear \u201c{pair[0]},\u201d I'll know you mean {pair[1]}.", 5)
 
 
+def ask_you(question):
+    """Puts a question on the screen. The next thing you say is the answer."""
+    ME["did"], ME["action"] = "asked", None
+    print(question)
+    hud.SAID.append(question)
+    hud.show(question, asking.PATIENCE)
+    return True
+
+
 CALLED_OFF = ("later", "timer", "every", "price watch", "reminder", "reminder moved", "list")  # "cancel that" right after one of these is about it
 
 
@@ -532,10 +662,29 @@ def respond(text, args, send):
     print(f"You said: {text}")
     hud.show(f"\u201c{text}\u201d", 2.5)
     if hands.told_to_stop(text):
+        asking.NOW.clear()
         lessons.did(None)
         tell("Claude's hands are off your Mac until you ask for something new.")
         return True
-    if IS_MAC and not mac.DICTATING and lessons.just_used() and lessons.OBJECTS.match(text.strip()):
+    talking = not args.here and not mac.DICTATING
+    was, reply = dict(asking.NOW), asking.answer(text) if talking else None  # a question's up, so this may be about that
+    if reply:
+        kind, words = reply
+        if kind == "drop":
+            ME["did"] = "answer"
+            tell("Okay.", 2)
+            return True
+        if kind == "ask":
+            return ask_you(words)
+        if kind == "claude":
+            ME["did"] = "claude"
+            return ask_claude(words, send)
+        text = words
+        print(f"So: {text}")
+        hud.show(f"\u201c{text}\u201d", 2.5)
+        if was.get("offer") == text and IS_MAC:
+            lessons.you_meant(was["about"], text)
+    if IS_MAC and not reply and not mac.DICTATING and lessons.just_used() and lessons.OBJECTS.match(text.strip()):
         meant = lessons.unlearn()
         ME["did"] = "claude"
         tell("Okay, I've forgotten that one. Asking Claude instead.")
@@ -563,6 +712,9 @@ def respond(text, args, send):
         if not (commands.only_cancelling(text) and IS_MAC and mac.scratch()):
             tell("Scratched. Nothing was sent.")
         return True
+    question = asking.unfinished(text) if talking and not reply else ""
+    if question:
+        return ask_you(question)
     longer = None if args.here or mac.DICTATING else shortcuts.expand(text)
     if longer:
         print(f"That's your shortcut for: {longer}")
@@ -576,7 +728,13 @@ def respond(text, args, send):
             ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", already_open, None)))
             following.did(text, action)
             return True
+        steps = action[1] if action[0] == "steps" else [action]
+        opened = ME.pop("opened", None)
+        if opened and time.time() - opened[0] < 4 and steps[0][0] in ON_THE_PAGE:  # the page you asked for a moment ago may still be on its way
+            safari.wait_for_page(opened[1], ("", ""), 5, settle=0.1)
         worked = run_command(*action)
+        if worked and IS_MAC and steps[-1][0] == "url" and steps[-1][1] and not spotify.takes(steps[-1][1]):
+            ME["opened"] = time.time(), steps[-1][1]
         if not worked:
             note_miss(text, f"{action[0]} didn't work")
             if learned:
@@ -586,7 +744,7 @@ def respond(text, args, send):
                 tell("No file by that name on this Mac, so I'm asking Claude.")  # it may be something from this chat
                 return ask_claude(text, send)
         elif learned and learned["new"]:
-            tell("I learned that one from Claude. Say \u201cno\u201d if it's wrong.", 5)
+            tell(f"I learned that one from {'you' if learned.get('yours') else 'Claude'}. Say \u201cno\u201d if it's wrong.", 5)
         elif IS_MAC and not learned:
             notice_what_you_meant(text)
             lessons.count(action, text)
@@ -606,7 +764,11 @@ def respond(text, args, send):
         return closed
     if IS_MAC and not action and not args.here and 2 <= len(text.split()) <= 6 and not text.endswith("?") and screen.menu_named(text):
         return True  # "New Private Window": a command in the menus of the app you're in
-    if not action and len(text.split()) <= 10 and LIKE_A_COMMAND.match(text):
+    question = asking.not_sure(text, ears.PLAIN) if talking and not action and not reply else ""
+    if question:
+        note_miss(text, "asked back")
+        return ask_you(question)
+    if not action and len(text.split()) <= 10 and commands.LIKE_A_COMMAND.match(text):
         note_miss(text, "went to Claude")
     picture = bool(action) and IS_MAC
     extra = screen.for_claude(text) if IS_MAC and not picture and not args.here else ""
@@ -618,6 +780,25 @@ def respond(text, args, send):
         with_it = " with a picture of your screen" if picture else " with what you have selected" if extra.startswith("What I have selected") else " with the page you're on" if extra else ""
         tell(f"Sent to Claude{with_it}." + (" Say \u201cgo back\u201d when you're done here." if ME.get("stayed") else "") if send else "In Claude. Press Enter to send.")
     return done
+
+
+def respond_freely(text, held, args, send):
+    """The same in free flow, where not everything that's said is for Shannon. held: you had the key down, so this was."""
+    ME["did"] = ""
+    what, words = flow.sentence(text, held)
+    if what == "no":  # it's between you and whoever you're with, so it isn't written down either
+        hud.show(words, 3) if words else hud.clear()
+        return
+    flow.useful()
+    if what == "done":
+        flow.ON.clear()
+        tell("Okay, done listening.", 2)
+    elif what == "wait":
+        hud.show(f"\u201c{words}\u2026\u201d", 4)
+    else:
+        respond(words, args, send)
+        if voice_test.going():
+            flow.ON.clear()
 
 
 class Due:
@@ -643,7 +824,7 @@ def stay_ready(model):
         if now - READY["words"] > ears.RESTED:
             words_ready()
         return
-    if now - ears.USED[0] < 4 * ears.RESTED or now < READY["look"]:
+    if now - ears.USED[0] < 2 * ears.RESTED or now < READY["look"]:
         return
     READY["look"] = now + 2
     away = mac.idle_for()
@@ -676,6 +857,7 @@ def do_it_now(due, send):
 def record(events, heard):
     """Records while you hold the key. It runs beside everything else, so you can say the next thing while the last one is still happening."""
     recorder, recording, hushed, place, looking, ahead = mic.Recorder(), False, False, {}, None, None
+    flow.WISH[:] = [events]
 
     def look_around(place):  # which app you're in as you start to talk
         try:
@@ -694,14 +876,40 @@ def record(events, heard):
                 recorder.start()
                 recording = True
                 TALKING.set()
-                ahead = ears.HeadStart(MODEL, recorder.so_far, lambda words: recording and not voice_test.going() and hud.show(f"\u201c{words}\u201d", 0)) if MODEL else None
+                place = {}
+
+                def so_far(words, turn=time.time(), place=place):  # what you've said up to a pause
+                    if recording and not voice_test.going():
+                        hud.show(f"\u201c{words}\u201d", 0)
+                        if IS_MAC and not mac.DICTATING and not asking.waiting():
+                            threading.Thread(target=begin_early, args=(words, turn, place), daemon=True).start()
+
+                ahead = ears.HeadStart(MODEL, recorder.so_far, so_far) if MODEL else None
                 print("Listening...")
-                hud.show(voice_test.reading() or "Listening\u2026", 0)
+                hud.show(voice_test.reading() or asking.waiting() or "Listening\u2026", 0)
                 if IS_MAC:
-                    place = {}
                     looking = threading.Thread(target=look_around, args=(place,), daemon=True)
                     looking.start()
-            elif event == "up" and recording:
+            elif event == "flow" and not recording:
+                if flow.go(recorder, events, heard, MODEL) == "stop":
+                    return
+            elif event in ("tap", "twice") and recording and IS_MAC and ears.quiet_for(recorder.so_far()) is None:  # a quick press with nothing said. Two mean you'd rather not hold it
+                recording = False
+                TALKING.clear()
+                recorder.drop()
+                mic.sound_back()
+                if ahead:
+                    ahead.over.set()
+                if voice_test.going():
+                    hud.show(voice_test.reading(), 0)
+                elif event == "twice":
+                    if flow.go(recorder, events, heard, MODEL) == "stop":
+                        return
+                elif hushed or asking.waiting():
+                    hud.show(asking.waiting(), 0) if asking.waiting() else hud.clear()
+                else:
+                    hud.show("Hold the key while you talk, or tap it twice to talk freely.", 3)
+            elif event in ("up", "tap", "twice") and recording:
                 let_go, finished = time.time(), False
                 try:
                     finished = (ears.quiet_for(recorder.so_far()) or 0) >= 0.25
@@ -710,14 +918,14 @@ def record(events, heard):
                 if not finished:
                     time.sleep(0.12)  # people let go a little before they finish the last word
                 recording = False
-                audio = recorder.so_far() if finished else recorder.stop()
-                mic.sound_back()
-                hud.show(voice_test.reading() or "\u2026", 0)
+                audio = recorder.so_far()  # turning the microphone off takes a moment, so that comes after
+                hud.show(voice_test.reading() or asking.waiting() or "\u2026", 0)
                 if looking:
                     looking.join(1.5)
                 heard.put((audio, place, hushed, ahead, {"mic": recorder.warm_up_time(), "own": recorder.own, "let go": let_go, "held": let_go - recorder.asked}))
                 TALKING.clear()
                 recorder.drop()
+                mic.sound_back()
             elif event == "stop":
                 recorder.drop()
                 mic.sound_back()
@@ -750,7 +958,7 @@ def main():
     print("Loading the speech model (the first run downloads it)...")
     model = MODEL = ears.load(args.model, fast_cores())
     ears.warm_up(model)
-    commands.how_sure("Show me the thing we talked about")  # the first phrase that's new to it takes longest to work out, so let it be this one
+    commands.practice()
     if IS_MAC:
         scripts.begin()
         if not args.plain:
@@ -761,11 +969,13 @@ def main():
     talk_name = "right Option" if IS_MAC else "right Ctrl"
     events = queue.Queue()
 
+    taps = flow.Key()
+
     def holding(down):  # only makes a note of it. The slow work happens elsewhere
         mac.HOLDING = down
         if not down:
             mac.LET_GO = time.time()
-        events.put("down" if down else "up")
+        events.put(taps.turned(down))
 
     key = TalkKey(talk_keys, holding, tell, IS_MAC)
     key.start()
@@ -778,6 +988,8 @@ def main():
     if IS_MAC and checkup.due():
         testing = threading.Thread(target=checkup.run, args=(lambda audio: ears.hear(model, audio, commands.how_sure), args.model, fast_cores()), daemon=True)
         testing.start()
+    if IS_MAC:
+        threading.Thread(target=wake_quick, args=(testing,), daemon=True).start()
     heard = queue.Queue()
     threading.Thread(target=record, args=(events, heard), daemon=True).start()
     if IS_MAC:
@@ -788,6 +1000,7 @@ def main():
     pick_up()
     try:
         while not mac.QUITTING:
+            WORKING.clear()
             try:
                 audio, place, hushed, *more = heard.get(timeout=0.2)
             except queue.Empty:
@@ -796,9 +1009,12 @@ def main():
                     ears.get_names_ready(model)
                 if IS_MAC and not (testing and testing.is_alive()):
                     stay_ready(model)
-                if newer_me():
+                if newer_me() and not flow.ON.is_set():
                     mac.restart(None)
+                if not TALKING.is_set() and not flow.ON.is_set():
+                    version = up_to_date(version)
                 continue
+            WORKING.set()
             if isinstance(audio, Due):
                 if TALKING.is_set():  # you come first
                     heard.put((audio, place, hushed))
@@ -821,15 +1037,20 @@ def main():
             try:
                 if isinstance(audio, Exception):
                     raise audio
-                if words_version() != version:
-                    version = words_version()
-                    reload_words()
+                version = up_to_date(version, now=True)
+                if times.get("flow"):
+                    place = mac.front()  # the last thing you asked for may have changed it
                 controls.FRONT.update(voice_test.A_PAGE if voice_test.going() else place)
                 controls.HUSHED, controls.TIMING, controls.AWAKE, controls.SHOWING = hushed, bool(mac.TIMERS or mac.PAUSED), mac.awake_now(), replies.just_showed()
                 waited = time.time() - times.get("let go", time.time())
                 text = ears.hear(model, audio, None if mac.DICTATING or args.here else commands.how_sure, ahead and ahead.finish(audio))
                 commands.CLEARLY = ears.CLEARLY
                 ready = time.time()
+                if times.get("flow"):
+                    respond_freely(text, times["flow"] == "held", args, send)
+                    if ME["did"]:
+                        checkup.note_times(0.0, times["held"], ready - times["let go"], bool(ears.TOOK.get("early")), time.time() - ready, ME["did"], {"free flow": 1.0, "quick": ears.TOOK.get("quick", 0), "alone": 1.0 if ears.TOOK.get("alone") else 0.0})
+                    continue
                 if not text and hushed:  # a quick tap to stop the reading
                     hud.clear()
                     continue
@@ -843,7 +1064,7 @@ def main():
                 play("Pop" if respond(text, args, send) else "Basso")
                 READY["words"] = time.time()
                 if times:
-                    checkup.note_times(times["mic"], times["held"], ready - times["let go"], bool(ears.TOOK.get("early")), time.time() - ready, ME["did"], {"waited": waited, **{part: ears.TOOK.get(part, 0) for part in ("listening", "names", "checks")}})
+                    checkup.note_times(times["mic"], times["held"], ready - times["let go"], bool(ears.TOOK.get("early")), time.time() - ready, ME["did"], {"waited": waited, **{part: ears.TOOK.get(part, 0) for part in ("quick", "sure", "listening", "names", "checks")}, "alone": 1.0 if ears.TOOK.get("alone") else 0.0})
             except Exception as error:  # one bad phrase should never stop Shannon
                 play("Basso")
                 tell(f"That didn't work: {error}")

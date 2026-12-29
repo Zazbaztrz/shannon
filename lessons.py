@@ -209,6 +209,17 @@ def learn(said, does):
     return same
 
 
+def you_meant(heard, meant):
+    """You said yes to "Did you mean...?", so next time those words are enough. Only those: they were heard wrong, so nothing else follows from them."""
+    if saved()["off"]:
+        return
+    one = learn(heard, [meant])
+    if one:
+        one.update(exact=True, yours=True)
+        keep(saved())
+    LATEST.clear()
+
+
 def in_words(does):
     """What it does, so you can read it."""
     return ", then ".join(step if isinstance(step, str) else f"open {step['go']}" if "go" in step else f"press {step['press']}" for step in does)
@@ -357,7 +368,7 @@ def action(text):
             return None
         steps += done[1] if done[0] == "steps" else [done]
     USED.clear()
-    USED.update(said=one["said"], text=text, when=time.time(), same=does == one["does"], new=not one.get("used"))
+    USED.update(said=one["said"], text=text, when=time.time(), same=does == one["does"], new=not one.get("used"), yours=bool(one.get("yours")))
     one["used"] = one.get("used", 0) + 1
     keep(saved())
     return steps[0] if len(steps) == 1 else ("steps", steps)

@@ -74,6 +74,11 @@ def clear():
     return send(say="", seconds=0)
 
 
+def rest(words):
+    """What to show whenever there's nothing else to show, like "I'm listening". Nothing takes it away again."""
+    return send(rest=str(words))
+
+
 def number(tags):
     """Puts numbers on the screen: [(x, y, "1"), ...], measured from the top left corner. An empty list takes them away."""
     return send(tags=[[round(x), round(y), str(name)] for x, y, name in tags])
@@ -136,11 +141,25 @@ def run_window():
     page.setSelectable_(False)
     page.setHidden_(True)
     back.addSubview_(page)
-    showing = {"turn": 0, "tags": None}
+    showing = {"turn": 0, "tags": None, "rest": "", "resting": False}
 
     def hide(turn):
         if turn == showing["turn"]:
+            put_down()
+
+    def put_down():
+        if showing["rest"]:
+            say(showing["rest"], 0)
+            showing["resting"] = True
+        else:
             message.orderOut_(None)
+            showing["resting"] = False
+
+    def rest(words):
+        idle = showing["resting"] or not message.isVisible()
+        showing["rest"] = words
+        if idle:
+            put_down()
 
     def fit(words, room):
         """(what to write it on, how wide, how tall)."""
@@ -160,8 +179,9 @@ def run_window():
 
     def say(words, seconds):
         showing["turn"] += 1
+        showing["resting"] = False
         if not words:
-            message.orderOut_(None)
+            put_down()
             return
         room = NSScreen.mainScreen().visibleFrame()
         paper, wide, tall = fit(words, room)
@@ -201,6 +221,8 @@ def run_window():
                 tags(message["tags"])
             if "say" in message:
                 say(message["say"], message.get("seconds", 3))
+            if "rest" in message:
+                rest(message["rest"])
             if "measure" in message:
                 paper, wide, tall = fit(message["measure"], NSScreen.mainScreen().visibleFrame())
                 print(json.dumps({"wide": round(wide), "tall": round(tall), "wraps": paper is page}), flush=True)

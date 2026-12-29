@@ -237,8 +237,42 @@ def parse(text):
     one = single(text)
     if one is not None:
         return one or None
+    acts = and_do(text)
+    if acts:
+        return acts
     alerts = [("price watch", ("set", *alert)) for alert in several(text) or []]
     return ("steps", alerts) if len(alerts) > 1 else alerts[0] if alerts else None
+
+
+A_TRADE = re.compile(r"\b(?:buy|sell|shorts?|longs?|positions?|orders?|contracts?|shares|flatten|trades?|stop[ -]?loss|hedge|half|cover)\b", re.I)  # she never touches those, now or later
+
+
+def and_do(text):
+    """"When MNQ hits 22,000, open my Topstep dashboard": an alert, and what to do when it gets there. Only what she can do without you looking. None when it isn't that."""
+    import everyday
+
+    if not re.search(rf"\b{WHEN}\b", text, re.I) or not re.search(r"\d|\b(?:hundred|thousand|percent)\b", text) and not re.search(controls.NUMBER, text, re.I):
+        return None
+    text = re.sub(rf"^{FIRST}(?:shannon[\s,]+)?(?={WHEN}\b)", "", text, flags=re.I)
+    halves = []
+    for gap in re.finditer(r"[\s,]+", text):
+        before, after = text[: gap.start()], text[gap.end():]
+        if re.match(rf"{WHEN}\b", after, re.I):  # "open CNBC when Nvidia drops below 180"
+            halves.append((after, before))
+        elif re.search(rf"\b{WHEN}\b", before, re.I):
+            halves.append((re.sub(rf"(?:[\s,]+(?:and|then|also|{TELL.replace('?P<t>', '?:')}))+$", "", before, flags=re.I), after))
+    for when, does in halves:
+        if not (everyday.DOING.match(does) or everyday.TO_CLAUDE.match(does)) or re.match(r"(?:and|then|also)\b", does, re.I):
+            continue
+        alert = single(when if re.match(rf"{FIRST}{TELL}", when, re.I) else f"let me know {when}")
+        if not alert:
+            continue
+        if A_TRADE.search(does):
+            return None
+        waits, said, _ = everyday.can_wait(does) or (None, None, None)
+        if waits:
+            return ("price watch", (*alert[1], said)) if waits == "do" else (waits, said)
+    return None
 
 
 def single(text):
@@ -588,6 +622,8 @@ def ring(watch, price):
         subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
     mac.run('on run argv\ndisplay notification (item 1 of argv) with title "Shannon"\nend run', whole)
     mac.speak(said)
+    if watch.get("then"):
+        mac.due(watch["then"])
 
 
 def keep_looking():
@@ -668,7 +704,7 @@ def rest():
 def write_down():
     """Keeps the list in my_speed.json, so it's still there if Shannon starts over."""
     if WATCHING or scripts.settings().get("watching"):
-        scripts.remember(watching=[{key: watch[key] for key in ("symbol", "name", "way", "at", "kind", "said", "since", "behind") if key in watch} for watch in WATCHING if not watch.get("pretend")] or None)
+        scripts.remember(watching=[{key: watch[key] for key in ("symbol", "name", "way", "at", "kind", "said", "since", "behind", "then") if key in watch} for watch in WATCHING if not watch.get("pretend")] or None)
 
 
 def try_out(symbol, price):
@@ -755,7 +791,7 @@ def in_a_row(parts):
     return " or ".join([parts[0], *(part[len(first) + 1:] if part.startswith(first + " ") else part for part in parts[1:])])
 
 
-def set_up(symbol, name, marks):
+def set_up(symbol, name, marks, then=""):
     page = on_the_page(symbol)
     if page["cut"]:  # the price on it is an old one
         import safari
@@ -792,7 +828,7 @@ def set_up(symbol, name, marks):
         if way in ("above", "below", "up percent", "down percent") and (value >= at if up else value <= at) or way == "hits" and at == price:
             there.append(f"at {shown(price)} right now" if way == "hits" else words.replace("is ", "already ", 1))
             continue
-        added.append({"symbol": symbol, "name": name, "way": 1 if up else -1, "at": at, "kind": kind, "said": words, "since": time.time(), "last": price, "moved": time.time()})
+        added.append({"symbol": symbol, "name": name, "way": 1 if up else -1, "at": at, "kind": kind, "said": words, "since": time.time(), "last": price, "moved": time.time(), **({"then": then} if then else {})})
     if not added:
         tell(f"{name} is {there[0]}." + ("" if there[0].endswith("right now") else f" It's at {shown(price)}."), 8)
         return True
@@ -813,8 +849,12 @@ def set_up(symbol, name, marks):
         for one in added:
             one["behind"] = behind or "maybe"
         write_down()
-    tell(f"I'll tell you when {name} {when}{late} Keep {keep} open{and_lit}.", 14 if behind or maybe else 10)
+    tell(f"I'll tell you when {name} {when}{and_then(added[0])}{late} Keep {keep} open{and_lit}.", 14 if behind or maybe else 10)
     return True
+
+
+def and_then(watch):
+    return f", then \u201c{watch['then']}\u201d" if watch.get("then") else ""
 
 
 def same_one(watch, symbol):
@@ -837,7 +877,7 @@ def do(what):
         old = mine[min(near)[2]]
         before = [watch for watch in WATCHING if watch is not old]
         WATCHING[:] = before
-        done = set_up(old["symbol"], old["name"], [("above" if old["said"].startswith("is above") else "below" if old["said"].startswith("is below") else "hits", what[2])])
+        done = set_up(old["symbol"], old["name"], [("above" if old["said"].startswith("is above") else "below" if old["said"].startswith("is below") else "hits", what[2])], old.get("then", ""))
         if len(WATCHING) == len(before):  # that one couldn't be set, so the old one stays
             WATCHING.append(old)
             write_down()
@@ -860,4 +900,4 @@ def do(what):
         return mac.speak((f"Okay, I'm not watching {gone[0]['name']} anymore." if len(gone) == 1 else f"{'Both' if len(gone) == 2 else f'All {len(gone)}'} price alerts are off.") if gone else "You don't have any price alerts." if not WATCHING else "I wasn't watching that one.")
     dark = list(dict.fromkeys(watch["name"] for watch in WATCHING if watch.get("asleep") or watch.get("gone")))
     blind = f" I can't see {' or '.join(dark)}'s price right now, so click on {'its chart' if len(dark) == 1 else 'their charts'}." if dark else ""
-    return mac.speak(". ".join(f"I'll tell you when {watch['name']} {re.sub(r'^hit ', 'hits ', watch['said'])}" for watch in WATCHING) + "." + blind if WATCHING else "You don't have any price alerts.")
+    return mac.speak(". ".join(f"I'll tell you when {watch['name']} {re.sub(r'^hit ', 'hits ', watch['said'])}{and_then(watch)}" for watch in WATCHING) + "." + blind if WATCHING else "You don't have any price alerts.")

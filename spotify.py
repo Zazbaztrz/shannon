@@ -82,7 +82,7 @@ def lately(minutes=10):
     for when, (kind, value) in reversed(commands.DID):
         if time.time() - when > minutes * 60:
             return False
-        if kind not in ("playing", "volume", "answer", "reminder", "timer", "timers", "note", "brightness", "list"):  # "turn it up" in between changes nothing
+        if kind not in ("playing", "volume", "answer", "reminder", "timer", "timers", "note", "brightness", "brightness to", "list"):  # "turn it up" in between changes nothing
             return kind == "spotify" or kind == "url" and takes(value)
     return False
 
@@ -144,6 +144,10 @@ def parse(text):
         return "playing", None
     if ON_REPEAT.fullmatch(what) and "youtube" not in (controls.FRONT.get("page") or ""):
         return "spotify", ("repeat", "on", show)
+    mixing = SHUFFLE.fullmatch(re.sub(r"\bmy (?=music|songs)", "the ", what, flags=re.I))
+    again = REPEAT.fullmatch(what) if re.fullmatch(r"(?:turn|switch) (?:on|off) (?:repeat|loop)|(?:turn |switch |put )?repeat (?:on|off)|(?:repeat|loop) this (?:song|track)", what, re.I) else None
+    if not here and (mixing or again) and "youtube" not in (controls.FRONT.get("page") or ""):  # nothing else on a Mac has those
+        return "spotify", ("shuffle" if mixing else "repeat", "off" if (mixing or again)["no"] or (mixing or again)["off"] else "on", False)
     if not here and ANY_MUSIC.fullmatch(what) and "youtube" not in (controls.FRONT.get("page") or ""):  # you're signed in there, so it's your music
         return "spotify", ("resume", "", False)
     if not here and LIKE_IT.fullmatch(what) and re.search(r"song|track|like[ds]", what, re.I) and "youtube" not in (controls.FRONT.get("page") or ""):

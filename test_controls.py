@@ -90,6 +90,8 @@ SAYS = {
     ("brightness", 3): "brightness up|turn up the brightness|make the screen brighter|brighter|turn the brightness up|increase the brightness",
     ("brightness", -3): "brightness down|turn down the brightness|make the screen dimmer|dim the screen|lower the brightness|turn the brightness down",
     ("brightness", -1): "turn the brightness down a little|make the screen a little darker",
+    ("brightness to", 50): "set the brightness to 50 percent|set the brightness to fifty percent|turn the brightness down to 50%|brightness to 50|half brightness|put the screen at 50 percent brightness|set my brightness to half|change the screen brightness to 50 percent|turn the screen down to 50 percent",
+    ("brightness to", 100): "full brightness|set the brightness to full|max brightness|put the brightness at 100 percent|brightness to the max",
     ("screenshot", "file"): "take a screenshot|screenshot|screenshot this|take a screenshot of this|grab a screenshot|take a picture of my screen|take a screenshot of the page",
     ("screenshot", "clipboard"): "take a screenshot and copy it|take a screenshot to my clipboard|copy my screen",
     ("file", ("resume", "show")): "find the file called resume|find my file named resume|where is the file called resume|find resume on my computer|where's my resume on my mac|locate resume in my files",
@@ -457,7 +459,7 @@ def main():
         got = controls.reminders("remind me " + text, NOW)
         check("remind me " + text, got and (got[1][0], got[1][1] and f"{got[1][1]:%d %H:%M}"), (words, when))
     for text, wanted in {
-        "how many days until Christmas": "3 days", "how long until New Year's": "10 days", "how many days until March 15th": "83 days", "how far away is Christmas Eve": "2 days", "days until tomorrow": None, "how many days until the test": None, "what day is Christmas": "Friday, December 25",
+        "how many days until Christmas": "3 days", "how long until New Year's": "10 days", "how many days until March 15th": "83 days", "how many days till March 15": "83 days", "how far away is Christmas Eve": "2 days", "days until tomorrow": None, "how many days until the test": None, "what day is Christmas": "Friday, December 25",
         "when is Thanksgiving": "Thursday, November 25, 2027", "what day is Halloween this year": "Saturday, October 31", "when is Labor Day": "Monday, September 6, 2027", "when is Memorial Day": "Monday, May 31, 2027", "what day of the week is January 5th": "Tuesday, January 5, 2027", "when is the meeting": None, "when is Friday": "Friday, December 25",
         "when is Mother's Day": "Sunday, May 9, 2027", "when is Black Friday": "Friday, November 26, 2027", "what day is the 4th of July next year": "Sunday, July 4, 2027", "what day is it": None,
         "how many days until Easter": "96 days", "when is Easter": "Sunday, March 28, 2027", "when is Easter this year": "Sunday, April 5", "what day is Good Friday": "Friday, March 26, 2027", "when does Lent start": "Wednesday, February 10, 2027", "when is Mardi Gras": "Tuesday, February 9, 2027",

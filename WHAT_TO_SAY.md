@@ -5,6 +5,20 @@ Hold right Option, talk, let go. Say it however you like: these are examples, no
 Talk like you talk: "hold on, do me a favor and pull up MNQ real quick, thanks man" is just "pull up MNQ".
 Anything Shannon doesn't recognize goes to Claude.
 
+## Talking freely
+Tap right Option twice, or say "free flow", and you don't have to hold the key anymore. Tap it once to stop.
+- "Open TradingView" ... "now MNQ" ... "make it the five minute" ... "turn it down": each one happens as soon as you pause, and you can go on talking while it does
+- Stop in the middle of a sentence and it waits for the rest
+- Anything could be said near your Mac, so only things Shannon knows get done. Start with "Claude" to ask Claude. With music on, start with "Shannon", so a song can't boss it around
+- Hold the key while it's on, and all of that is for Shannon
+- After "start dictation", everything you say is typed
+- "That's all" or "stop listening" ends it. So does a minute and a half with nothing for Shannon
+
+## When it isn't sure
+- Stop too soon, like "open the", and it asks "Open what?". Just say the rest: "downloads folder"
+- If it sounded like something else, it asks "Did you mean next tab?". Say "yes" and it knows from then on. "No, I said previous tab" works too
+- "Never mind" drops the question, and "send it" gives your words to Claude
+
 ## Go somewhere
 - "Go to YouTube and search for golf tips"
 - "Show me MNQ", "let me see the VIX", "pull up the S&P", "take a look at IonQ", or just "MNQ", "heat map", "YouTube": the name alone is enough
@@ -44,6 +58,7 @@ Anything Shannon doesn't recognize goes to Claude.
   It's a heads-up, not a stop, and only as fresh as TradingView's price is for you. Futures are 10 minutes behind there unless you pay for live ones, and Shannon tells you when the price you're watching is
   TradingView only keeps so many charts connected (2 on the free plan) and cuts off the oldest one when you open more. If a price you're watching stops moving while it trades, Shannon tells you: within about a minute for futures and the busy names, and five for a quiet one
   Nothing is watched while your Mac is closed, and Shannon says so when you open it again. For a price you can't miss, use the platform you trade on
+- "When MNQ hits 22,000, open my Topstep dashboard", "if Nvidia drops below 180, open CNBC". It tells you, then does it. It works for anything that opens, plays or changes a setting, and never for a trade
 - "What alerts do I have?", "move my MNQ alert to 22,100", "cancel the 21,900 alert", "cancel my price alerts"
 - "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
 - "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
@@ -121,7 +136,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 ## Apps, windows and files
 - "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop"
 - "Make this full screen", "minimize it", "bring it back", "hide everything", "bring everything back", "show my desktop", "switch apps", "quit Spotify", "quit this app"
-- "Lock my screen", "put my computer to sleep", "dark mode", "do not disturb", "turn the brightness down"
+- "Lock my screen", "put my computer to sleep", "dark mode", "do not disturb", "turn the brightness down", "set the brightness to 50 percent"
 - "Keep my Mac awake", "don't let my computer sleep for 3 hours", "keep it awake until 8 AM", then "let it sleep". The lid has to stay open
 - "Take a screenshot", "screenshot this and copy it", "copy my last screenshot", "open my last screenshot", "make a folder called Taxes"
 - "Find the file called Series 65", "where's my resume?", then "open it". "Pull up the pitch deck slides", "open the Q3 earnings PDF"
@@ -132,6 +147,19 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Open my resume", "pull up my Series 65 notes", "find the grocery list in my notes", "show me the pictures from last night", "do I have any texts?"
 - "What's my volume?", "am I in dark mode?", "how long has my computer been on?", "are there any updates for my Mac?"
 - "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "run a speed test"
+
+## In the app you're in
+These go by what's in front of you, or by the app you open first: "open Excel and add a row".
+- Keynote, PowerPoint and Google Slides: "start the slideshow", "next slide", "new slide", "end the slideshow"
+- Excel, Numbers and Google Sheets: "next sheet", "insert a row", "sum this column", "go to cell B12", "make these dollars", "freeze the top row", "add a filter"
+- Zoom and Google Meet: "mute me", "unmute me", "turn off my camera", "share my screen", "raise my hand". It checks which way your microphone is first, so "mute me" never unmutes you
+- Finder: "list view", "sort by date", "new folder", "go up a folder", "show hidden files", "quick look", "compress this", "rename this"
+- Calendar and Google Calendar: "week view", "next month", "go to today"
+- Preview: "next page", "go to page 12", "rotate this", "find revenue". Photos: "next photo", "favorite this", "rotate it"
+- Mail: "reply", "reply all", "forward this", "archive this", "next email". Notes: "find golf", "pin this note", "check that off"
+- Word, Pages and Google Docs: "add a comment", "word count", "page break"
+- VS Code and Cursor: "open the terminal", "go to line 40", "comment this out", "search everywhere for parse", "save all", "format this"
+- Anywhere else, the name of a menu command or a button is enough
 
 ## Do it later
 - "At 9:25 pull up MNQ", "when the market opens, pull up my charts", "pause the music in 20 minutes", "lock my computer in an hour"
@@ -202,10 +230,12 @@ With a practice test in front of you in Safari:
 ## Several things at once
 - "Search YouTube for piano music, play the first one, and turn it down"
 - "Close this tab and open Notes"
+- "Open TradingView and pull up MNQ and make it the hourly": the first part opens while you're still saying the rest
 
 ## Your own shortcuts
 - "Shannon, when I say morning routine, open TradingView and Gmail" ... then just "morning routine"
 - "Shannon, when I say recap, summarize the market" sends that to Claude whenever you say "recap"
+- Leave a blank in one: "Shannon, when I say price check something, search Amazon for it and Walmart for it" ... then "price check AirPods"
 - "What are my shortcuts?", "forget morning routine"
 - "Run my movie mode shortcut" runs one you made in the Mac's own Shortcuts app
 

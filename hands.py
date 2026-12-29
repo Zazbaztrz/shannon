@@ -20,6 +20,7 @@ import threading
 import time
 from pathlib import Path
 
+import asking
 import buttons
 import checkup
 import controls
@@ -42,8 +43,9 @@ STOPPED = KEPT.get("STOPPED", False)  # True after you said "stop", until you as
 PATIENCE = 50  # seconds before a request is dropped, so nothing happens long after it was asked for
 
 MAY_DO = {  # the rest has to come from your own voice: quitting Shannon, adding shortcuts, running your Mac's own Shortcuts, the clipboard
+    "in app",
     "url", "urls", "tab", "close", "close tabs", "click", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
-    "volume", "media", "space", "playing", "video", "brightness", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch", "spotify", "fill",
+    "volume", "media", "space", "playing", "video", "brightness", "brightness to", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch", "spotify", "fill",
 }
 YOURS_ALREADY = {"define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself
 
@@ -239,6 +241,21 @@ def take_picture(place):
     return in_front(place), True, seen
 
 
+def words_for_then(kind, what):
+    """What Shannon would do later on: "open my email" out of "in ten minutes, open my email". "" when it's all for now."""
+    return what[1] if kind == "later" else what[4] if kind == "price watch" and len(what) > 4 else ""
+
+
+def may_put_off(words):
+    """Later on isn't a way around what has to come from their own voice."""
+    import commands
+    import everyday
+    import shortcuts
+
+    then = commands.would_do(shortcuts.expand(words) or words) if words else None
+    return not words or bool(then) and not everyday.TO_CLAUDE.match(words) and {kind for kind, _ in (then[1] if then[0] == "steps" else [then])} <= MAY_DO
+
+
 def do(say, understand, run_command):
     say = str(say).strip()
     controls.FRONT.update(mac.front())
@@ -246,6 +263,9 @@ def do(say, understand, run_command):
     action = understand(say)
     if action in (("lessons", "learn"), ("lessons", "list")) or lessons.LEARN.fullmatch(say):
         return quietly(run_command, "lessons", action[1] if action else "learn")
+    half = asking.stops_halfway(say)
+    if half:
+        return f"\"{say[:100]}\" stops halfway: {half[0]} Say the whole thing.", False
     if action is None:
         if 2 <= len(say.split()) <= 6 and screen.menu_named(say):
             lessons.did(None)
@@ -257,7 +277,7 @@ def do(say, understand, run_command):
         return "Claude can do that part without Shannon. To see the screen, use look.", False
     if kinds & {"every", "routines"}:  # nothing Claude reads should be able to leave something running here
         return "Something that repeats has to come from them. Ask them to hold the key and say it to Shannon, like: \"Every weekday at 9:15, pull up MNQ.\"", False
-    if not kinds <= MAY_DO or {("key", "paste"), ("key", "paste plain"), ("key", "record screen")} & {(kind, what) for kind, what in steps if isinstance(what, str)}:
+    if not kinds <= MAY_DO or {("key", "paste"), ("key", "paste plain"), ("key", "record screen")} & {(kind, what) for kind, what in steps if isinstance(what, str)} or not all(may_put_off(words_for_then(*step)) for step in steps):
         return "That one has to come from their own voice, so tell them what to say to Shannon.", False
     before = safari.looking_at() if action[0] in ("url", "urls", "click") and not spotify.takes(action[1]) else None
     mac.OUT_LOUD = False

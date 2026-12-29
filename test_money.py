@@ -31,6 +31,18 @@ for text, wanted in {
 }.items():
     check(text, money.amount(text), wanted)
 
+for text, wanted in {  # the quick ear writes numbers the way you say them
+    "three fifty": 350, "one fifty": 150, "two twenty five": 225, "nine fifteen": 915, "one ten": 110, "five eighty two": 582, "six seventy five": 675, "one oh five": 105, "nineteen ninety nine": 1999, "twenty twenty six": 2026, "twelve fifty": 1250,
+    "twenty two five hundred": 22_500, "twenty one four fifty": 21_450, "twenty one four hundred": 21_400, "twenty one thousand five hundred": 21_500, "twenty two thousand": 22_000, "fifteen hundred": 1500, "three fifty thousand": 350_000,
+    "seven": 7, "twenty one": 21, "fifty five": 55, "one hundred five": 105, "three hundred fifty": 350, "two hundred and fifty": 250, "a hundred and one": 101, "one thousand two hundred fifty": 1250, "two thousand twenty six": 2026, "one million two hundred thousand": 1_200_000, "five hundred thousand": 500_000,
+    "three and a half": 3.5, "one point five": 1.5, "one point two five": 1.25, "one point twenty five": 1.25, "one twenty five point five": 125.5, "point zero five": 0.05, "350": 350, "1,200": 1200, "3 fifty": 350, "6 hundred": 600,
+    "three five": None, "twenty one five": None, "fifty dogs": None, "": None,
+}.items():
+    check(f"a number: {text}", controls.number(text), wanted)
+for text, wanted in {
+    "What's twenty percent of three fifty": "70", "What's fifteen percent of two twenty five": "33.75", "One fifty times twelve": "1,800", "What's three fifty plus one twenty five": "475", "Twenty percent off three fifty": "280", "What's a hundred and one times three": "303", "What's two hundred fifty divided by eight": "31.25", "What's one oh five times two": "210",
+}.items():
+    check(text, ask(text), ("answer", ("say", wanted)))
 MNQ, ES = "MNQ is $2 a point.", "ES is $50 a point."
 FUTURES = {
     "How much is 20 points on MNQ": f"$40 a contract. {MNQ}", "How much is 20 points on MNQ worth?": f"$40 a contract. {MNQ}", "What's 20 points on MNQ": f"$40 a contract. {MNQ}", "What's 50 points on 2 MNQ": f"$200 on 2 contracts. {MNQ}", "How much is 50 points on two contracts of MNQ": f"$200 on 2 contracts. {MNQ}",

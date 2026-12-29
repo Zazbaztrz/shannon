@@ -10,16 +10,19 @@ It's named after Claude Shannon, who worked out how to measure information.
 - "Pull up a five minute chart of Nvidia and tell me what you think"
 - "Put Safari on the left and Notes on the right"
 - "Remind me at 5 to call Katie"
-- "Let me know when MNQ hits 22,000"
+- "When MNQ hits 22,000, let me know and open CNBC"
 - "Look this up" (the words you've highlighted)
 - "Play my liked songs" (in Spotify's own app, and you stay where you are)
 - "Make the subject lunch on Friday, and in the message say I'm buying" (fills in the email you have open)
 - "What time is it in Tokyo?" ... "What about London?"
 - "No, I meant the hourly"
 
+Tap the key twice and you don't have to hold it: say one thing after another, and each one happens as you pause.
+Stop halfway and it asks for the rest: "Open the..." gets "Open what?".
+
 Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
 Things Shannon knows how to do happen right away. It starts working out what you said while you're still holding the key, so there's less to wait for
-when you let go. Everything else goes to Claude, along with the page, the words you've highlighted
+when you let go, and with several things in one go, the first one opens while you're still talking. Everything else goes to Claude, along with the page, the words you've highlighted
 or a picture of your screen when that's what you asked about. Claude's answer comes back to the bottom of your screen, whatever app you're in, as long as some of Claude's window is in view or its extension is installed.
 
 [WHAT_TO_SAY.md](WHAT_TO_SAY.md) has the full list, but you don't have to learn it. Say it your own way.
@@ -40,7 +43,8 @@ Next time, double-click `Start Shannon.command` in the `shannon` folder in your 
 
 The first time it starts, Shannon tries the speech model on your Mac's graphics chip and moves there if that's quicker. While you're at your Mac it runs a bit of silence through the model every few minutes, so the first thing you say after a break isn't slow. While you're away it does nothing.
 
-When it's running, say "Shannon, finish setting up" and it does whatever is left.
+When it's running, say "Shannon, finish setting up" and it does whatever is left. That includes a second speech model (a 480 MB download). On an M1 MacBook Air it has your words in about a third of a second, where the first one takes a whole one.
+It has to prove itself on your Mac first: if it isn't quicker there, or gets things wrong, it isn't used. When it's unsure of a word, the two of them work it out together.
 
 macOS asks for a few permissions, all for Terminal, in System Settings > Privacy & Security:
 
@@ -98,6 +102,7 @@ and it keeps its hands off trading, banking and checkout pages, Terminal and pas
 ## Make it yours
 
 - "Shannon, when I say morning routine, open TradingView and Gmail"
+- "Shannon, when I say price check something, search Amazon for it" ... then "price check AirPods"
 - Put names it keeps mishearing, your own sites and your apps in `my_words.py`. Look at `vocab.py` for the format.
 
 ## How well it works
@@ -106,6 +111,7 @@ Measured with computer voices in American, British and other accents, some with 
 
 | Test | Result |
 |---|---|
+| 190 everyday requests it hadn't been tried on, each said by 3 voices it hadn't heard | the right thing for 531 of 570 (93%). 16 went to Claude or nowhere, 23 did the wrong thing, mostly a search for a word it misheard. It has since been taught those |
 | "Pull up a chart of..." for 260 S&P 500 companies picked at random | the right chart for 209 (80%). The speech model on its own spelled 141 of the names right (54%) |
 | 2,000 requests written for other assistants, typed: songs, weather, movies, restaurants, things by their name | about 70% right, 9% wrong, and the rest went to Claude |
 | 553 messages people sent to chatbots | acted on 1 by mistake |
@@ -124,9 +130,12 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 |---|---|
 | `voice.py` | the main loop. Start here |
 | `talk_key.py`, `mic.py` | the key you hold, and the microphone. It uses the Mac's own when you're wearing AirPods, and mutes what's playing while you talk |
-| `ears.py` | speech to text, choosing the guess that makes sense |
+| `ears.py`, `quick.py` | speech to text with two models: a quick one that answers when it's sure, and a careful one. The guess that makes sense wins |
+| `flow.py` | talking without holding the key |
+| `asking.py` | asks you back when half of it is missing, or when it sounded like something else |
 | `chip.py` | another way to use the graphics chip, through Apple's mlx library, for when the speech library can't |
 | `commands.py` | works out what you want: a page, an app, something on your Mac, or Claude |
+| `apps.py` | what you can ask of the app in front of you: "next sheet", "mute me", "list view" |
 | `controls.py`, `shopping.py`, `outings.py` | the rules for your Mac, for stores and food, and for trips and nights out |
 | `everyday.py` | doing something later, lists, calls, new documents, calendar events and what you were working on |
 | `pages.py` | the page in front of you: YouTube's own pages, Gmail's folders, the next page of results, a part of the site |
@@ -148,7 +157,7 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `scripts.py` | talks to your apps without starting a program each time |
 | `hands.py`, `extension/` | lets Claude do it: the rules and the private door on Shannon's side, and the extension for Claude's app |
 | `replies.py`, `shortcuts.py`, `hud.py`, `checkup.py` | brings you Claude's answers, your own phrases, messages on the screen, the self-check |
-| `vocab.py`, `companies.py`, `sounds.py`, `shop_names.py` | names of sites, markets, companies and what they make, stores and places, and how they get misheard |
+| `vocab.py`, `companies.py`, `sounds.py`, `shop_names.py`, `people.py` | names of sites, markets, companies and what they make, stores, places, artists, players and shows, and how they get misheard |
 
 Run any `test_*.py` to check it. They use a pretend Mac, so nothing on yours is touched.
 

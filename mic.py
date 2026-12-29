@@ -113,6 +113,7 @@ class Recorder:
 
     def __init__(self):
         self.chunks, self.stream, self.own, self.asked, self.first = [], None, False, 0.0, None
+        self.turn = 0  # goes up each time take() starts a new recording
 
     def start(self):
         import sounddevice as sd
@@ -144,6 +145,19 @@ class Recorder:
         import numpy as np
 
         chunks = self.chunks[:]
+        return np.concatenate(chunks)[:, 0] if chunks else np.zeros(0, dtype="float32")
+
+    def take(self, keep=0.0):
+        """The recording so far, and starts a new one without turning the microphone off. keep: how many seconds of the end go into the new one too."""
+        import numpy as np
+
+        taken, kept = len(self.chunks), 0
+        chunks = self.chunks[:taken]
+        while keep > 0 and taken and kept < keep * SAMPLE_RATE:
+            taken -= 1
+            kept += len(chunks[taken])
+        del self.chunks[:taken]
+        self.turn += 1
         return np.concatenate(chunks)[:, 0] if chunks else np.zeros(0, dtype="float32")
 
     def drop(self):

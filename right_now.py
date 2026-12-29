@@ -8,6 +8,8 @@ import re
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
+import controls
+
 DAYS = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
 WHEN = rf"(?:right now|now|currently|today|tonight|tomorrow(?: (?:night|morning|afternoon|evening))?|yesterday|last night|this (?:week|weekend|morning|afternoon|evening|month)|next (?:week|weekend|month|winter|spring|summer|fall)|next|(?:on |this |next |last )?{DAYS}(?: (?:night|morning|afternoon|evening))?|at the moment|later(?: today| tonight)?|so far|again|for (?:today|tomorrow|tonight|the week|the weekend|this week|{DAYS})|over the weekend|(?:at|around|by) (?:noon|midnight|\d{{1,2}}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:thirty|fifteen))?(?: ?[ap]\.?m\.?| o'?clock)?)|in the (?:morning|afternoon|evening)|in the forecast)"
 ASK = r"(?:(?:hey|so|and|ok|okay|can you|could you|do you know|tell me|let me know|i need to know|i want to know|check|find out|see)[\s,]+)*"
@@ -113,6 +115,7 @@ inter miami|atlanta united|charlotte fc|arsenal|chelsea|liverpool|manchester uni
 LEAGUES = r"(?:nfl|nba|mlb|nhl|mls|wnba|ncaa|college football|college basketball|college baseball|premier league|champions league|world cup|world series|super bowl|stanley cup|nba finals|playoffs?|march madness|football|basketball|baseball|hockey|soccer|ufc|f1|formula (?:one|1)|nascar|tennis)"
 GOLF = r"(?:masters|u ?s open|us open|pga championship|british open|open championship|the open|players championship|players|ryder cup|presidents cup|tour championship|fedex cup|pga tour|pga|liv|golf|heritage|rbc heritage|tournament|golf tournament)"
 TEAM = rf"(?:the )?(?P<t>{TEAMS})(?:'s|s'|')?"
+BIG_ONES = r"masters|(?:us|u\.s\.|british|open|french|australian) open|open championship|pga championship|pga tour championship|tour championship|ryder cup|presidents cup|players(?: championship)?|fedex ?cup|super bowl|world series|stanley cup|nba (?:finals|championship)|nfl mvp|heisman(?: trophy)?|college football playoffs?|national championship|march madness|final four|world cup|wimbledon|kentucky derby|daytona 500|indy 500|(?:formula one|f1) championship|oscars?|grammys?|emmys?"
 GAME = r"(?:game|match|game score|score|series|matchup)"
 
 
@@ -147,6 +150,8 @@ def sports(text):
         return None
     if games(text):
         return games(text)
+    if full(rf"{ASK}who (?:won|is winning|'s winning|is leading|'s leading) (?:the )?(?:\d{{4}} )?(?:{BIG_ONES})(?: (?:last year|this year|last night|yesterday|today|right now|last (?:month|week|time)|in \d{{4}}|\d{{4}}))*", text):
+        return google(text.strip(" ?.!"))
     if (
         full(rf"{ASK}(?:(?:what(?:'s|s| is| was)|give me|show me|get me|pull up|check)(?: me)? )?(?:the )?(?:final |current |live |latest )?scores?(?: (?:of|for|in|on|from))? {TEAM}(?: {GAME})?(?: {WHEN})*", text)
         or full(rf"{ASK}(?:(?:what(?:'s|s| is| was)|give me|show me|check|pull up)(?: me)? )?{TEAM} (?:{GAME}|schedule|record|standings|roster|injury report|stats|scores?|box score|depth chart)(?: (?:score|schedule|stats))?(?: {WHEN})*", text)
@@ -424,10 +429,15 @@ COINS = r"(?:(?:us |american |canadian |australian |hong kong |singapore )?dolla
 
 def exchanged(text):
     """"Convert 100 euros to dollars": it changes all day, so it's looked up."""
-    match = full(rf"{ASK}(?:(?:convert|change|exchange|what(?:'s|s| is)|how much (?:is|are)|turn) )?(?P<n>\$?[\d,.]+(?: (?:thousand|million|billion))?|an?|one|(?:a )?hundred|(?:a )?thousand) (?P<a>{COINS}) (?:in|to|into|worth in|is how many) (?P<b>{COINS})(?: (?:right now|today|worth))*", text) or full(rf"{ASK}(?:what(?:'s|s| is) )?(?:the )?(?:exchange rate|conversion rate|rate)(?: (?:for|from|between|of))? (?P<n>)(?:the )?(?P<a>{COINS}) (?:to|and|versus|in) (?:the )?(?P<b>{COINS})(?: {WHEN})*", text)
+    match = full(rf"{ASK}(?:(?:convert|change|exchange|what(?:'s|s| is)|how much (?:is|are)|turn) )?(?P<n>\$?[\d,.]+(?: (?:thousand|million|billion))?|an?|one|(?:a )?hundred|(?:a )?thousand|{controls.NUMBER}) (?P<a>{COINS}) (?:in|to|into|worth in|is how many) (?P<b>{COINS})(?: (?:right now|today|worth))*", text) or full(rf"{ASK}(?:what(?:'s|s| is) )?(?:the )?(?:exchange rate|conversion rate|rate)(?: (?:for|from|between|of))? (?P<n>)(?:the )?(?P<a>{COINS}) (?:to|and|versus|in) (?:the )?(?P<b>{COINS})(?: {WHEN})*", text)
+    against = full(rf"{ASK}(?:what(?:'s|s| is) )?(?:the )?(?:exchange|conversion) rate (?:for|on|of) (?:the )?(?P<a>{COINS})(?: {WHEN})*", text) if not match else None
+    if against and not re.fullmatch(r"(?:us |american )?dollars?|usd", against["a"], re.I):
+        return google(f"1 {against['a']} to dollars")
     if not match or match["a"].lower().rstrip("s") == match["b"].lower().rstrip("s"):
         return None
-    return google(f"{(match['n'] or '1').strip()} {match['a']} to {match['b']}")
+    many = (match["n"] or "1").strip()
+    words = re.fullmatch(r"[a-z -]+", many, re.I) and not re.fullmatch(r"an?|one|(?:a )?hundred|(?:a )?thousand", many, re.I)
+    return google(f"{f'{controls.number(many):g}' if words else many} {match['a']} to {match['b']}")
 
 
 QUARTERS = {3: ("March", "H"), 6: ("June", "M"), 9: ("September", "U"), 12: ("December", "Z")}

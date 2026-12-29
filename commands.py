@@ -21,14 +21,16 @@ parse("what's on my calendar tomorrow?")       -> None, so it goes to Claude
 """
 
 import re
+import threading
 import time
 import unicodedata
 from difflib import SequenceMatcher
-from functools import lru_cache
+from functools import lru_cache, wraps
 from itertools import product
 from pathlib import Path
 from urllib.parse import parse_qs, quote, quote_plus, unquote_plus, urlencode, urlparse
 
+import apps
 import companies
 import controls
 import everyday
@@ -39,11 +41,13 @@ import meaning
 import money
 import outings
 import pages
+import people
 import plainly
 import pointing
 import price_watch
 import right_now
 import routines
+import shop_names
 import shopping
 import shortcuts
 import stocks
@@ -73,7 +77,30 @@ def any_of(*choices):
 
 
 FIXES = [(re.compile(rf"\b(?:{heard})\b", re.I), meant) for heard, meant in words("FIXES").items()]
+IN_TURN = threading.RLock()  # what you said a moment ago may still be happening while the next thing is being worked out
+
+
+def one_at_a_time(job):
+    @wraps(job)
+    def in_turn(*args, **more):
+        with IN_TURN:
+            return job(*args, **more)
+
+    return in_turn
+
+
 HINTS = vocab.HINTS + getattr(my_words, "HINTS", "") + shortcuts.hints()
+
+
+def names_to_expect():
+    """Names for the quick ear to be ready for: yours first, then the ones that get mixed up most."""
+    mine = []
+    if YOUR_LINES.exists():
+        for line in YOUR_LINES.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("#"):  # the names inside a sentence: "How far is it to Catalina Island"
+                mine += re.findall(r"(?<=\s)[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*", line.strip())
+    usual = [name for symbol, name in lessons.favorites().items()]
+    return [name.strip() for name in [*mine, *HINTS.split(","), *usual, *SPELLED, "TradingView", "LinkedIn", "Morgan Wallen", "Zach Bryan", "Yahoo Finance", "MarketWatch", "Barchart", "Finviz"] if name.strip() and name.strip() not in ("Claude", "I'm", "I")]
 APPS, FOLDERS = words("APPS"), words("FOLDERS")
 SITES = {**shopping.SITES, **words("SITES")}
 SITES.update({n: words("SITES")[s] for n, s in shopping.NAMES.items() if n in SITES and s in words("SITES")})  # "the Apple Store" and "Apple Store"
@@ -1469,6 +1496,18 @@ def spelled_your_way(text):
     return text
 
 
+NTHS = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth twenty-first twenty-second twenty-third twenty-fourth twenty-fifth twenty-sixth twenty-seventh twenty-eighth twenty-ninth thirtieth thirty-first".split()
+A_DATE = re.compile(  # "March fifteenth", "the first of May"
+    rf"\b(?P<m>(?:(?i:january|february|march|april|june|july|august|september|october|november|december)|(?<=\w )May) (?:the )?)(?P<n>{'|'.join(sorted((nth.replace('-', '[- ]') for nth in NTHS), key=len, reverse=True))})\b(?! (?:quarter|half|week|time|place))"
+    rf"|\b(?P<the>the )(?P<n2>{'|'.join(sorted((nth.replace('-', '[- ]') for nth in NTHS), key=len, reverse=True))})(?= of (?:january|february|march|april|may|june|july|august|september|october|november|december)\b)", re.I)
+
+
+def in_numbers(nth):
+    """"fifteenth" is 15th."""
+    number = NTHS.index(nth.lower().replace(" ", "-")) + 1
+    return f"{number}{'th' if 10 < number < 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
+
+
 def fix_words(text):
     ran_together = MY_VOICE.match(text)
     if ran_together:
@@ -1486,9 +1525,19 @@ def fix_words(text):
     text = re.sub(r"\b((?:show|give|get) me|pull up|bring up|open(?: up)?|let me see) (?:your|yet|you're|her) (chart|graph) (of|for)\b", r"\1 a \2 \3", text, flags=re.I)  # "a" is a short word
     text = re.sub(r"\bC ?(?:&|and|N) ?B[.,]? see\b", "CNBC", text, flags=re.I)
     text = re.sub(r"\bUS Bank\b", "U.S. Bank", text)  # not a bank for us
+    text = A_DATE.sub(lambda match: f"{match['m'] or ''}{match['the'] or ''}{in_numbers(match['n'] or match['n2'])}", text)
     for heard, meant in FIXES:
         text = heard.sub(meant, text)
-    return lessons.put_right(spelled_your_way(text))
+    return lessons.put_right(spelled_your_way(people.put_right(text, already_a_name)))
+
+
+SHOPS = {*shop_names.STORES, *shop_names.SAME_STORE, *shop_names.RESTAURANTS, *shop_names.SAME_RESTAURANT, *shop_names.PLACES, *shop_names.BRANDS}
+
+
+def already_a_name(words):
+    """True for a company, a site, a shop or an app."""
+    name = words.lower().replace("\u2019", "'")
+    return name in SYMBOLS or name in SITES or name in APPS or name.replace("and", "&") in SYMBOLS or re.sub(r"[^a-z0-9 ]", "", name) in SHOPS
 
 
 SCRATCH = re.compile(
@@ -2033,6 +2082,10 @@ def understood(text, by_name=False, least=None):
     global WORKING_IT_OUT
     if not CAN_CONTROL or WORKING_IT_OUT or not text or re.match(r"claude\b", text, re.I) or SORTING_OUT.search(text) or len(text.split()) > 8 and re.search(r"\b(?:and|then)\b", text, re.I) or A_SECOND_THING.search(re.sub(r"\s+and (?:(?:go|skip|move)(?: on)? to|play|give me|put on) (?:the )?next(?: (?:one|song|track|video))?$", "", text, flags=re.I)):
         return None  # a guess about a whole long sentence usually misses half of it
+    import asking
+
+    if asking.half(text):  # "set a timer" is missing how long. The nearest thing she knows is stopping one
+        return None
     swapped, app, everyday = with_app_swapped(text)
     if app and not everyday and re.fullmatch(r"(?:i (?:need|want)|(?:let|get|give|show) me(?: (?:have|see|get|use))?) appname", swapped, re.I):
         return "app", app
@@ -2275,6 +2328,9 @@ def steps(text):
         text = f"{also['a']} and {also['b']}"
     if CAN_CONTROL and pointing.parse(tidy(POLITE.sub("", text))):
         return None  # "go to YouTube and look this up" is one search
+    alert = CAN_CONTROL and price_watch.parse(tidy(POLITE.sub("", text)))
+    if alert and alert[0] == "price watch" and len(alert[1]) > 4:
+        return None  # "when MNQ hits 22,000, turn it up and open TradingView" is all for then
     new_tab = NEW_FIRST.match(text)
     if new_tab:  # "in a new tab, go to YouTube and play..."
         found = steps(new_tab["rest"])
@@ -2336,7 +2392,13 @@ def steps(text):
                     return chain[:-1] + [("url", {"document": "https://docs.new", "spreadsheets": "https://sheets.new", "presentation": "https://slides.new"}[google_file[1]])]
                 if chain[-1][0] in ("read", "browser", "screenshot") and controls.FRONT["page"].startswith("http") and re.fullmatch(r"(?:close|exit|get rid of) (?:it|this|that|the (?:tab|page)|this (?:tab|page))", right, re.I):
                     return chain + [("close", ("", 1, "current"))]  # "read me this article and then close it"
-                second = one(right) or something_of_yours(right)
+                there = next((step for step in reversed(chain) if step[0] in ("app", "url", "urls", "tab", "folder", "file", "open mine", "last app", "claude", "new chat")), None)
+                in_there = CAN_CONTROL and there and apps.after(there)
+                MOVED_ON[:] = [there] if there else []
+                try:
+                    second = in_there and apps.parse(right, {}, in_there) or one(right) or something_of_yours(right)  # "open Excel and add a row"
+                finally:
+                    MOVED_ON.clear()
                 if not second and re.match(r"(?:then |also )*my \w", right, re.I) and chain[-1][0] in ("url", "urls", "app", "tab", "open mine", "file") and re.match(rf"(?:(?:can|could) you |please |now |okay |just )*(?:{OPENING}|find)\b", own_words(left), re.I) and not search_words(chain[-1]):  # "open TradingView and my practice test"
                     asked = re.sub(r"^(?:(?:then|also) )*", "open ", right, flags=re.I)
                     second = one(asked) or something_of_yours(asked)
@@ -2787,6 +2849,7 @@ def plainer(text, action):
     return None
 
 
+@one_at_a_time
 def parse(text):
     global EXACT_TAB, GUESSED
     HOW["exactly"] = HOW["sounded"] = HOW["live"] = False
@@ -3430,6 +3493,7 @@ def mended(text):
     return None
 
 
+@one_at_a_time
 def would_do(text, clearly=True):
     """What parse() would say, without remembering it as something that happened."""
     global EXACT_TAB, CLEARLY
@@ -3445,6 +3509,7 @@ def would_do(text, clearly=True):
         LAST.update(before[1])
 
 
+@one_at_a_time
 def how_sure(text, clearly=True):
     """2 if Shannon knows exactly what to do with this, 1 if it's a guess, 0 if it's for Claude. Changes nothing."""
     try:
@@ -3468,6 +3533,60 @@ def how_sure(text, clearly=True):
         return 1 if GUESSED or unknown or not HOW["exactly"] and any(symbol and symbol not in KNOWN_SYMBOLS for symbol in charts) else 2
     except Exception:
         return 0
+
+
+LIKE_A_COMMAND = re.compile(r"^(?:(?:ok|okay|now|hey|please|can you)[\s,]+)*(?:shannon|open|pull|bring|play|pause|click|press|hit|tap|go|close|switch|scroll|turn|show|find|search|look up|start|stop|skip|type|set|put|move|make it|zoom|mute|next|previous|back|text|call|email|remind|watch|read|copy|change|save|like|shuffle|resume|pause|unpause|minimize|maximize|hide|quit|restart|delete|add|make the|tell shannon|on spotify|in the (?:subject|message|body)|on youtube)\b", re.I)
+SET_THINGS = {  # these come from a short list of words, so they can't quietly turn into something else
+    "media", "volume", "scroll", "browser", "close", "close tabs", "key", "window", "space", "system", "settings", "brightness", "brightness to", "screenshot", "desktop", "bring back", "last app", "app", "quit", "folder", "numbers", "press number", "playing", "quiet",
+    "video", "read", "checkup", "say again", "restart", "leave it", "two windows", "speed", "help", "press any", "nothing yet", "awake", "hide", "side by side", "quit shannon", "show answers", "read answers", "dictation", "take back", "set up", "shortcuts", "flow", "in app"}
+
+
+def nameless_chart(text):
+    """True for "a chart of comments": it's a chart, and not of anything she knows."""
+    return would_do(text) == ("url", CHART_PAGE) and bool(re.search(r"\b(?:for|of|on)\b", text, re.I))
+
+
+@lru_cache(maxsize=256)
+def names_of(page):
+    """What a site is called, letters only: {"cnbc"}."""
+    return {re.sub(r"[^a-z0-9]", "", name.lower()) for name, its in SITES.items() if its == page} - {""}
+
+
+def practice():
+    """Goes through a few things people say, without doing any of them. Each of the 2,800 rules has to be worked out the first time it's used, and this way that's over before you say anything."""
+    for text in ("Show me the thing we talked about", "Go to CNBC and scroll down", "What's 20% of 350", "Tell me what you think about this", "How's the weather in Denver tomorrow"):
+        sort_of(fix_words(text))
+
+
+@one_at_a_time
+def sort_of(text):
+    """How easily this could have been something else: "set" for set words like "next tab", "chart" for one of your usual charts, "words" when the words matter, like a search, "claude" for a message. None is better looked at twice."""
+    sure = how_sure(text)
+    if sure == 1:
+        return None
+    if sure == 0:
+        to_claude = CAN_CONTROL and controls.CLAUDE_APP.search(controls.FRONT["app"])
+        return "claude" if to_claude and len(text.split()) > 2 or len(text.split()) >= 7 and not LIKE_A_COMMAND.match(text) else None
+
+    def one_of(step):
+        kind, value = step
+        if kind == "app" and not re.search(rf"\b{re.escape(str(value).split()[0])}", text, re.I):  # not by its name, so it was a guess
+            return None
+        if kind in SET_THINGS or kind == "tab" and value[0] != "find" or kind == "spotify" and value[0] not in ("play", "mine", "list"):
+            return "set"
+        if kind == "url" and str(value).startswith(CHART_PAGE):
+            symbol = parse_qs(str(value).partition("?")[2]).get("symbol", [""])[0]
+            return (None if nameless_chart(text) else "set") if not symbol else "chart" if symbol in lessons.favorites() else None
+        if kind in ("url", "urls") and all(page in HOME_PAGES for page in ([value] if kind == "url" else value)):
+            said = re.sub(r"[^a-z0-9]", "", text.lower())
+            return "set" if all(any(name in said for name in names_of(page)) for page in ([value] if kind == "url" else value)) else None  # a name that only sounded like it is worth another listen
+        return None if kind == "urls" and any(str(page).startswith(CHART_PAGE) for page in value) else "words"
+
+    action = would_do(text)
+    kinds = {one_of(step) for step in (action[1] if action and action[0] == "steps" else [action])} if action else {"words"}
+    if re.search(r"\b(?:charts?|graphs?) (?:of|for|on)\b", text, re.I) and "chart" not in kinds:
+        return None  # it knows it's a chart, and not whose
+    return None if None in kinds else "words" if "words" in kinds else "chart" if "chart" in kinds else "set"
 
 
 PUT_UP = re.compile(r"^(?:put|throw|get|bring|pull|have) (?:me )?(?P<n>(?!it\b|that\b|this\b|them\b|my\b|a\b|the (?:volume|sound|brightness|screen|window|tab|page)\b).+?) up(?: (?:here|there))?(?: (?:on|onto|in) (?:the|my) (?:screen|monitor|display|mac|computer|browser))?(?: (?:for me|please|real quick))*$", re.I)
@@ -3744,7 +3863,7 @@ def company_fact(text):
 
 def one(text):
     """A single command. Working one out takes a few milliseconds, and a long sentence asks about the same words many times, so the answers are kept until the next sentence."""
-    now = (text, EXACT_TAB, WORKING_IT_OUT, CLEARLY, HOW["quickly"], controls.FRONT["app"], controls.FRONT["page"], len(OPENED), OPENED[-1][1] if OPENED else "", LAST.get("symbol"), LAST.get("frame"), str(DID[-1][1]) if DID else "")
+    now = (text, bool(MOVED_ON), EXACT_TAB, WORKING_IT_OUT, CLEARLY, HOW["quickly"], controls.FRONT["app"], controls.FRONT["page"], len(OPENED), OPENED[-1][1] if OPENED else "", LAST.get("symbol"), LAST.get("frame"), str(DID[-1][1]) if DID else "")
     if now not in WORKED_OUT:
         before = dict(HOW)
         WORKED_OUT[now] = work_out(text), {key: value for key, value in HOW.items() if before.get(key) != value}
@@ -3754,12 +3873,13 @@ def one(text):
 
 
 WORKED_OUT = {}
+MOVED_ON = []  # not empty while working out a part of a sentence that comes after opening something else
 FOR_NOTHING = re.compile(r"(?:[?&](?:q|search_query)=|/search/)(?:some|any)thing(?:\+|%20)(?:else|different|new)$", re.I)
 
 
 def work_out(text):
     in_claude = bool(controls.CLAUDE_APP.search(controls.FRONT["app"]))
-    music = CAN_CONTROL and (spotify.parse(BY_NAME.sub("", text)) or filling.parse(own_words(text)))
+    music = CAN_CONTROL and (not MOVED_ON and apps.parse(BY_NAME.sub("", text), controls.FRONT) or spotify.parse(BY_NAME.sub("", text)) or filling.parse(own_words(text)))
     if music:
         return music
     fact = CAN_CONTROL and (not in_claude and company_fact(text) or compared(own_words(text), in_claude))

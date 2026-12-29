@@ -29,6 +29,14 @@ Everything was also tried out on other public collections, with none of their te
 [Home Assistant's intents](https://github.com/home-assistant/intents) and
 [OpenVoiceOS](https://github.com/OpenVoiceOS).
 
+These are downloaded to your computer when you set Shannon up. None of them is in this folder:
+
+| What it does | What it is | License |
+|---|---|---|
+| The careful ear | [Whisper](https://github.com/openai/whisper) small.en, by OpenAI, run by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | MIT |
+| The quick ear | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), by NVIDIA, made smaller by the sherpa-onnx project | CC BY 4.0 |
+| Running the quick ear | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache 2.0 |
+
 Store, company and brand names belong to their owners. Shannon isn't connected to any of them.
 
 ## name-suggestion-index

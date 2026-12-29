@@ -34,38 +34,60 @@ SMALL_NUMBERS = {
     "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
 }
 WORD_NUMBER = rf"(?:(?:{'|'.join(SMALL_NUMBERS)}|hundred|thousand|million|billion|point|and a half|a half|half|a|an|and)(?:[\s\-]+|(?=\b)))+"
-NUMBER = rf"(?:\d[\d,]*(?:\.\d+)?|(?:(?:{'|'.join(SMALL_NUMBERS)}|a hundred|a thousand|a million)(?:[\s\-]+(?:{'|'.join(SMALL_NUMBERS)}|hundred|thousand|million|billion|and(?= (?:{'|'.join(SMALL_NUMBERS)}|a half)\b)|point|a half))*))"
+NUMBER = rf"(?:\d[\d,]*(?:\.\d+)?|(?:(?:{'|'.join(SMALL_NUMBERS)}|a hundred|a thousand|a million)(?:[\s\-]+(?:{'|'.join(SMALL_NUMBERS)}|hundred|thousand|million|billion|and(?= (?:{'|'.join(SMALL_NUMBERS)}|a half)\b)|oh(?= (?:one|two|three|four|five|six|seven|eight|nine)\b)|point|a half))*))"
+
+
+def run_together(said):
+    """Numbers said in a row: "three fifty" is 350, "nineteen ninety nine" is 1999 and "twenty one four fifty" is 21450. None when it could be anything, like "three five"."""
+    whole = [one for one in said if one != "oh"]
+    if len(whole) < 2:
+        return whole[0] if whole and len(said) == 1 else None if said else 0
+    small = said[-2] == "oh" and whole[-1] < 10  # "one oh five"
+    if len(said) - len(whole) > 1 or "oh" in said and not small or not (small or 10 <= whole[-1] < 100) or whole[0] != int(whole[0]):
+        return None
+    if len(whole) == 2 and 1 <= whole[0] < 100:
+        return whole[0] * 100 + whole[1]
+    return whole[0] * 1000 + whole[1] * 100 + whole[2] if len(whole) == 3 and 10 <= whole[0] < 100 and 1 <= whole[1] < 10 else None
 
 
 def number(text):
-    """"fifty five" -> 55, "two and a half" -> 2.5, "1,200" -> 1200. None if it isn't one."""
+    """"fifty five" -> 55, "two and a half" -> 2.5, "three fifty" -> 350, "1,200" -> 1200. None if it isn't one."""
     text = text.lower().replace(",", "").replace("-", " ").strip()
     if re.fullmatch(r"\d+(?:\.\d+)?", text):
         return float(text) if "." in text else int(text)
-    total = current = 0
-    decimals, seen = None, False
-    for word in re.sub(r"\band a half\b", "halfmore", re.sub(r"^(?:a|an) (?=hundred|thousand|million|billion)", "one ", text)).split():
-        if word in SMALL_NUMBERS:
-            seen = True
-            if decimals is not None:
-                decimals += str(SMALL_NUMBERS[word])
+    total, hundreds, said, after, half = 0, 0, [], None, 0  # after: what comes after "point"
+    words = re.sub(r"\band a half\b", "halfmore", re.sub(r"^(?:a|an) (?=hundred|thousand|million|billion)", "one ", text)).split()
+    for at, word in enumerate(words):
+        if word in SMALL_NUMBERS or re.fullmatch(r"\d+(?:\.\d+)?", word):
+            value = SMALL_NUMBERS.get(word)
+            value = value if value is not None else float(word) if "." in word else int(word)
+            row = said if after is None else after
+            if row and row[-1] in (20, 30, 40, 50, 60, 70, 80, 90) and 0 < value < 10 and words[at - 1] in SMALL_NUMBERS:
+                row[-1] += value
             else:
-                current += SMALL_NUMBERS[word]
-        elif re.fullmatch(r"\d+(?:\.\d+)?", word):
-            seen, current = True, current + float(word)
-        elif word == "hundred":
-            current = max(current, 1) * 100
-        elif word in ("thousand", "million", "billion"):
-            total, current = total + max(current, 1) * {"thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}[word], 0
-        elif word == "point":
-            decimals = ""
+                row.append(value)
+        elif word in ("oh", "o") and said and after is None:
+            said.append("oh")
+        elif word == "hundred" and after is None:
+            many = said[0] * 1000 + said[1] * 100 if len(said) == 2 and "oh" not in said and 10 <= said[0] < 100 and 1 <= said[1] < 10 else (run_together(said) or 1) * 100 if len(said) < 2 else None  # "twenty two five hundred"
+            if many is None:
+                return None
+            hundreds, said = hundreds + many, []
+        elif word in ("thousand", "million", "billion") and after is None:
+            many = run_together(said)
+            if many is None:
+                return None
+            total, hundreds, said = total + max(hundreds + many, 1) * {"thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}[word], 0, []
+        elif word == "point" and after is None:
+            after = []
         elif word == "halfmore":
-            current += 0.5
+            half = 0.5
         elif word != "and":
             return None
-    if not seen and not total and not current:
+    rest = run_together(said)
+    if rest is None or not (words and (said or after or hundreds or total)) or hundreds and rest >= 100:
         return None
-    value = total + current + (float("0." + decimals) if decimals else 0)
+    value = total + hundreds + rest + half + (float("0." + "".join(str(one) for one in after)) if after else 0)
     return int(value) if value == int(value) else value
 
 
@@ -159,6 +181,11 @@ VIDEO_PAGE = re.compile(r"(?:youtube|netflix|hulu|disneyplus|vimeo|twitch|max|pr
 
 
 PLAYER = re.compile(r"spotify|com\.apple\.(?:music|podcasts|tv)\b|^(?:music|podcasts|tv)$|\bvlc\b|\biina\b|pandora|tidal|deezer", re.I)  # apps that play things
+
+
+FREE_FLOW = re.compile(
+    r"(?:(?:ok|okay|hey|shannon|please|can you|let's|go into|go|start|turn on|begin|switch to|use)[\s,]+)*(?:the )?(?:free[\s-]?flow(?: mode)?|hands[\s-]?free(?: mode)?|(?:keep|stay|start) listening(?: (?:to me|for a (?:bit|while|minute)|until i say (?:stop|so)))?"
+    r"|(?:listen|stay on) (?:to me )?until i (?:say stop|tell you to stop|say so|tap (?:it|the key)))(?: (?:mode|on|please))*", re.I)  # talking without holding the key: flow.py
 
 
 def about_music():
@@ -348,7 +375,7 @@ def keys(text):
     if not FRONT["app"] or CLAUDE_APP.search(FRONT["app"]):
         return None
     simple = {
-        "copy": rf"copy(?: (?:{IT}|{THE}(?:text|selection)|all of (?:it|this|that)))?", "cut": rf"cut(?: (?:{IT}|{THE}(?:text|selection)))?(?: out)?", "paste": rf"paste(?: (?:{IT}|here|{IT} (?:here|in|there)|{THE}text))?",
+        "copy": rf"copy(?: (?:{IT}|{THE}(?:text|selection)|all of (?:it|this|that)))?", "cut": rf"cut(?: (?:{IT}|{THE}(?:text|selection)))?", "paste": rf"paste(?: (?:{IT}|here|{IT} (?:here|in|there)|{THE}text))?",
         "undo": rf"undo(?: (?:{IT}|the last (?:thing|one|change|step)))?|take (?:that|it) back|(?:(?:press|hit|do(?: a)?) )?(?:command|cmd|control|ctrl)[ \-]?z", "redo": rf"redo(?: (?:{IT}|the last (?:thing|one)))?|undo the undo|(?:(?:press|hit|do(?: a)?) )?(?:(?:command|cmd|control|ctrl) shift|shift (?:command|cmd|control|ctrl)) z", "select all": rf"(?:select|highlight) (?:all|everything|all of (?:it|this)|{THE}(?:whole|entire) (?:thing|page)|all (?:the |of the )?text)",
         "save": rf"save(?: (?:{IT}|{THE}(?:file|document|doc|page)))?|(?:hit|press) save", "enter": r"(?:press|hit|push|tap|click)(?: on)? (?:the )?(?:enter|return)(?: (?:key|button))?|enter key", "escape": r"(?:press|hit|push|tap) (?:the )?(?:escape|esc)(?: key)?|escape key|escape",
         "tab": r"(?:press|hit|push|tap) (?:the )?tab(?: key)?|tab key", "space": r"(?:press|hit|push|tap) (?:the )?space(?: ?bar)?", "new line": r"new line|next line|(?:press|hit|add|start) (?:a )?(?:new|next) line", "new paragraph": r"new paragraph|next paragraph",
@@ -477,6 +504,13 @@ def system(text):
     gone = full(r"(?:(?:please |just )*(?:turn|switch|shut) off|disable|exit|leave|kill|quit|stop(?: using)?|end|undo|lose|get (?:me |it |this |my mac |everything )?(?:out|rid) of|take (?:me |it |this |my mac |everything )?(?:out of|off(?: of)?)|no more|enough (?:of |with )?|i (?:don't|do not) (?:want|like|need)|i hate)(?: (?:the|this|that))? (?P<w>dark|night|light|day) (?:mode|theme)(?: (?:anymore|please|now|on|for me))*|(?:turn |switch |shut )?(?:the )?(?P<w2>dark|night|light|day) (?:mode|theme) (?:off|away)(?: (?:please|now|for me))*", text)
     if gone:
         return "system", "dark off" if (gone["w"] or gone["w2"]).lower() in ("dark", "night") else "dark on"
+    move, glow = "(?:set|turn|put|change|bring|get|make|crank|lower|raise|drop|increase|decrease|reduce|dim|take|move)", r"(?:the |my |this )?(?:(?:screen|display|monitor)(?:'s)? )?brightness"
+    level = full(rf"(?:{move} )?{glow}(?:(?: back)?(?: (?:up|down))? (?:to|at)(?: about| around)?)? (?P<n>{NUMBER})(?: ?(?:percent|%))?|{move} (?:the |my |this )?(?:screen|display|monitor)(?: (?:up|down))? (?:to|at) (?P<n2>{NUMBER}) ?(?:percent|%)(?: brightness)?|(?:{move} )?{glow}(?: (?:up|down))? (?:to|at)(?: the)? (?P<w>half|full|max(?:imum)?|highest|lowest|min(?:imum)?)|(?:{move} it (?:to|at) |go )?(?P<w2>half|full|max(?:imum)?|min(?:imum)?) brightness", text)
+    if level:
+        word = (level["w"] or level["w2"] or "").lower()
+        percent = number(level["n"] or level["n2"]) if not word else 50 if word == "half" else 100 if word in ("full", "max", "maximum", "highest") else 6
+        if percent is not None and percent <= 100:
+            return "brightness to", int(percent)
     glare = full(r"(?:(?:the |my |this )?(?:screen|display|monitor)(?:'s| is|s)?|(?:it|this|that)(?:'s| is)) (?:(?:way|a (?:little|bit)|much|really|so|super|very|pretty|kind of|kinda|just|still) )*(?:too |so |hurting my eyes it's so )?(?P<d>bright|dark|dim)(?P<h> on (?:here|this (?:screen|thing|computer|laptop))| in here| for me| (?:right )?now| tonight)*", text)
     if glare and (re.search(r"\b(?:screen|display|monitor)", text, re.I) or glare["h"] and " on " in glare["h"] + " "):
         return "brightness", -3 if glare["d"].lower() == "bright" else 3
@@ -1757,6 +1791,8 @@ def control(text, apps=lambda name: None, by_name=False):
     text = re.sub(rf"^((?:{SCROLL_WORD}|go|jump|get|take me|all the way)\b.{{0,20}}\bto the (?:very )?)(?:button|bottoms|bottle|baton)$", r"\1bottom", text, flags=re.I)  # nobody scrolls to "the button"
     if not text or len(text.split()) > 60:
         return None
+    if FREE_FLOW.fullmatch(text.strip(" ,.!?")):
+        return "flow", True
     if full(r"(?:quit|exit|stop|close|turn off|shut down)(?: listening)? shannon|stop listening(?: shannon)?|(?:goodbye|bye|bye bye|good ?night)[\s,]+shannon", text) or by_name and full(r"(?:quit|exit|stop listening|turn (?:yourself )?off|go to sleep|goodbye|good ?night|that(?:'s|'ll be| will be) (?:all|it)(?: for (?:now|today|tonight))?|(?:you're|you are|i'm|i am) (?:all )?done(?: for (?:now|today|tonight|the (?:day|night)))?|take a break|shut (?:yourself )?(?:down|off)|(?:you can |go ahead and )?(?:stop|rest|go|sleep|go to sleep|turn off|shut down)(?: now| for (?:now|today|tonight|the night))?)", text) and not full(r"(?:go|stop)", text) or full(
             r"(?:(?:ok(?:ay)?|alright|all right|well|so)[\s,]+)*shannon[\s,]+(?:good ?night|goodbye|bye|that's all|you can stop now)", text):
         return "quit shannon", None
@@ -1808,7 +1844,7 @@ def about_the_chat(text, found):
     """True when it's more likely meant for Claude than for your Mac."""
     if not CLAUDE_APP.search(FRONT["app"]) or ON_YOUR_MAC.search(text) or re.match(r"(?:play|put on) (?:something|a|another) (?:else|different|new|one)\b", text, re.I):
         return False
-    return found[0] in ("window", "hide", "video", "browser", "brightness", "system", "find", "press", "close app", "awake") or found in (("read", "results"), ("read", "page")) and not re.search(r"\b(?:out loud|aloud)\b", text, re.I) or found[0] in ("media", "close", "scroll") and bool(re.search(r"\b(?:it|that|this|one|something|another|different)\b", text, re.I))
+    return found[0] in ("window", "hide", "video", "browser", "brightness", "brightness to", "system", "find", "press", "close app", "awake") or found in (("read", "results"), ("read", "page")) and not re.search(r"\b(?:out loud|aloud)\b", text, re.I) or found[0] in ("media", "close", "scroll") and bool(re.search(r"\b(?:it|that|this|one|something|another|different)\b", text, re.I))
 
 
 REPEATS = {"scroll", "volume", "video", "brightness", "browser", "media", "spotify"}

@@ -30,7 +30,7 @@ ITS_OWN_TIME = re.compile(  # here the time belongs to the thing, not to when to
     r"\b(?:remind\w*|timers?|alarms?|countdowns?|wake (?:me|us)|texts?|messages?|i?messages?|e-?mails?|notes?|types?|dictat\w+|write|weather|forecast|temperature|traffic|scores?|games?|matchup|meetings?|appointments?|reservations?|tables?|tickets?|flights?|trains?|tee ?times?|dinner|lunch|breakfast|class(?:es)?|movies?|showtimes?|calendar|schedule|agenda|events?|parking|haircut|directions|routes?)\b", re.I)
 DOING = re.compile(r"^(?:(?:please|can you|could you|and|then|just|go ahead and|hey|shannon)[\s,]+)*(?:pull (?:me )?up|bring up|open|launch|start|play|put|pause|stop|resume|unpause|turn|shut|close|quit|exit|lock|mute|unmute|switch|change|go|take me|set|hide|run|let|dim|reload|refresh|get|throw|crank|lower|raise|skip|make|sleep|scroll|click|press|(?:ask|tell|have) claude)\b", re.I)
 SEARCHING = re.compile(r"^(?:(?:please|can you|could you|just|shannon)[\s,]+)*(?:search|look|find|google|get me|go to the|directions?)\b", re.I)
-CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "bring back", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows", "spotify"}
+CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "brightness to", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "bring back", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows", "spotify"}
 ONLY_NOW = {"close", "close tabs", "click", "press", "press any", "part", "press number", "key", "scroll", "find", "menu", "quiz", "reveal"}  # these go by what's on the screen
 TO_CLAUDE = re.compile(r"^(?:(?:please|can you|could you|and|then|just)[\s,]+)*(?:ask|tell|have) claude\b.{3,}", re.I)
 AT_MOST = 36 * 3600  # "when the market opens" can be a weekend away. Anything else that far off is one for Claude
@@ -119,11 +119,27 @@ AN_ALERT = re.compile(
     r"(?P<t>(?:\d{1,2}(?::\d\d)? ?[ap]\.? ?m\.?|\d{1,2}:\d\d|noon|midnight|\d{1,2} o'?clock|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:o'?clock|fifteen|thirty|forty[ -]five))(?: [ap]\.? ?m\.?)?)(?: (?:today|tomorrow|tonight|in the (?:morning|afternoon|evening)))?)", re.I)
 
 
+def can_wait(rest, by_name=False):
+    """What Shannon can do by itself later on: ("do", the words to do it by, what that is). ("refuse", why, None) for what goes by the screen in front of you, and None for the rest."""
+    import commands
+    import shortcuts
+
+    said = ("Shannon, " if by_name else "") + rest
+    if TO_CLAUDE.match(rest):
+        return "do", rest, ("claude", rest)
+    done = commands.would_do(shortcuts.expand(rest) or said)  # "at 9, do my morning routine"
+    if ITS_OWN_TIME.search(rest) and not (done and done[0] in ("app", "quit", "close app", "hide")):  # "open Notes" is fine, and "write a note" isn't
+        return None
+    steps = done[1] if done and done[0] == "steps" else [done]
+    if done and any(kind in ONLY_NOW for kind, _ in steps):
+        return "refuse", "I can't put that one off, because the screen could look different by then. Say it when you want it.", None
+    return ("do", said, done) if done and all(kind in CAN_WAIT for kind, _ in steps) else None
+
+
 def later(text, now=None):
     """("later", (when, what to do then)), or None when it's for right now, or not something Shannon can put off."""
     import commands
     import price_watch
-    import shortcuts
 
     name = commands.BY_NAME.match(text)
     plain = re.sub(r"\s+", " ", (text[name.end():] if name else text).replace("\u2019", "'")).strip(" ,.?!")
@@ -181,17 +197,12 @@ def later(text, now=None):
     if not 3 <= (when - now).total_seconds() <= (100 * 3600 if ring else AT_MOST):
         return None
     rest = re.sub(r"^(?:then|and|please)[\s,]+", "", rest, flags=re.I)
-    said = ("Shannon, " if name else "") + rest
-    if TO_CLAUDE.match(rest):
-        return "later", (when.timestamp(), rest)
-    done = commands.would_do(shortcuts.expand(rest) or said)  # "at 9, do my morning routine"
-    if ITS_OWN_TIME.search(rest) and not (done and done[0] in ("app", "quit", "close app", "hide")):  # "open Notes" is fine, and "write a note" isn't
-        return None
-    steps = done[1] if done and done[0] == "steps" else [done]
-    if done and any(kind in ONLY_NOW for kind, _ in steps):
-        return "refuse", "I can't put that one off, because the screen could look different by then. Say it when you want it."
-    if not done or any(kind not in CAN_WAIT for kind, _ in steps):
-        return None
+    waits, said, done = can_wait(rest, bool(name)) or (None, None, None)
+    if waits != "do":
+        return waits and (waits, said)
+    if done[0] == "claude":
+        return "later", (when.timestamp(), said)
+    steps = done[1] if done[0] == "steps" else [done]
     if not ring and not sure_time and done[0] in ("volume", "brightness", "browser"):
         return None  # "set the volume at 10"
     if not ring and when.hour == 21 and not {"ap", "p1", "p2", "today", "len", "named"} & times.keys() and any("tradingview.com/chart" in str(what) for _, what in steps):
@@ -318,11 +329,12 @@ def new_things(text, apps):
     in_claude = controls.CLAUDE_APP.search(controls.FRONT["app"])
     import plainly
 
+    text = re.sub(r"(?i)^((?:can you |could you |please )*)(?:send|write|shoot|drop) (?P<w>[A-Z][\w'-]+(?: [A-Z][\w'-]+)?|(?:my )?(?:mom|dad|boss|wife|girlfriend|brother|sister)) an e-?mail(?=\W*$)", r"\1email \g<w>", text) if re.search(r"(?:^|\s)(?:[A-Z][\w'-]+|mom|dad|boss|wife|girlfriend|brother|sister) an e-?mail\W*$", text) else text
     to_them = re.match(r"(?i)(?P<v>.*?\be-?mail(?: (?:to|for))?) (?P<w>\S.*)$", text)
     if to_them and len(text.split()) <= 14:  # "email Katie, please and thank you"
         them = re.sub(r"(?i)(?:[ ,]+(?:actually|i guess|i think|okay|ok|yeah|then|instead|now|(?:please )?and thank you))+$", "", to_them["w"])
         text = f"{to_them['v']} {plainly.without_end('call ' + them)[5:]}"
-    match = re.fullmatch(rf"(?i:(?:can you |could you |please |let me |let's |i (?:want|need) to )*(?P<v>(?:start|open|create|make|begin|pull up)(?: up)? (?:a |an )?(?:new |blank )?e-?mail (?:to|for)|(?:a )?new e-?mail (?:to|for)|e-?mail)) (?P<w>{controls.PEOPLE})(?i:[\s,]+(?:please|real (?:quick|fast)|for me|now|right now|man|bro|dude|thanks?(?: you)?(?: man| bro| so much)?|if you can|when you (?:get|have) a (?:chance|sec|second|minute)))*", text)
+    match = re.fullmatch(rf"(?i:(?:can you |could you |please |let me |let's |i (?:want|need) to )*(?P<v>(?:start|open|create|make|begin|pull up|write|send|compose|draft|shoot)(?: up)? (?:a |an )?(?:new |blank )?e-?mail (?:to|for)|(?:a )?new e-?mail (?:to|for)|e-?mail)) (?P<w>{controls.PEOPLE})(?i:[\s,]+(?:please|real (?:quick|fast)|for me|now|right now|man|bro|dude|thanks?(?: you)?(?: man| bro| so much)?|if you can|when you (?:get|have) a (?:chance|sec|second|minute)))*", text)
     if match and (not in_claude or " " in match["v"]):
         return "email to", match["w"]
     if full(rf"{NEW}{FRESH}e-?mail(?: (?:message|draft))?(?: (?:in|on) (?:gmail|my (?:email|mail)))?(?: please)?|(?:compose|start|open)(?: up)? (?:a |an |my )?(?:new )?e-?mail(?: draft)?(?: please)?|new e-?mail", text) and (not in_claude or re.match(r"(?:open|new)\b", text, re.I)):
