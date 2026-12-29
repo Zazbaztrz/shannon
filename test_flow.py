@@ -4,12 +4,15 @@ It uses a pretend room with a clock that only moves while Shannon waits, so a mi
 """
 
 import queue
+import re
 import sys
 import time
 
 import numpy as np
 
 import asking
+from pathlib import Path
+
 import commands
 import controls
 import ears
@@ -328,6 +331,12 @@ try:
     check("a microphone that won't start is said out loud", False)
 except RuntimeError:
     check("a microphone that won't start: it's off, and nothing stays on the screen", not flow.ON.is_set() and [one for one in SCREEN if one[0] == "rest"][-1] == ("rest", ""), (flow.ON.is_set(), SCREEN))
+
+# a new file has to be on the list, or a change to it wouldn't be picked up
+HERE = Path(voice.__file__).resolve().parent
+LOCAL = {path.stem for path in HERE.glob("*.py")}
+needed = {name for file in (*voice.FILES, "voice") if (HERE / f"{file}.py").exists() for name in re.findall(r"^\s*(?:import|from) (\w+)", (HERE / f"{file}.py").read_text(encoding="utf-8"), re.M)} & LOCAL
+check("every file it uses is watched for changes", needed - set(voice.FILES) - {"voice", "talk_key"} == set(), needed - set(voice.FILES))
 
 print(f"{checked} free flow checks, {wrong} wrong")
 sys.exit(1 if wrong else 0)

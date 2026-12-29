@@ -288,6 +288,14 @@ text, _ = both("Look for tee times at Wild Dunes.", -0.35, [(-0.21, "Look for te
 check("they agree on what you said, so it isn't turned into one of your charts", text == "Look for tee times at Wild Dunes.", text)
 commands.near_charts = near
 controls.FRONT.update(page="https://www.example.com/")
+near, commands.near_sites = commands.near_sites, lambda texts, choice: [(0.15, "Open overleaf", "https://www.overleaf.com"), (0.15, "Open over leaf", "https://www.overleaf.com"), (0.3, "Open old navy", "https://oldnavy.gap.com")] if "eave" in choice.lower() else []
+text, _ = both("Open overt leave.", -0.9, [(-0.5, "Open oval leave.")], fits={"Open overleaf": -0.1, "Open over leaf": -0.2, "Open old navy": -20.0})
+check("a site it misheard: the one the recording fits", text == "Open overleaf", text)
+text, _ = both("Open overt leave.", -0.9, [(-0.5, "Open oval leave.")], fits={"Open overleaf": -60.0, "Open over leaf": -60.0, "Open old navy": -80.0, "Open overt leave": -0.5, "Open oval leave": -0.5})
+check("and not when none of them fits", text not in ("Open overleaf", "Open over leaf", "Open old navy"), text)
+text, _ = both("Open overt leave.", -0.4, [(-0.2, "Open overt leave.")], fits={"Open overleaf": -0.1, "Open overt leave": -0.3})
+check("or when both ears heard the same words", text == "Open overt leave.", text)
+commands.near_sites = near
 SAYS.update(plain=quick.Heard("", 0.0), names=None)
 quick.EAR = "here"
 text, model = hears([(-0.1, "Scroll down.")])

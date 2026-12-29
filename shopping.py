@@ -71,10 +71,10 @@ def maps(query):
 BY = re.compile(r"(?P<p>(?!(?:the|a|an|my)\b[^ ]*$).+?),? (?:(?:by|on|via|using|taking) (?:the |a |public )?(?P<m>train|rail|bus|subway|metro|transit|public transport(?:ation)?|transportation|car|bike|bicycle|foot)|(?P<m2>walking|driving|biking|cycling))", re.I)
 
 
-def directions(place):
+def directions(place, way=""):
     by = BY.fullmatch(place)  # "to Charlotte by train"
-    way = (by["m"] or by["m2"]).lower() if by else ""
-    way = "walking" if way in ("foot", "walking") else "bicycling" if way in ("bike", "bicycle", "biking", "cycling") else "driving" if way in ("car", "driving") else "transit" if way else ""
+    way = way.lower() or (by["m"] or by["m2"]).lower() if way or by else ""
+    way = "walking" if way in ("foot", "walking", "walk", "run") else "bicycling" if way.startswith(("bik", "bicy", "cycl")) else "driving" if way in ("car", "driving", "drive") else "transit" if way else ""
     return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": by["p"] if by else place, **({"travelmode": way} if way else {})})
 
 

@@ -545,7 +545,7 @@ SITES = {
     "zillow": "https://www.zillow.com", "apartments": "https://www.apartments.com", "airbnb": "https://www.airbnb.com",
     "netflix": "https://www.netflix.com", "hulu": "https://www.hulu.com", "spotify": "https://open.spotify.com",
     "espn": "https://www.espn.com", "spn": "https://www.espn.com", "pga tour": "https://www.pgatour.com", "golf digest": "https://www.golfdigest.com",
-    "chatgpt": "https://chatgpt.com", "canva": "https://www.canva.com", "canvas": "https://canvas.instructure.com", "figma": "https://www.figma.com",
+    "chatgpt": "https://chatgpt.com", "canva": "https://www.canva.com", "canvas": "https://canvas.instructure.com", "blackboard": "https://www.blackboard.com", "figma": "https://www.figma.com",
     "notion": "https://www.notion.so", "wikipedia": "https://en.wikipedia.org", "quizlet": "https://quizlet.com",
     "khan academy": "https://www.khanacademy.org", "indeed": "https://www.indeed.com",
     "apple": "https://www.apple.com", "apple store": "https://www.apple.com/store", "apple com": "https://www.apple.com",
@@ -768,6 +768,10 @@ www.golfchannel.com|golf channel
 www.golfwrx.com|golfwrx,golf w r x
 www.goodreads.com|goodreads,good reads
 www.goodrx.com|good rx
+www.klarna.com|klarna
+www.progressive.com|progressive,progressive insurance
+www.afterpay.com|afterpay,after pay
+www.libertymutual.com|liberty mutual
 www.greyhound.com|greyhound bus,greyhound
 www.gusto.com|gusto
 www.hackerrank.com|hackerrank,hacker rank

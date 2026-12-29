@@ -28,6 +28,16 @@ WORDS = r"(?!(?:the|all|every|each|any|out|and|or|that|which|for|in|of|similar\w
 FIND = rf"(?:(?:find|search for|look for) (?P<x>{ELSEWHERE}{WORDS}) in {HERE}|search (?:in )?{HERE} for (?P<y>.+)|find the (?:word|phrase|words) (?P<z>{WORDS})|find (?P<z2>{ELSEWHERE}{WORDS}))"
 
 
+FROM_THE_TOP = r"(?:start|play|present|begin|show)(?: \w+){0,3} from the (?:beginning|start|top|first slide)"
+FROM_HERE = r"(?:start|play|present|begin|show)(?: \w+){0,3} from (?:here|this (?:slide|one)|the current slide)"
+MONEY, PERCENT = rf"(?:make|format|turn|show) {IT} (?:as |in |into )?(?:a |an )?(?:dollars?|currency|money)", rf"(?:make|format|turn|show) {IT} (?:as |in |into )?(?:a |an )?(?:percent(?:age)?s?)"
+A_CELL = r"(?:go|jump|take me|get me) to (?:cell )?(?P<x>[a-z]{1,3} ?(?:\d+|NUMBER))"
+PICK = r"(?:select|highlight|grab|pick)"
+PLAIN = rf"(?:clear|remove|get rid of|strip) (?:all )?(?:the )?formatting(?: (?:from|on) {IT})?"
+ON_TO = r"(?:(?:switch|change|go|get|put it)(?: back)? (?:to|into|in)|back to|turn on|use|enter|open)"
+SEE = r"(?:(?:go|take me|get me|switch|jump)(?: back)? to|show(?: me)?|open(?: up)?|pull up|bring up|see|let me see|what's in|what is in)"
+
+
 def day_week_month(day, week, month, today, on, back):
     """The same for every calendar: what shows a day, a week, a month and today, and what goes on and back."""
     way = rf"(?:(?:{SHOW}|see|pull up) )?(?:the |my |this )?"
@@ -48,16 +58,17 @@ APPS = {  # the app: (its code or its page, [(what you'd say, what to press)])
         (START_SHOW, "command+option+p"), (END_SHOW, "escape"), (rf"{ADD} slide", "command+shift+n"), (rf"duplicate {THE}slide", "command+d"), (rf"(?:rehearse|practice)(?: {THE}(?:slideshow|presentation|deck|slides))?", {"menu": "rehearse slideshow"}),
     ]),
     "PowerPoint": (r"com\.microsoft\.Powerpoint", [
-        (r"(?:start|play|present|begin)(?: \w+){0,3} from (?:here|this (?:slide|one)|the current slide)", "command+enter"), (START_SHOW, "command+shift+enter"), (END_SHOW, "escape"), (rf"{ADD} slide", "command+shift+n"), (rf"duplicate {THE}slide", "command+shift+d"),
+        (FROM_HERE, "command+enter"), (FROM_THE_TOP, "command+shift+enter"), (START_SHOW, "command+shift+enter"), (END_SHOW, "escape"), (rf"{ADD} slide", "command+shift+n"), (rf"duplicate {THE}slide", "command+shift+d"),
     ]),
     "Google Slides": (r"docs\.google\.com/presentation", [
-        (START_SHOW, {"button": "start slideshow|slideshow|present"}), (END_SHOW, "escape"), (rf"{ADD} slide", {"button": "new slide"}), (rf"{ADD} comment", "command+option+m"),
+        (FROM_HERE, "command+enter"), (FROM_THE_TOP, "command+shift+enter"), (START_SHOW, {"button": "start slideshow|slideshow|present"}), (END_SHOW, "escape"), (rf"{ADD} slide", "control+m"), (rf"duplicate {THE}slide", "command+d"), (rf"{ADD} comment", "command+option+m"), (rf"{ADD} link|link {IT}", "command+k"),
+        (rf"(?:{SEE} |close |hide )?{THE}speaker notes", "command+option+shift+s"), (PLAIN, "command+\\"), (FIND, "command+f {x}"),
     ]),
     "Excel": (r"com\.microsoft\.Excel", [
         (rf"{NEXT} (?:sheet|worksheet)", "option+right"), (rf"{BACK} (?:sheet|worksheet)", "option+left"), (rf"{ADD} row", {"menu": "rows", "in": "insert"}), (rf"{ADD} column", {"menu": "columns", "in": "insert"}),
-        (rf"auto ?sum(?: {IT})?|(?:sum|add up|total)(?: up)? (?:{IT}|{THE}(?:column|row|numbers|cells))", "command+shift+t"), (r"(?:go|jump) to (?:cell )?(?P<x>[a-z]{1,3} ?(?:\d+|NUMBER))", "control+g {cell} enter"),
+        (rf"auto ?sum(?: {IT})?|(?:sum|add up|total)(?: up)? (?:{IT}|{THE}(?:column|row|numbers|cells))", "command+shift+t"), (A_CELL, "control+g {cell} enter"),
         (rf"(?:{ADD}|turn on|put on) filters?|filter {IT}", "command+shift+f"), (rf"freeze {THE}(?:top|first) row", {"menu": "freeze top row"}), (rf"freeze {THE}first column", {"menu": "freeze first column"}), (r"unfreeze (?:it|the (?:panes|rows?|columns?))", {"menu": "unfreeze panes"}),
-        (rf"(?:make|format) {IT} (?:as |in )?(?:a |an )?(?:dollars?|currency|money)", "control+shift+4"), (rf"(?:make|format) {IT} (?:as |in )?(?:a |an )?(?:percent(?:age)?s?)", "control+shift+5"), (r"(?:fill|copy (?:it|this|that)) down", "control+d"), (r"(?:fill|copy (?:it|this|that)) (?:right|across)", "control+r"),
+        (MONEY, "control+shift+4"), (PERCENT, "control+shift+5"), (rf"{PICK} {THE}(?:whole |entire )?column", "control+space"), (rf"{PICK} {THE}(?:whole |entire )?row", "shift+space"), (r"(?:fill|copy (?:it|this|that)) down", "control+d"), (r"(?:fill|copy (?:it|this|that)) (?:right|across)", "control+r"),
         (rf"(?:make|create|insert) (?:a |me a )?chart(?: (?:of|from|out of) {IT})?", {"menu": "recommended charts"}), (rf"wrap {THE}text", {"button": "wrap text"}), (FIND, "command+f {x}"),
     ]),
     "Numbers": (r"com\.apple\.iWork\.Numbers", [
@@ -65,9 +76,16 @@ APPS = {  # the app: (its code or its page, [(what you'd say, what to press)])
     ]),
     "Google Sheets": (r"docs\.google\.com/spreadsheets", [
         (rf"{NEXT} (?:sheet|worksheet)", "option+down"), (rf"{BACK} (?:sheet|worksheet)", "option+up"), (rf"{ADD} (?:sheet|worksheet)", {"button": "add sheet"}), (rf"{ADD} comment", "command+option+m"),
+        (rf"(?:insert|put in)(?: a| an| another| one more)?(?: new)? row|{ADD} row (?:above|before|over|on top)(?: (?:of )?{IT})?", "control+option+i r r"), (rf"{ADD} row(?: (?:below|under|underneath|after|beneath)(?: {IT})?)?", "control+option+i r b"),
+        (rf"{ADD} column (?:to the right|on the right|right|after)(?: (?:of )?{IT})?", "control+option+i c o"), (rf"{ADD} column(?: (?:to the left|on the left|left|before)(?: (?:of )?{IT})?)?", "control+option+i c c"),
+        (A_CELL, "control+g {cell} enter"), (MONEY, "control+shift+4"), (PERCENT, "control+shift+5"), (rf"(?:make|format|turn|show) {IT} (?:as |in |into )?(?:a |an )?dates?", "control+shift+3"),
+        (rf"{PICK} {THE}(?:whole |entire )?column", "control+space"), (rf"{PICK} {THE}(?:whole |entire )?row", "shift+space"), (rf"hide {THE}row", "command+option+9"), (rf"hide {THE}column", "command+option+0"), (rf"unhide {THE}rows?", "command+shift+9"), (rf"unhide {THE}columns?", "command+shift+0"),
+        (r"(?:fill|copy (?:it|this|that)) down", "command+d"), (r"(?:fill|copy (?:it|this|that)) (?:right|across)", "command+r"), (PLAIN, "command+\\"), (r"(?:open )?find and replace", "command+shift+h"), (FIND, "command+f {x}"),
     ]),
     "Google Docs": (r"docs\.google\.com/document", [
         (rf"{ADD} comment|comment on {IT}", "command+option+m"), (r"(?:show me )?(?:the )?word count|how many words(?: is this| are there| is it)?", "command+shift+c"), (rf"{ADD} link|link {IT}", "command+k"), (r"(?:open )?find and replace", "command+shift+h"),
+        (rf"(?:{ADD} )?page break", "command+enter"), (rf"{ADD} foot ?note", "command+option+f"), (rf"(?:{ON_TO} )?(?:the )?suggest(?:ing|ions?)(?: mode)?", "command+option+shift+x"), (rf"(?:{ON_TO} )?(?:the )?edit(?:ing)? mode|(?:turn off|stop) (?:the )?suggest(?:ing|ions)(?: mode)?", "command+option+shift+z"),
+        (rf"(?:{ON_TO} )?(?:the )?view(?:ing)? mode", "command+option+shift+c"), (PLAIN, "command+\\"), (FIND, "command+f {x}"),
     ]),
     "Word": (r"com\.microsoft\.Word", [
         (rf"{ADD} comment|comment on {IT}", "command+option+a"), (rf"double space(?: {IT}| the (?:page|paragraph|document))?", "command+2"), (rf"single space(?: {IT}| the (?:page|paragraph|document))?", "command+1"), (rf"(?:{ADD} )?page break", "command+enter"),
@@ -91,6 +109,7 @@ APPS = {  # the app: (its code or its page, [(what you'd say, what to press)])
     ]),
     "Preview": (r"com\.apple\.Preview", [
         (rf"{NEXT} page", "page_down"), (rf"{BACK} page", "page_up"), (r"(?:(?:go|jump|skip|take me) to )?page (?:number )?(?P<x>\d+|NUMBER)", "command+option+g {number} enter"), (rf"rotate (?:{IT}|{THE}page)(?: right)?", "command+r"), (rf"rotate (?:{IT}|{THE}page) left", "command+l"),
+        (rf"highlight (?:{IT}|{THE}(?:text|selection|part|line|sentence))", "control+command+h"), (rf"underline (?:{IT}|{THE}(?:text|selection|part|line|sentence))", "control+command+u"),
         (rf"{SHOW} (?:the )?thumbnails", "command+option+2"), (r"(?:hide|close) (?:the )?(?:thumbnails|sidebar)", "command+option+1"), (r"(?:make it )?(?:fit|zoom to fit)(?: (?:the|to the|my) (?:screen|window))?", "command+9"), (rf"(?:mark (?:{IT}|{THE}page) up|markup|show (?:the )?markup(?: tools)?)", "command+shift+a"), (FIND, "command+f {x}"),
     ]),
     "Notes": (r"com\.apple\.Notes", [
@@ -101,7 +120,17 @@ APPS = {  # the app: (its code or its page, [(what you'd say, what to press)])
         (rf"reply(?: to {IT}| to (?:him|her|them|the (?:email|message)))?", "command+r"), (r"reply(?: to)? (?:all|everyone|everybody)", "command+shift+r"), (rf"forward(?: {IT}| the (?:email|message))?", "command+shift+f"), (rf"archive(?: {IT}| the (?:email|message))?", "control+command+a"),
         (rf"{NEXT} (?:e-?mail|message|one)", "down"), (rf"{BACK} (?:e-?mail|message|one)", "up"), (rf"flag(?: {IT}| the (?:email|message))?", "command+shift+l"), (rf"(?:{ADD}|write|start|compose)(?: a| an)?(?: new)? ?(?:e-?mail|message)|compose", "command+n"),
         (r"(?:check|get)(?: for)?(?: my)?(?: new)? (?:e-?mail|mail|messages)|any new (?:e-?mail|mail)", "command+shift+n"),
+        (rf"mark {THE}(?:(?:it|this|that|one|email|message) )?(?:as )?unread", turn("as unread", "as read", "It's marked unread already.")), (rf"mark {THE}(?:(?:it|this|that|one|email|message) )?(?:as )?read", turn("as read", "as unread", "It's marked read already.")),
     ]),
+    "Messages": (r"com\.apple\.MobileSMS", [
+        (rf"{NEXT} (?:conversation|chat|thread|person|one)", "control+tab"), (rf"{BACK} (?:conversation|chat|thread|person|one)", "control+shift+tab"), (rf"(?:{ADD}|write|start|compose|send)(?: a| an)?(?: new)? ?(?:message|text|conversation|chat)|compose", "command+n"),
+        (rf"(?:{SEE} )?{THE}unread (?:messages|texts|ones|conversations|chats)", "control+command+4"), (rf"{SEE} (?:all )?{THE}(?:messages|texts|conversations|chats)", "control+command+1"), (r"reply(?: to (?:it|this|that|them|him|her|the last (?:one|text|message)))?", "command+r"),
+        (rf"(?:find|search for|look for) (?P<x>{ELSEWHERE}{WORDS}) in {THE}(?:messages|texts)|search {THE}(?:messages|texts) for (?P<y>.+)", "command+f {x}"),
+    ]),
+    "Spotify": (r"com\.spotify\.client", [
+        (rf"(?:{SEE} )?{THE}{page}", keys) for page, keys in ((r"(?:whole )?(?:library|collection)", "option+shift+0"), (r"play ?lists", "option+shift+1"), (r"podcasts", "option+shift+2"), (r"artists", "option+shift+3"), (r"albums", "option+shift+4"), (r"audio ?books", "option+shift+5"), (r"(?:queue|up next)", "option+shift+q"),
+                                                              (r"liked songs(?: play ?list| page)?", "option+shift+s"), (r"(?:made for (?:you|me)|daily mix(?:es)?|mixes)(?: page)?", "option+shift+m"), (r"new (?:releases|music|albums)(?: page)?", "option+shift+n"), (r"(?:top|music|song|spotify) charts(?: page)?", "option+shift+c"), (r"(?:home|home ?page|front page)", "option+shift+h"))
+    ] + [(r"go home", "option+shift+h")]),
     "VS Code": (r"com\.microsoft\.VSCode|com\.todesktop\.\w+|com\.vscodium", [
         (rf"(?:open|show|hide|close|toggle)(?: me)? {THE}terminal", "control+`"), (r"save (?:all|everything|all (?:of )?(?:them|(?:the|my) files))", "command+option+s"), (r"(?:go|jump|take me) to line (?:number )?(?P<x>\d+|NUMBER)|line (?P<y>\d+|NUMBER)", "control+g {number} enter"),
         (r"(?:find|search)(?: for)? (?P<x>.+?) (?:everywhere|in (?:all )?(?:the |my )?files|in the (?:project|whole project|folder))|search everywhere for (?P<y>.+)", "command+shift+f {x}"), (r"(?:find|search)(?: in)?(?: all)?(?: my| the)? (?:files|everywhere)", "command+shift+f"),

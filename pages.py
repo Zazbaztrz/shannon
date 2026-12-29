@@ -174,7 +174,66 @@ def another_page(page, move=0, number=0):
     return None
 
 
+RESULTS = (  # the tabs above Google's results, and how they look in the address
+    (r"(?:images?|pictures?|photos?|pics)", {"udm": "2"}), (r"news", {"tbm": "nws"}), (r"videos?", {"udm": "7"}), (r"(?:shopping|products?)", {"udm": "28"}), (r"(?:all|web|every|normal|regular)", {}))
+ONLY = rf"(?:(?:{GO}|just|only|now|only show(?: me)?|just show(?: me)?|filter (?:it )?(?:to|by|for)|limit it to|narrow it (?:down )?to|give me) )*"
+SINCE = {"hour": "h", "24 hours": "d", "twenty four hours": "d", "day": "d", "today": "d", "week": "w", "month": "m", "year": "y"}
+
+
+def on_google(text, page):
+    """The tabs above the results, how recent they are, and the map, for the search that's up."""
+    parts = urlsplit(page)
+    now = parse_qs(parts.query)
+    if not re.search(r"(?:^|\.)google\.\w+$", parts.netloc.lower()) or parts.path != "/search" or not now.get("q"):
+        return None
+    query, search = now["q"][0], lambda more: ("url", "https://www.google.com/search?" + urlencode({"q": query, **more}))
+    for words, kind in RESULTS:
+        match = full(rf"(?P<o>{ONLY})(?:the |some |its |their )?{words}(?P<k>(?: (?:results?|tab|section|search|only|instead|of (?:it|that|this|them)))*)", text)
+        if match and not (words == "news" and re.search(r"\b(?:show|see|give|check|pull|open|bring)\b", match["o"], re.I) and not re.search(r"\b(?:just|only)\b", match["o"], re.I) and not match["k"]) and (kind or match["k"]):  # "show me the news" is the news
+            return search(kind)
+    if full(r"(?:(?:show|see|put|find|open|view|pull)(?: me)?(?: up)? )?(?:(?:it|this|that|them|these|those) )?(?:on|in) (?:the |a |google )?maps?|(?:go to |open |the )?maps?(?: results)?", text):
+        return "url", "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": query})
+    recent = full(rf"{ONLY}(?:(?:the |some )?(?:results?|things|stuff|ones|articles|stories|anything) )?(?:from |in |within |for )?(?:(?:the |this )?(?:last |past )?(?P<t>{'|'.join(SINCE)}))(?: only)?", text)
+    if recent and re.search(r"\b(?:last|past|this|today|only|just|from)\b", text, re.I):
+        return search({**{key: now[key][0] for key in ("udm", "tbm") if key in now}, "tbs": f"qdr:{SINCE[recent['t'].lower()]}"})
+    return None
+
+
+SEVERAL = re.compile(
+    rf"(?:(?:can|could|would) you |please |just |go ahead and )*(?:open(?: up)?|pull up|bring up|click(?: on)?|launch|show me) (?:up )?(?:the )?(?:first|top) (?P<n>\d{{1,2}}|{'|'.join(COUNT)}|eleven|twelve|fifteen|twenty|couple(?: of)?|few)"
+    r"(?: (?:of (?:these|those|them|the) ?)?(?P<k>(?:search )?results?|links?|videos?|articles?|stories|headlines|products?|items?|sites|web ?sites|pages|ones))?(?: (?:in|on|as) (?:(?:new|separate|different|their own|other|some) )?tabs?| (?:all )?at (?:once|the same time)| for me| here| there| on (?:here|(?:this|the) page)| please)*", re.I)
+YOURS_THERE = {  # your own pages on a store's site
+    "amazon.com": {"orders": "/gp/css/order-history", "lists": "/hz/wishlist/ls", "again": "/gp/buyagain", "deals": "/deals", "account": "/gp/css/homepage.html"}, "walmart.com": {"orders": "/orders", "lists": "/lists", "account": "/account", "deals": "/shop/deals"},
+    "target.com": {"orders": "/orders", "account": "/account"}, "ebay.com": {"orders": "/mye/myebay/purchase", "lists": "/mye/myebay/watchlist", "deals": "/deals"}, "bestbuy.com": {"orders": "/purchasehistory/purchases"},
+}
+OF_YOURS = {
+    "orders": rf"(?:{GO} )?{MY}(?:(?:recent|past|last|old|latest) )?(?:STORE )?(?:orders?(?: (?:history|page|status|list))?|purchases|purchase history|deliver(?:y|ies))|(?:where(?:'s| is| are)|track|check on|find) {MY}(?:STORE )?(?:orders?|packages?|stuff|deliver(?:y|ies))(?: at)?|(?:return|send back) (?:something|an item|my order)|(?:start|make) a return",
+    "lists": rf"(?:{GO} )?{MY}(?:STORE )?(?:wish ?lists?|lists|saved items|watch ?list)", "again": rf"(?:{GO} )?(?:the )?(?:STORE )?buy (?:it )?again(?: page)?", "deals": rf"(?:{GO} )?(?:the |any |some )?(?:STORE )?(?:(?:today's|daily|lightning|current) )?deals(?: (?:page|of the day|today))?|(?:{GO} )?(?:the )?deals? of the day",
+    "account": rf"(?:{GO} )?{MY}(?:STORE )?account(?: (?:page|settings))?",
+}
+
+
+def of_yours(text, page):
+    """"Go to my orders" on Amazon, or "go to my Amazon wish list" from anywhere."""
+    for site, own in YOURS_THERE.items():
+        store = site.partition(".")[0].replace("bestbuy", "best buy")
+        here, named = host(page).endswith(site), re.search(rf"\b{store}(?:'s)?\b", text, re.I)
+        if here or named:
+            for which, address in own.items():
+                if full(OF_YOURS[which].replace("STORE", rf"{store}(?:'s)?"), re.sub(rf"\s+(?:on|at|from) {store}$", "", text, flags=re.I)) and (here or named):
+                    return "url", f"https://www.{site}{address}"
+    return None
+
+
 def anywhere(text, page):
+    several = SEVERAL.fullmatch(text)
+    if several and (several["k"] or not re.search(r"\bpull up|show me\b", text, re.I) or re.search(r"\btabs?\b", text, re.I)):
+        many = several["n"].lower()
+        kind = {"video": "video", "link": "link"}.get(re.sub(r"s$", "", (several["k"] or "").lower()), "result" if several["k"] and several["k"].lower() != "ones" else "")
+        return "click each", (min(6, COUNT.get(many) or (int(many) if many.isdigit() else 2 if many.startswith("couple") else 3 if many == "few" else 6)), kind)
+    said = full(r"(?:(?:let me|i want to|i wanna|can you|can i) )?(?:read|see|look at|check(?: out)?|go through)(?: me)? (?:the |some |some of the |its |their )?(?:customer |product |user )?(?P<w>reviews?|comments?|ratings)", text)
+    if said:
+        return "reveal", said["w"].lower()
     match = full(rf"(?:{GO} )?(?:the )?(?P<w>next|previous|last|following|prior) page(?: of (?:the )?(?:results|search|this|items|products|videos))?|(?:{GO} )?(?:the )?(?P<w2>next|previous) (?:results?|set|batch|10|ten)", text) or full(rf"(?:{GO} )?page (?:number )?(?P<n>\d{{1,2}}|{'|'.join(COUNT)})(?: of (?:the )?(?:results|search))?", text)
     if match:
         found = match.groupdict()
@@ -256,8 +315,14 @@ def asked(text, front):
         found = in_gmail(text, page)
         if found:
             return found
+    found = of_yours(text, page)
+    if found:
+        return found
     if not page.startswith("http"):
         return None
+    found = on_google(text, page)
+    if found:
+        return found
     if host(page).endswith("youtube.com"):
         found = on_youtube(text, page)
         if found:

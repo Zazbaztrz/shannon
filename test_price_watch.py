@@ -824,5 +824,25 @@ scripts.remember(watching=kept)
 price_watch.WATCHING.clear()
 price_watch.pick_up()
 check("but not from another day", (price_watch.WATCHING, scripts.settings().get("watching")), ([], None))
+# the price on the chart in front of you, read off its tab
+commands.CAN_CONTROL = True
+for title, answer in {"MNQ1! 22,014.25 \u25b2 +0.43% Unnamed": "MNQ is at 22,014.25 on your chart, up 0.43%.", "NVDA 187.54 \u25bc \u22121.2% Unnamed": "NVDA is at 187.54 on your chart, down 1.2%.", "SPX 6,932.05": "SPX is at 6,932.05 on your chart.", "SPY 690.10 \u25b2 0.00%": "SPY is at 690.10 on your chart, flat."}.items():
+    controls.FRONT.update(app="com.apple.Safari", page=CHART + "NVDA", title=title)
+    check(f"what's the price?  ({title})", commands.parse("What's the price?"), ("answer", ("say", answer)))
+controls.FRONT.update(app="com.apple.Safari", page=CHART + "CME_MINI%3AMNQ1%21", title="MNQ1! 22,014.25 \u25b2 +0.43% Unnamed")
+for said in ("what's the price", "What's it at?", "what's it at right now", "where's it at", "what is it trading at", "Shannon, what's the current price", "what's the price right now", "read me the price", "price check", "how's it doing", "How is it doing today?", "is it up or down", "is it up or down today?", "how much is it up today", "how much is it down",
+             "what's the price on this", "what's this trading at", "tell me the price", "what percent is it up", "where is this trading", "what price is it at", "is it green or red", "is it green today?"):
+    got = commands.parse(commands.fix_words(said))
+    check(f"{said}  (off the chart)", got, ("answer", ("say", "MNQ is at 22,014.25 on your chart, up 0.43%.")))
+for said in ("what's the price of Tesla", "what's the price target", "how's it going", "why is it down today", "what price should I buy at", "how much is it to subscribe", "is it up to me", "what's it called", "will it go up today", "how much is a point on this", "is this bullish?", "what's the price of gold"):
+    got = commands.parse(commands.fix_words(said))
+    check(f"{said}  (not that: {got})", "on your chart" in str(got), False)
+for page, title in (("https://www.cnbc.com/", "CNBC"), (CHART + "NVDA", "TradingView"), ("https://www.amazon.com/dp/B0", "Golf gloves")):
+    controls.FRONT.update(app="com.apple.Safari", page=page, title=title)
+    got = commands.parse("What's the price?")
+    check(f"no chart with a price: {title}", bool(got) and got[0] == "answer", False)
+controls.FRONT.update(app="com.anthropic.claudefordesktop", page="", title="")
+check("asked in Claude, it's for Claude", commands.parse("What's the price?"), None)
+
 print(f"{checked} price alerts checked, {wrong} wrong")
 sys.exit(bool(wrong))

@@ -863,6 +863,11 @@ def youtube(*rows, bar=0.0, page="https://www.youtube.com/@MrBeast/videos"):
     MAC.sources[page] = '<script>var ytInitialData = {"contents":[{"videoRenderer":{"videoId":"OLD00000001","title":{"simpleText":"From the page before"}}}]};</script>'
 
 
+GOOGLED = "https://www.google.com/search?q=putting+drills"
+MAC.reset(page=GOOGLED, program=Program(Node("AXWindow", "putting drills", (0, 25, 1400, 800), [Node("AXWebArea", "putting drills", (0, 80, 1400, 4000), [
+    Node("AXHeading", "Sponsored Results", (100, 100, 300, 20)), Node("AXLink", "Free Putting Academy", (100, 130, 400, 40), [Node("AXHeading", "Free Putting Academy", (100, 130, 400, 20))], url="https://www.puttingacademy.com/free"), Node("AXButton", "Why this ad?", (520, 130, 20, 20)), Node("AXLink", "Stories", (100, 180, 60, 20), url="https://www.puttingacademy.com/stories"),
+    Node("AXLink", "Five putting drills", (100, 230, 400, 40), [Node("AXHeading", "Five putting drills", (100, 230, 400, 20))], url="https://www.golfdigest.com/drills"), Node("AXButton", "About this result", (520, 230, 20, 20)), Node("AXLink", "Putting tips", (100, 290, 400, 40), [Node("AXHeading", "Putting tips", (100, 290, 400, 20))], url="https://www.pga.com/putting")])])))
+check("an ad isn't a result, read off the screen", [link.address for link in links.in_view(GOOGLED, buttons.links_in_view(MAC.program)) if link.kind == "result"] == ["https://www.golfdigest.com/drills", "https://www.pga.com/putting"], links.in_view(GOOGLED, buttons.links_in_view(MAC.program)))
 youtube(("AAA", "I Survived 100 Days", 120), ("BBB", "World's Fastest Man", 400), ("CCC", "Below the screen", 2000))
 check("only the links you can see", [link.title for link in links.in_view(MAC.page, buttons.links_in_view(MAC.program)) if link.kind == "video"] == ["I Survived 100 Days", "World's Fastest Man"], links.in_view(MAC.page, buttons.links_in_view(MAC.program)))
 stale, links.up_to_date = links.up_to_date, lambda *_: False

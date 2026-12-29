@@ -11,6 +11,7 @@ It's named after Claude Shannon, who worked out how to measure information.
 - "Put Safari on the left and Notes on the right"
 - "Remind me at 5 to call Katie"
 - "When MNQ hits 22,000, let me know and open CNBC"
+- "Whenever I open Zoom, turn on do not disturb"
 - "Look this up" (the words you've highlighted)
 - "Play my liked songs" (in Spotify's own app, and you stay where you are)
 - "Make the subject lunch on Friday, and in the message say I'm buying" (fills in the email you have open)
@@ -25,7 +26,7 @@ Things Shannon knows how to do happen right away. It starts working out what you
 when you let go, and with several things in one go, the first one opens while you're still talking. Everything else goes to Claude, along with the page, the words you've highlighted
 or a picture of your screen when that's what you asked about. Claude's answer comes back to the bottom of your screen, whatever app you're in, as long as some of Claude's window is in view or its extension is installed.
 
-[WHAT_TO_SAY.md](WHAT_TO_SAY.md) has the full list, but you don't have to learn it. Say it your own way.
+[WHAT_TO_SAY.md](WHAT_TO_SAY.md) has the full list, but you don't have to learn it. Say it your own way, or ask "what can I say here?" for a few things that work in the app or site you're in.
 
 ## Set it up
 
@@ -103,6 +104,7 @@ and it keeps its hands off trading, banking and checkout pages, Terminal and pas
 
 - "Shannon, when I say morning routine, open TradingView and Gmail"
 - "Shannon, when I say price check something, search Amazon for it" ... then "price check AirPods"
+- "Every weekday at 9:15, pull up MNQ", "when I open my laptop in the morning, open Gmail and my calendar", "remind me to stretch when I close Zoom"
 - Put names it keeps mishearing, your own sites and your apps in `my_words.py`. Look at `vocab.py` for the format.
 
 ## How well it works
@@ -112,6 +114,8 @@ Measured with computer voices in American, British and other accents, some with 
 | Test | Result |
 |---|---|
 | 190 everyday requests it hadn't been tried on, each said by 3 voices it hadn't heard | the right thing for 531 of 570 (93%). 16 went to Claude or nowhere, 23 did the wrong thing, mostly a search for a word it misheard. It has since been taught those |
+| "Open...", "go to..." and "pull up..." for 109 websites it hadn't been tried on, each said by 2 voices | the right site for 195 of 218 (89%) |
+| 329 names of sites, apps, YouTube channels, podcasts, golf courses and money terms it had been taught, in voices it hadn't heard | right for 308 (94%). Before that it was 88% |
 | "Pull up a chart of..." for 260 S&P 500 companies picked at random | the right chart for 209 (80%). The speech model on its own spelled 141 of the names right (54%) |
 | 2,000 requests written for other assistants, typed: songs, weather, movies, restaurants, things by their name | about 70% right, 9% wrong, and the rest went to Claude |
 | 553 messages people sent to chatbots | acted on 1 by mistake |

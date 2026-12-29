@@ -260,6 +260,9 @@ def links_in_view(app):
         if room and facts.spot and facts.spot[2] > 0 and facts.spot[3] > 0 and not touches(facts.spot, room):
             continue
         headline = headline or facts.role == "AXHeading"
+        if facts.role in PRESS and re.match(r"why this ad\b", facts.name(4), re.I):  # Google puts that right after an ad, so the headline before it was one
+            while found and not found.pop()[2]:
+                pass
         if facts.role != "AXLink":
             waiting.extend((child, headline) for child in reversed(facts.inside))
             continue

@@ -226,6 +226,19 @@ say("Set a reminder for 12:25 PM")
 following.BEFORE["time"] -= 60
 check("a minute later it's about something else", say("It's for lunch"), None)
 
+# a map with directions that's still up, long after you asked
+LIVE = "https://www.google.com/maps/dir//Hilton+Head+Island,+SC/@32.18,-80.75,12z/data=!4m8!4m7!1m0!1m5!1m1"
+FROM = "https://www.google.com/maps/dir/Savannah,+GA/Hilton+Head+Island,+SC/@32.18,-80.75,12z/data=!4m8"
+for page, words, wanted in ((LIVE, "Make it walking", "Hilton+Head+Island%2C+SC&travelmode=walking"), (LIVE, "What about by bike?", "Hilton+Head+Island%2C+SC&travelmode=bicycling"), (LIVE, "What about Pinehurst?", "Pinehurst"), (LIVE, "Make it Savannah instead", "Savannah"),
+                            (FROM, "How long if I take the train", "Hilton+Head+Island%2C+SC&origin=Savannah%2C+GA&travelmode=transit"), ("https://www.google.com/maps/dir/?api=1&destination=Virginia+Beach", "What about walking?", "Virginia+Beach&travelmode=walking")):
+    start("com.apple.Safari")
+    controls.FRONT.update(page=page)
+    check(f"{words}  (the map's been up a while)", commands.parse(words), ("url", MAPS + wanted))
+for page in ("https://www.google.com/maps/@32.18,-80.75,12z", "https://www.cnbc.com/", ""):
+    start("com.apple.Safari")
+    controls.FRONT.update(page=page)
+    check(f"Make it walking  (nothing to change on {page or 'no page'})", commands.parse("Make it walking"), None)
+
 # what sort of thing a few words are
 for words, sort in (("20 percent", "percent"), ("$50", "money"), ("10 minutes", "length"), ("half an hour", "length"), ("6:30", "clock"), ("6 PM", "clock"), ("noon", "clock"), ("Friday", "day"), ("this weekend", "day"), ("tomorrow morning", "day"), ("22,000", "number"), ("fifteen", "number"), ("Virginia Beach", "name"), ("my girlfriend", "person"), ("the chart", "thing")):
     check(f"sort of: {words}", following.sort_of(words), sort)

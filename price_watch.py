@@ -363,6 +363,24 @@ def shown(price):
     return f"{price:,.0f}" if price == int(price) else f"{price:,.2f}" if abs(price) >= 1 else f"{price:.4f}".rstrip("0")
 
 
+HOW_NOW = r"(?: (?:right now|now|at the moment|currently|today|so far|on (?:this|the day|the chart|here)|of (?:this|it)))*"
+WHATS_THE_PRICE = re.compile(
+    rf"^{FIRST}(?:shannon[\s,]+)?(?:(?:so |and )?(?:what(?:'s| is| was)?|tell me|read me|give me|check|show me|say)(?: me)? (?:the|its) (?:current |live |latest |last )?(?:price|quote)|(?:the )?(?:price|quote)(?: check)?|what (?:price|level) (?:is|are) (?:it|this|we)(?: at| trading at)?"
+    rf"|(?:what|where)(?:'s| is|'re| are) (?:it|this|we|price|that)(?: (?:at|trading(?: at)?|sitting(?: at)?|going for))|how much is (?:it|this)(?: (?:at|trading (?:at|for)|going for))|where(?:'s| is) (?:it|this) trading|how(?:'s| is) (?:it|this|that|the stock|the market) (?:doing|trading|moving)"
+    rf"|(?:is|are) (?:it|this|we) (?:(?:up|down|green|red)(?: or (?:up|down|green|red|not))?)|how (?:much|far) (?:is|are) (?:it|this|we) (?:up|down)|(?:what|how many) percent(?:age)? (?:is|are) (?:it|this|we) (?:up|down)|what(?:'s| is) (?:it|this) (?:up|down)(?: (?:on the day|by))?){HOW_NOW}[\s.?!]*$", re.I)
+
+
+def price_here(text):
+    """"What's the price?" with a chart in front of you: ("answer", ("say", ...)), read off the tab. None when that isn't what you asked, or there's no price there."""
+    chart = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or "")
+    if not chart or not WHATS_THE_PRICE.match(text.replace("\u2019", "'").strip()):
+        return None
+    moved = (chart["c"] or "").replace("\u2212", "-")
+    which = "down" if moved.startswith("-") or "\u25bc" in controls.FRONT["title"] else "up"
+    way = "" if not moved else ", flat" if not float(moved.strip("+-") or 0) else f", {which} {moved.strip('+-')}%"
+    return "answer", ("say", f"{re.sub(r'(?<=[A-Z])[1-9]!$', '', chart['s'])} is at {chart['p']} on your chart{way}.")
+
+
 # ---------------------------------------------------------------- reading it off the tabs
 
 

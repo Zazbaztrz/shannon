@@ -93,6 +93,15 @@ for name in KNOWN:
         BY_LENGTH.setdefault(len(sounds.sounds(way)), []).append((sounds.sounds(way), set(sounds.sounds(way)), name, way))
 
 
+def somebody(name):
+    """True for someone famous, by their whole name or the part people go by ("Shaq", "LeBron"), and for a first and last name."""
+    said = name.lower().replace("\u2019", "'").split()
+    return plain(name) in SPELLED or len(said) == 1 and (said[0] in GOES_BY or len(said[0]) >= 5 and said[0] not in ORDINARY and said[0] in {part for one in KNOWN for part in one.lower().split()}) or len(said) == 2 and said[0] in vocab.FIRST_NAMES and said[1] in SURNAMES
+
+
+GOES_BY = {"shaq", "kobe", "steph", "messi", "tiger", "rory", "giannis", "luka", "drake", "kanye", "rihanna", "adele", "eminem", "jordan", "brady", "mahomes", "gronk", "neymar", "mbappe", "serena", "federer", "nadal", "djokovic", "beyonce", "zendaya", "oprah", "ronaldo", "bryson", "scottie", "phil", "kd", "cr7"}
+
+
 def someone_else(heard, way):
     """True when it has an ordinary name in it that the famous one doesn't: "Carrie Brown" isn't Kane Brown."""
     mine, theirs = heard.split(), way.split()

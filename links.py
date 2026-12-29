@@ -105,15 +105,17 @@ class Anchors(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.links, self.open, self.skip, self.heading = [], None, 0, 0
+        self.links, self.open, self.skip, self.heading, self.ad = [], None, 0, 0, 0
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "div" and (self.ad or attrs.get("id") in ("tads", "tadsb", "bottomads") or "data-text-ad" in attrs):
+            self.ad += 1  # how deep inside an ad this is
         if tag in ("script", "style", "noscript", "template", "svg"):
             self.skip += 1
         elif tag == "a" and attrs.get("href"):
             self.close_link()
-            self.open = {"href": attrs["href"], "text": [], "label": attrs.get("aria-label") or attrs.get("title") or "", "headline": self.heading > 0}
+            self.open = {"href": attrs["href"], "text": [], "label": attrs.get("aria-label") or attrs.get("title") or "", "headline": self.heading > 0, "ad": self.ad > 0 or any(re.search(r"/aclk\?|googleadservices", value or "") for value in attrs.values())}
         elif tag in ("h1", "h2", "h3", "h4"):
             self.heading += 1
             if self.open:
@@ -126,6 +128,8 @@ class Anchors(HTMLParser):
     def handle_endtag(self, tag):
         if tag in ("script", "style", "noscript", "template", "svg"):
             self.skip = max(0, self.skip - 1)
+        elif tag == "div":
+            self.ad = max(0, self.ad - 1)
         elif tag == "a":
             self.close_link()
         elif tag in ("h1", "h2", "h3", "h4"):
@@ -186,7 +190,7 @@ def sort_out(address, listed):
         parts = urlsplit(full)
         if parts.scheme not in ("http", "https") or not title or full.partition("#")[0] == address.partition("#")[0] or full in seen:
             continue
-        if re.search(r"/aclk\?|googleadservices|doubleclick|/sspa/click|[?&]ad_id=", full) or re.match(r"(?:sponsored|ad)\b", title, re.I):
+        if link.get("ad") or re.search(r"/aclk\?|googleadservices|doubleclick|/sspa/click|[?&]ad_id=", full) or re.match(r"(?:sponsored|ad)\b", title, re.I):
             continue
         if RISKY_ADDRESS.search(parts.path) or len(title.split()) <= 4 and RISKY.search(title):
             continue

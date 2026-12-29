@@ -7,6 +7,7 @@ from pathlib import Path
 
 import commands
 import controls
+import following
 import lessons
 import links
 import pages
@@ -132,5 +133,53 @@ for text in ("Should I sell", "Any news", "When do they report", "What do analys
     check(f"{text}, about the stock", stocks.about_it(text, FRONT))
 for text in ("What's for dinner", "Will it rain tomorrow", "Can you fix the code", "Is this a good email", "What did you do", "What time is it"):
     check(f"{text}, not about the stock", stocks.about_it(text, FRONT), False)
+# the page Google has up: its other tabs, how recent, and the next search
+def there(text, page):
+    commands.DID.clear(), commands.OPENED.clear(), commands.LAST.clear()
+    following.BEFORE.clear()
+    controls.FRONT.update(app="com.apple.Safari", page=page, title="")
+    return commands.parse(commands.fix_words(text))
+
+
+G = "https://www.google.com/search?"
+for text, wanted in {
+    "Images": G + "q=pinehurst+tee+times&udm=2", "Show me the images": G + "q=pinehurst+tee+times&udm=2", "Show me pictures": G + "q=pinehurst+tee+times&udm=2", "Go to images": G + "q=pinehurst+tee+times&udm=2", "Image results": G + "q=pinehurst+tee+times&udm=2",
+    "Just the news": G + "q=pinehurst+tee+times&tbm=nws", "News results": G + "q=pinehurst+tee+times&tbm=nws", "Only show me news": G + "q=pinehurst+tee+times&tbm=nws", "Go to the news tab": G + "q=pinehurst+tee+times&tbm=nws", "Video results": G + "q=pinehurst+tee+times&udm=7", "Show me the video results": G + "q=pinehurst+tee+times&udm=7", "Shopping results": G + "q=pinehurst+tee+times&udm=28",
+    "Show it on the map": "https://www.google.com/maps/search/?api=1&query=pinehurst+tee+times", "Only from this week": G + "q=pinehurst+tee+times&tbs=qdr%3Aw", "Just the last 24 hours": G + "q=pinehurst+tee+times&tbs=qdr%3Ad", "Only show results from this year": G + "q=pinehurst+tee+times&tbs=qdr%3Ay", "Past month": G + "q=pinehurst+tee+times&tbs=qdr%3Am",
+}.items():
+    got = there(text, G + "q=pinehurst+tee+times&client=safari&ved=abc")
+    check(f"{text}, with a Google search up", got, ("url", wanted))
+check("All results, from the pictures", there("Go back to all results", G + "q=pinehurst&udm=2"), ("url", G + "q=pinehurst"))
+check("the news keeps its kind when it's narrowed down", there("Only from this week", G + "q=nvidia&tbm=nws"), ("url", G + "q=nvidia&tbm=nws&tbs=qdr%3Aw"))
+for text in ("Images", "Just the news", "Past month", "All results"):
+    check(f"{text}, on a news page", (there(text, "https://www.cnbc.com/markets/") or ("",))[0] != "url")
+for text, wanted in {"What about Pebble Beach?": "Pebble+Beach+tee+times", "How about Catalina Island": "Catalina+Island+tee+times"}.items():
+    check(f"{text}, with a search up that Shannon didn't make", there(text, G + "q=Pinehurst+tee+times&client=safari"), ("url", G + "q=" + wanted))
+for query, text, wanted in (("nvidia earnings date", "What about AMD?", "AMD+earnings+date"), ("what time does Costco close", "What about Target?", "what+time+does+Target+close"), ("best restaurants in Denver", "What about Savannah?", "best+restaurants+in+Savannah"), ("how tall is Shaq", "How about Kobe Bryant?", "how+tall+is+Kobe+Bryant"),
+                            ("golf shoes", "What about golf gloves?", "golf+gloves"), ("covered calls", "What about cash secured puts?", "cash+secured+puts"), ("Rick Shiels", "What about Bryson DeChambeau?", "Bryson+DeChambeau"), ("Tesla vs Rivian range", "What about Lucid?", "Lucid+vs+Rivian+range")):
+    check(f"{text}, after {query}", there(text, G + "q=" + query.replace(" ", "+")), ("url", G + "q=" + wanted))
+check("What about Peter Finch, after Rick Shiels putting on YouTube", there("What about Peter Finch?", YT + "/results?search_query=Rick+Shiels+putting"), ("url", YT + "/results?search_query=Peter+Finch+putting"))
+check("What about restaurants, after hotels, is about restaurants", "restaurants+in+Asheville" in str(there("What about restaurants in Asheville", G + "q=hotels+in+Asheville")))
+
+# several at once
+for text, wanted in {"Open the first three": (3, ""), "Open the first three links": (3, "link"), "Open the top 3 results": (3, "result"), "Open the first two in new tabs": (2, ""), "Open the first couple of results": (2, "result"), "Pull up the first four results": (4, "result"), "Can you open the top two links for me": (2, "link"), "Open the first 3 in separate tabs": (3, "")}.items():
+    check(f"{text}, with a search up", there(text, G + "q=pinehurst"), ("click each", wanted))
+check("Open the first two videos", there("Open the first two videos", YT + "/results?search_query=putting"), ("click each", (2, "video")))
+check("never more than six", there("Open the first twenty results", G + "q=pinehurst"), ("click each", (6, "result")))
+for text in ("Open the first three chapters", "What are the first three results", "Open the first two apps", "Read the first three paragraphs", "Open the top three stocks on a chart"):
+    check(f"{text}  (not that)", (there(text, G + "q=pinehurst") or ("",))[0] != "click each")
+check("typed to Claude, it's for Claude", (ask("Open the first three", "claude") or ("",))[0] != "click each")
+
+# a store's own pages
+A = "https://www.amazon.com"
+for text, wanted in {"Go to my orders": A + "/gp/css/order-history", "My orders": A + "/gp/css/order-history", "Where's my package?": A + "/gp/css/order-history", "Track my package": A + "/gp/css/order-history", "Show me my wish list": A + "/hz/wishlist/ls", "Go to my lists": A + "/hz/wishlist/ls", "Buy again": A + "/gp/buyagain", "Today's deals": A + "/deals", "Show me the deals": A + "/deals", "Go to my account": A + "/gp/css/homepage.html"}.items():
+    check(f"{text}, on Amazon", there(text, A + "/s?k=golf+gloves"), ("url", wanted))
+for page, text, wanted in (("https://www.walmart.com/search?q=milk", "Go to my orders", "https://www.walmart.com/orders"), ("https://www.target.com/s?searchTerm=milk", "Show me my orders", "https://www.target.com/orders"), ("https://www.ebay.com/sch/i.html?_nkw=putter", "Go to my orders", "https://www.ebay.com/mye/myebay/purchase"), ("https://www.cnbc.com/markets/", "Go to my Amazon wish list", A + "/hz/wishlist/ls")):
+    check(f"{text} ({page})", there(text, page), ("url", wanted))
+check("Go to my orders, on a news page, isn't Amazon's", "amazon" in str(there("Go to my orders", "https://www.cnbc.com/markets/")), False)
+
+# reading what people say goes to where it is
+for text, page, part in (("Read the comments", YT + "/watch?v=abc", "comments"), ("Read the reviews", A + "/dp/B0ABCDEFGH", "reviews"), ("Let me read the reviews", A + "/dp/B0ABCDEFGH", "reviews"), ("Read me the comments", YT + "/watch?v=abc", "comments")):
+    check(f"{text} ({page})", there(text, page), ("reveal", part))
 print(f"{checked} things on a page checked, {wrong} wrong")
 sys.exit(bool(wrong))

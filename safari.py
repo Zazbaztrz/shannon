@@ -487,6 +487,34 @@ def click(said, number, kind, skip=0, where=""):
     return False
 
 
+AT_MOST = 6  # tabs opened at once
+
+
+def click_each(how_many, kind=""):
+    """Opens the first few links in tabs of their own: "open the first three". The page they came from stays where it is."""
+    tab = front_tab()
+    if not tab or not tab["address"].startswith("http"):
+        tell("Open a page in Safari first, then tell me which ones.")
+        return False
+    if links.hands_off(tab["address"]):
+        tell("I don't click on trading or banking sites. That one's yours.")
+        return False
+    chosen = []
+    for look in ([in_view] if scrolled_down() else []) + [read_page]:
+        on_page = look(tab)
+        picked = [links.pick(on_page, "", number, kind) for number in range(1, min(how_many, AT_MOST) + 1)]
+        chosen = [link for link in {link.address: link for link in picked if link}.values() if not links.hands_off(link.address)]
+        if chosen:
+            break
+    if not chosen:
+        tell("I couldn't find those on this page.")
+        return False
+    tell(f"Opening {len(chosen)} tab{'s' if len(chosen) > 1 else ''}: " + "; ".join(link.title[:40] for link in chosen))
+    done = [subprocess.run(["open", "-a", "Safari", link.address], capture_output=True).returncode == 0 for link in chosen]
+    VISITED.extend(link.address for link in chosen)
+    return all(done)
+
+
 def go_back():
     """After a click, "go back" returns to the page you clicked from."""
     tab = front_tab() if TRAIL or PRESSED else None
@@ -653,5 +681,5 @@ def wait_for_page(address, before, limit=9.0, enough=lambda: False, settle=0.4):
 
 
 DOES = {
-    "url": open_page, "urls": open_pages, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "close tabs": lambda what: close_some(*what), "click": lambda what: click(*what),
+    "url": open_page, "urls": open_pages, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "close tabs": lambda what: close_some(*what), "click": lambda what: click(*what), "click each": lambda what: click_each(*what),
 }

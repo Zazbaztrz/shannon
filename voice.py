@@ -100,7 +100,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "money", "pages", "everyday", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "commands", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "commands", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -401,7 +401,7 @@ def ask_for_hands():
         buttons.ask_for_it()
 
 
-ON_THE_PAGE = {"in app", "click", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
+ON_THE_PAGE = {"in app", "click", "click each", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
 
 
 WORKING = threading.Event()  # set while something you said is being done

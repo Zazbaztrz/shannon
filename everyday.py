@@ -31,7 +31,7 @@ ITS_OWN_TIME = re.compile(  # here the time belongs to the thing, not to when to
 DOING = re.compile(r"^(?:(?:please|can you|could you|and|then|just|go ahead and|hey|shannon)[\s,]+)*(?:pull (?:me )?up|bring up|open|launch|start|play|put|pause|stop|resume|unpause|turn|shut|close|quit|exit|lock|mute|unmute|switch|change|go|take me|set|hide|run|let|dim|reload|refresh|get|throw|crank|lower|raise|skip|make|sleep|scroll|click|press|(?:ask|tell|have) claude)\b", re.I)
 SEARCHING = re.compile(r"^(?:(?:please|can you|could you|just|shannon)[\s,]+)*(?:search|look|find|google|get me|go to the|directions?)\b", re.I)
 CAN_WAIT = {"media", "volume", "system", "quit", "close app", "app", "url", "urls", "folder", "settings", "brightness", "brightness to", "awake", "side by side", "window", "desktop", "mission control", "tab", "file", "newest", "recent", "new chat", "claude", "apple shortcut", "screenshot", "browser", "hide", "bring back", "space", "last app", "new file", "open in", "quit shannon", "video", "ask about", "find note", "two windows", "spotify"}
-ONLY_NOW = {"close", "close tabs", "click", "press", "press any", "part", "press number", "key", "scroll", "find", "menu", "quiz", "reveal"}  # these go by what's on the screen
+ONLY_NOW = {"close", "close tabs", "click", "click each", "press", "press any", "part", "press number", "key", "scroll", "find", "menu", "quiz", "reveal"}  # these go by what's on the screen
 TO_CLAUDE = re.compile(r"^(?:(?:please|can you|could you|and|then|just)[\s,]+)*(?:ask|tell|have) claude\b.{3,}", re.I)
 AT_MOST = 36 * 3600  # "when the market opens" can be a weekend away. Anything else that far off is one for Claude
 
@@ -128,9 +128,10 @@ def can_wait(rest, by_name=False):
     if TO_CLAUDE.match(rest):
         return "do", rest, ("claude", rest)
     done = commands.would_do(shortcuts.expand(rest) or said)  # "at 9, do my morning routine"
-    if ITS_OWN_TIME.search(rest) and not (done and done[0] in ("app", "quit", "close app", "hide")):  # "open Notes" is fine, and "write a note" isn't
-        return None
     steps = done[1] if done and done[0] == "steps" else [done]
+    only_opens = done and all(kind in ("app", "quit", "close app", "hide") or kind == "url" and re.fullmatch(r"https://[^/?#]+/?", value or "") for kind, value in steps)
+    if ITS_OWN_TIME.search(rest) and not only_opens:  # "open Notes" is fine, and "write a note" isn't
+        return None
     if done and any(kind in ONLY_NOW for kind, _ in steps):
         return "refuse", "I can't put that one off, because the screen could look different by then. Say it when you want it.", None
     return ("do", said, done) if done and all(kind in CAN_WAIT for kind, _ in steps) else None

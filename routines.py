@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 
 import controls
 import everyday
+import moments
 import right_now
 import scripts
 from hud import tell
@@ -85,9 +86,12 @@ def about(text, has_some=None):
     if not 2 <= len(plain.split()) <= 26:
         return None
     plain = everyday.clock_right(plain)
-    managing = looking_after(plain, bool(saved()) if has_some is None else has_some)
+    managing = looking_after(plain, bool(saved()) if has_some is None else has_some) or moments.looking_after(plain, saved())
     if managing:
         return managing
+    moment = moments.about(plain + ("?" if text.rstrip().endswith("?") else ""), bool(name))
+    if moment:  # "whenever I open TradingView, turn on do not disturb"
+        return moment
     when = rf"(?P<when>{CLOCK}|{BELL})"
     for shape in (rf"(?P<d>{DAYS}),? {when},? (?P<what>.+)", rf"{when},? (?P<d>{DAYS}),? (?P<what>.+)", rf"(?P<what>.+?),? (?P<d>{DAYS}),? {when}", rf"(?P<what>.+?),? {when},? (?P<d>{DAYS})",
                   r"(?:whenever|every time|each time|every day when|always when) (?P<when>(?:the )?(?:stock )?markets? (?P<b>opens?|closes?)),? (?P<what>.+)", r"(?P<what>.+?),? (?:whenever|every time|each time|every day when) (?P<when>(?:the )?(?:stock )?markets? (?P<b>opens?|closes?))"):
@@ -124,9 +128,12 @@ def looking_after(text, has_some):
     """Hearing what's set up, and stopping it."""
     if full(rf"(?:tell me |show me |remind me )?what (?:do|are) (?:you|shannon) (?:do|doing|set to do|scheduled to do|supposed to do)(?: for me)? {OVER}(?: for me)?|what(?:'s| is| are)? (?:my|the) routines?|(?:list|show me|tell me|read me) (?:all )?(?:my|the) routines|what routines (?:do i have|are there|have i set(?: up)?|did i set(?: up)?)|do i have any routines|what (?:happens|runs) (?:automatically|{OVER})", text):
         return "routines", "list"
+    if full(r"what(?:'s| is| have i| did i)? (?:i )?(?:got )?set up(?: (?:for you|so far|already|right now))?|what(?: \w+)? (?:rules|automations|triggers) (?:do i have|have i (?:made|set up)|are (?:there|set up|on)|did i (?:make|set up))|(?:list|show me|tell me|read me|what are) (?:all )?(?:of )?my (?:rules|automations|triggers)", text) \
+            or full(rf"what (?:happens|do you do|will you do|are you (?:going|set|supposed) to do)(?: for me)? (?:when(?:ever)?|every ?time) (?P<w>i .+|my .+)", text) and moments.what_happens("when " + re.split(r"\bwhen(?:ever)? |\bevery ?time ", text, maxsplit=1, flags=re.I)[1]):
+        return "routines", "list"
     if not has_some:
         return None
-    if full(r"(?:stop|cancel|delete|remove|forget|clear|turn off|get rid of|end) (?:all (?:of )?)?(?:my |the |your |those )?routines|(?:stop|cancel) (?:all of (?:that|those|them)|everything you do) (?:every ?day|automatically)", text):
+    if full(r"(?:stop|cancel|delete|remove|forget|clear|turn off|get rid of|end) (?:all (?:of )?)?(?:my |the |your |those )?(?:routines|automations|rules|triggers)|(?:stop|cancel) (?:all of (?:that|those|them)|everything you do) (?:every ?day|automatically)", text):
         return "routines", ("stop", "<all>")
     if full(rf"(?:stop|quit|don't|do not|no more|you can stop|you don't (?:have|need) to)(?: (?:do|doing))?(?: (?:that|it|this|those))? {OVER}(?: (?:anymore|any more|now|again))*", text):
         return "routines", ("stop", "<last>")
@@ -140,6 +147,8 @@ def looking_after(text, has_some):
 
 def on_that_day(one, day):
     """When this is due on that day, on this Mac's own clock, or None if it isn't one of its days."""
+    if one["days"] == "moment":
+        return None  # that waits for something to happen, not for a time
     if one["at"] in ("open", "close") or one["days"] == "trading":
         if not right_now.open_day(day):
             return None
@@ -200,6 +209,8 @@ def spoken_days(days):
 
 
 def spoken(one):
+    if one["days"] == "moment":
+        return moments.spoken(one)
     does = one["does"][:1].lower() + one["does"][1:]
     return f"{spoken_days(one['days'])}{',' if one['days'] == 'trading' else ''} {spoken_time(one['at'])}: {does}"
 
@@ -210,6 +221,7 @@ def spoken(one):
 def every(what):
     """Sets one up. It starts the next time that time comes around."""
     days, at, does = what
+    moments.AROUND.last = 0.0  # what's in front of you now was there already
     one = {"days": days, "at": at, "does": does, "done": time.time()}
     save([kept for kept in saved() if (kept["days"], kept["at"], kept["does"].lower()) != (days, at, does.lower())] + [one])
     tell(f"{spoken(one)}. As long as I'm running. Say \u201ccancel that\u201d if you change your mind.", 8)
@@ -234,8 +246,9 @@ def routines(what):
     else:
         wanted = words_in(name)
         match = re.search(r"(\d{1,2})(?::(\d\d))?", name)
-        gone = [one for one in kept if wanted and wanted & words_in(one["does"])] or [one for one in kept if match and re.fullmatch(rf"(?:{match[1]}|{int(match[1]) + 12}):{match[2] or '00'}", one["at"])] or [
-            one for one in kept if re.search(r"morning", name, re.I) and (one["at"] == "open" or one["at"][0].isdigit() and int(one["at"].split(":")[0]) < 12)] or (kept if len(kept) == 1 else [])
+        timed = [one for one in kept if isinstance(one["at"], str)]
+        gone = [one for one in kept if moments.words_of(one) and wanted and wanted <= words_in(moments.words_of(one))] or [one for one in kept if wanted and wanted & words_in(one["does"])] or [one for one in timed if match and re.fullmatch(rf"(?:{match[1]}|{int(match[1]) + 12}):{match[2] or '00'}", one["at"])] or [
+            one for one in timed if re.search(r"morning", name, re.I) and (one["at"] == "open" or one["at"][0].isdigit() and int(one["at"].split(":")[0]) < 12)] or (kept if len(kept) == 1 else [])
     if not gone:
         tell("I don't do that one. " + ("Here's what I do: " + ". ".join(spoken(one) for one in kept) + "." if kept else "Nothing repeats."), 8)
         return False
@@ -247,6 +260,7 @@ def routines(what):
 def watch(do, pause=5, stop=None):
     """Runs beside everything else and does what's due. do(words) puts it in line with what you say."""
     def look():
+        soon = False  # something other than the time could set one off, so look more often
         while not (stop and stop.is_set()):
             try:
                 kept = saved()
@@ -256,9 +270,10 @@ def watch(do, pause=5, stop=None):
                     save(kept)  # first, so a restart in between never does it twice
                 for does in ready:
                     do(does)
+                soon = moments.look(kept, do)
             except Exception as error:  # a file that's being saved, or a clock that's off. It looks again in a moment
                 print(f"I couldn't check what repeats: {error}")
-            time.sleep(pause)
+            time.sleep(min(pause, 3) if soon else pause)
 
     watcher = threading.Thread(target=look, daemon=True)
     watcher.start()

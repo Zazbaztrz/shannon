@@ -116,6 +116,14 @@ def main():
         commands.OPENED.clear()
         action = commands.parse(commands.fix_words(text))
         check(action is None, (text, action))
+    # Google's ads go straight to the advertiser's own address now, so it's what's around the link that gives them away
+    ads = '''<div id="tads" aria-label="Ads"><div class="uEierd" data-text-ad="1"><div><a href="https://www.puttingacademy.com/free" data-rw="https://www.google.com/aclk?sa=L&ai=1"><div role="heading"><h3>Free Putting Academy</h3></div></a></div><a href="https://www.puttingacademy.com/more">Free download of drills</a></div></div>
+    <div id="rso"><div><a href="https://www.golfdigest.com/drills"><h3>Best putting drills</h3></a></div><div data-text-ad="1"><a href="https://www.clubs.com/sale"><h3>Clubs on sale</h3></a></div><div><a href="https://www.pga.com/putting"><h3>Putting tips from the PGA</h3></a></div>
+    <div><a href="https://www.wedges.com/x" data-pcu="https://www.wedges.com/,https://www.googleadservices.com/pagead"><h3>Wedge deals</h3></a></div></div><a href="https://www.golf.com/last"><h3>The last one</h3></a>'''
+    search = "https://www.google.com/search?q=putting+drills"
+    check([link.address for link in links.on_page(search, ads) if link.kind == "result"] == ["https://www.golfdigest.com/drills", "https://www.pga.com/putting", "https://www.golf.com/last"], ("ads aren't results", links.on_page(search, ads)))
+    check(not any("puttingacademy" in link.address for link in links.on_page(search, ads)), ("nothing else in an ad counts either", links.on_page(search, ads)))
+    check(len([link for link in links.on_page("https://www.golf.com/", ads) if "clubs.com" in link.address]) == 0, ("on any site", links.on_page("https://www.golf.com/", ads)))
     for address in ("https://www.tradingview.com/chart/", "https://client.schwab.com/app", "https://www.chase.com", "https://www.paypal.com/x", "https://dashboard.topstep.com"):
         check(links.hands_off(address), ("hands off", address))
     for address in (RESULTS, SHOP, NEWS, "https://www.google.com", "https://en.wikipedia.org/wiki/Bank"):
@@ -125,7 +133,7 @@ def main():
     import safari as browser
 
     browser.time = types.SimpleNamespace(sleep=lambda s: None, time=time.time)
-    now = {"address": RESULTS}
+    now, opened, told = {"address": RESULTS}, [], []
     pages = {RESULTS: SEARCH, W + "u2ah9tWTkmk": WATCH, SHOP: SHOP_PAGE, "https://www.tradingview.com/chart/?symbol=NVDA": "<a href='/x'>First idea</a>"}
 
     def run(command, **_):
@@ -136,11 +144,14 @@ def main():
             out = pages.get(now["address"], "<html></html>")
         elif browser.GO_IN_TAB in command:
             now["address"] = command[6] or now["address"]
+            now["tab"] = command[5]
             out = "ok"
+        elif command[:3] == ["open", "-a", "Safari"]:
+            opened.append(command[3])
         return types.SimpleNamespace(stdout=out, returncode=0, stderr="")
 
     browser.subprocess = browser.scripts.subprocess = types.SimpleNamespace(run=run)
-    browser.tell = lambda *a, **k: None
+    browser.tell = lambda words, *a, **k: told.append(words)
     check(browser.click("", 1, "video") and now["address"] == W + "u2ah9tWTkmk", ("first video", now))
     check(browser.click("", 1, "video") and now["address"] == W + "_LTyJ49uGOM", ("next video", now))
     check(browser.switch_tab("back", [], None) and now["address"] == W + "u2ah9tWTkmk", ("back once", now))
@@ -151,6 +162,20 @@ def main():
     check(not browser.click("buy now", 0, "") and now["address"] == SHOP, ("never buys", now))
     now["address"] = RESULTS
     check(browser.open_page("https://www.youtube.com/shorts") and now["address"] == "https://www.youtube.com/shorts", ("same tab for Shorts", now))
+    # "open the first three": each in a tab of its own, in order, and the page you were on is still there
+    now["address"] = RESULTS
+    check(browser.click_each(3, "video") and opened == [W + "u2ah9tWTkmk", *opened[1:]] and len(set(opened)) == 3 and now["address"] == RESULTS, ("the first three videos", opened))
+    check(any("3 tabs" in words for words in told), ("it says how many", told[-1:]))
+    opened.clear()
+    check(browser.click_each(60, "video") and 1 < len(opened) <= 6, ("no more than six", opened))
+    opened.clear()
+    now["address"] = "https://www.tradingview.com/chart/?symbol=NVDA"
+    check(not browser.click_each(2, "link") and not opened, ("never on a chart", opened))
+    now["address"] = "https://example.com/empty"
+    check(not browser.click_each(2, "result") and not opened, ("nothing there to open", opened))
+    pages["https://example.com/bank"] = "<a href='https://www.chase.com/pay'>Pay your bill at Chase today</a><a href='https://www.golf.com/tips'>Seven tips for better putting</a>"
+    now["address"] = "https://example.com/bank"
+    check(browser.click_each(2, "link") and opened == ["https://www.golf.com/tips"], ("a bank's page is left out", opened))
     print(f"{checked} clicks checked, {wrong} wrong")
     return wrong
 

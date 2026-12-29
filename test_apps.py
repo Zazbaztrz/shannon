@@ -22,6 +22,7 @@ commands.installed_apps = lambda: {name.lower(): name for name in ("Safari", "No
 KEYNOTE, POWERPOINT, EXCEL, NUMBERS, WORD = "com.apple.iWork.Keynote", "com.microsoft.Powerpoint", "com.microsoft.Excel", "com.apple.iWork.Numbers", "com.microsoft.Word"
 FINDER, CALENDAR, PHOTOS, PREVIEW, NOTES, MAIL, CODE, ZOOM = "com.apple.finder", "com.apple.iCal", "com.apple.Photos", "com.apple.Preview", "com.apple.Notes", "com.apple.mail", "com.microsoft.VSCode", "us.zoom.xos"
 SAFARI, CHROME = "com.apple.Safari", "com.google.Chrome"
+MESSAGES, SPOTIFY = "com.apple.MobileSMS", "com.spotify.client"
 SLIDES, SHEETS, DOCS, MEET, GCAL = "https://docs.google.com/presentation/d/a/edit", "https://docs.google.com/spreadsheets/d/a/edit", "https://docs.google.com/document/d/a/edit", "https://meet.google.com/abc-defg-hij", "https://calendar.google.com/calendar/u/0/r/week"
 
 
@@ -38,7 +39,7 @@ def does(text, app, page=""):
 for app, page, asked in (
     (KEYNOTE, "", {"Start the slideshow": ["command option p"], "Present this": ["command option p"], "Play the presentation": ["command option p"], "End the slideshow": ["escape"], "Stop presenting": ["escape"], "New slide": ["command shift n"], "Add another slide": ["command shift n"], "Next slide": ("key", "right")}),
     (POWERPOINT, "", {"Start the slideshow": ["command shift enter"], "Present from here": ["command enter"], "End the show": ["escape"], "Give me a new slide": ["command shift n"], "Previous slide": ("key", "left")}),
-    (SAFARI, SLIDES, {"Start presenting": ["start slideshow|slideshow|present"], "Add a slide": ["new slide"]}),
+    (SAFARI, SLIDES, {"Start presenting": ["start slideshow|slideshow|present"], "Add a slide": ["control m"]}),
     (EXCEL, "", {"Next sheet": ["option right"], "Previous sheet": ["option left"], "Go back a sheet": ["option left"], "Insert a row": ["rows"], "Add a column": ["columns"], "Sum this column": ["command shift t"], "Autosum": ["command shift t"], "Go to cell B5": ["control g", "B5", "enter"], "Go to b 12": ["control g", "B12", "enter"], "Add a filter": ["command shift f"], "Freeze the top row": ["freeze top row"], "Make these dollars": ["control shift 4"], "Format this as a percent": ["control shift 5"], "Fill down": ["control d"], "Find revenue": ["command f", "revenue"]}),
     (NUMBERS, "", {"Next sheet": ["command shift ]"], "Previous sheet": ["command shift ["], "Add a row": ["add row below"], "Add a column": ["add column after"]}),
     (SAFARI, SHEETS, {"Next sheet": ["option down"], "Previous tab": None, "Previous sheet": ["option up"]}),
@@ -54,12 +55,34 @@ for app, page, asked in (
     (CODE, "", {"Open the terminal": ["control `"], "Save all": ["command option s"], "Go to line 40": ["control g", "40", "enter"], "Find in files": ["command shift f"], "Comment this out": ["command /"], "Toggle the sidebar": ["command b"], "Close the file": ["command w"], "Next file": ["control tab"], "Format this": ["option shift f"], "Command palette": ["command shift p"], "Search everywhere for parse": ["command shift f", "parse"], "Find parse": ["command f", "parse"]}),
     (ZOOM, "", {"Mute me": ["mute audio"], "Mute my mic": ["mute audio"], "Unmute me": ["unmute audio"], "Unmute": ["unmute audio"], "Turn off my camera": ["stop video"], "Stop my video": ["stop video"], "Turn my camera on": ["start video"], "Share my screen": ["start share"], "Stop sharing": ["stop share"], "Leave the meeting": ["command w"]}),
     (SAFARI, MEET, {"Mute me": ["turn off microphone"], "Unmute myself": ["turn on microphone"], "Turn off my camera": ["turn off camera"], "Raise my hand": ["raise hand"], "Share my screen": ["present now|share screen"]}),
+    (SAFARI, SLIDES, {"New slide": ["control m"], "Duplicate this slide": ["command d"], "Present from here": ["command enter"], "Present from the beginning": ["command shift enter"], "Start the slideshow from the beginning": ["command shift enter"], "Show my speaker notes": ["command option shift s"], "Add a link": ["command k"], "Find revenue": ["command f", "revenue"]}),
+    (SAFARI, SHEETS, {"Insert a row": ["control option i", "r", "r"], "Add a row above": ["control option i", "r", "r"], "Insert a row below": ["control option i", "r", "b"], "Add a row": ["control option i", "r", "b"], "Insert a column": ["control option i", "c", "c"], "Add a column to the left": ["control option i", "c", "c"],
+                      "Add a column to the right": ["control option i", "c", "o"], "Go to cell B12": ["control g", "B12", "enter"], "Jump to C five": ["control g", "C5", "enter"], "Make these dollars": ["control shift 4"], "Format this as currency": ["control shift 4"], "Make it a percent": ["control shift 5"], "Make these dates": ["control shift 3"],
+                      "Select this column": ["control space"], "Select the whole row": ["shift space"], "Find revenue": ["command f", "revenue"], "Hide this row": ["command option 9"], "Hide this column": ["command option 0"], "Clear the formatting": ["command \\"], "Fill down": ["command d"], "Fill right": ["command r"]}),
+    (EXCEL, "", {"Select this column": ["control space"], "Select the entire row": ["shift space"], "Insert a column": ["columns"]}),
+    (SAFARI, DOCS, {"Page break": ["command enter"], "Insert a page break": ["command enter"], "Find revenue": ["command f", "revenue"], "Add a footnote": ["command option f"], "Switch to suggesting mode": ["command option shift x"], "Suggesting mode": ["command option shift x"], "Turn on suggestions": ["command option shift x"], "Editing mode": ["command option shift z"],
+                    "Back to editing mode": ["command option shift z"], "Viewing mode": ["command option shift c"], "Clear formatting": ["command \\"]}),
+    (MESSAGES, "", {"Next conversation": ["control tab"], "Go to the next chat": ["control tab"], "Previous conversation": ["control shift tab"], "Show me my unread messages": ["control command 4"], "Search my messages for golf": ["command f", "golf"], "New message": ["command n"], "Start a new message": ["command n"], "Reply to that": ["command r"]}),
+    (SPOTIFY, "", {"Go to my library": ["option shift 0"], "Show me my playlists": ["option shift 1"], "Open my podcasts": ["option shift 2"], "Go to my queue": ["option shift q"], "What's in my queue": ["option shift q"], "Go home": ["option shift h"], "Go to the home page": ["option shift h"], "Show me the top charts": ["option shift c"], "New releases": ["option shift n"],
+                    "Show me new releases": ["option shift n"], "Made for you": ["option shift m"], "Go to my liked songs": ["option shift s"], "Show me my albums": ["option shift 4"], "Go to my artists": ["option shift 3"]}),
+    (PREVIEW, "", {"Highlight this": ["control command h"], "Underline that": ["control command u"]}),
+    (MAIL, "", {"Mark this as unread": ["as unread"], "Mark it as read": ["as read"], "Mark that unread": ["as unread"]}),
 ):
     for text, wanted in asked.items():
         got = does(text, app, page)
         check(f"{text} ({app} {page})", got == wanted if wanted is not None else not isinstance(got, list), got)
         if isinstance(wanted, list):
             check(f"set words: {text}", commands.how_sure(text) == 2 and commands.sort_of(text) == "set" or "find" in text.lower() or "search" in text.lower(), commands.sort_of(text))
+
+# "quit" is easy to mishear
+for heard, app in (("Put preview", "Preview"), ("Put Outlook.", "Microsoft Outlook"), ("Food Preview", "Preview"), ("Quid Zoom", "zoom.us"), ("Shannon, put Spotify", "Spotify")):
+    names, commands.installed_apps = commands.installed_apps, lambda: {name.lower(): name for name in ("Preview", "Microsoft Outlook", "zoom.us", "Spotify", "Notes", "Safari", "Mail")}
+    got = commands.parse(commands.fix_words(heard))
+    commands.installed_apps = names
+    check(f"{heard} is quit", got and got[0] in ("quit", "close app") and got[1] == app, got)
+for heard in ("Put it down", "Put the preview up", "Food near me", "Put Preview on the left", "Put milk on my list", "Put on Spotify"):
+    got = commands.parse(commands.fix_words(heard))
+    check(f"{heard} isn't", not (got and got[0] == "quit"), got)
 
 # the same words somewhere else mean what they always did
 for text in ("Next sheet", "Mute me", "List view", "Reply all", "Week view", "Go to line 40", "Save all", "Start the slideshow"):

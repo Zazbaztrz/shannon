@@ -1803,7 +1803,21 @@ def at_login(on):
     return False
 
 
-def show_help(_):
+def show_help(what):
+    """The whole list, or a few things that work where you are: "What can I say here?"."""
+    if what:
+        import tips
+
+        menus = []
+        if what == "here" and tips.place(controls.FRONT["app"], controls.FRONT["page"]) == "an app" and str(controls.FRONT.get("pid", "")).isdigit():
+            try:
+                menus = [item.name for item in buttons.menus(buttons.program(int(controls.FRONT["pid"]), controls.FRONT.get("name", "")))]
+            except Exception:  # without its menus, the usual list will do
+                pass
+        words = tips.message(what, menus)
+        hud.SAID.append(words)
+        print(words)
+        return hud.show(words, 25, lines=True)
     guide = Path(__file__).resolve().parent / "WHAT_TO_SAY.md"
     if guide.exists():
         subprocess.run(["open", "-a", "TextEdit", str(guide)], capture_output=True)

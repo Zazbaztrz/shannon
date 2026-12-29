@@ -37,6 +37,7 @@ GUESSES = 5
 CLOSE = 0.5  # how much less likely a guess can be and still win by making sense
 CLEAR = -0.35  # a score below this means the model wasn't sure what it heard
 LEAST = -20.7  # as unlikely as a word can get
+SITE_SOUND = 20  # how much to go by how a site's name sounds, next to how well the recording fits it
 COMMON, SOUND, YOURS = 0.7, 60, 6  # telling charts apart: how much to discount a common phrase, how much to go by how it sounds, and how much to lean towards the ones you use. Measured on 540 recordings
 QUIET = 0.16  # a pause this long, in seconds, is worth starting on
 CLEARLY = True  # whether the last phrase was heard clearly
@@ -485,6 +486,23 @@ def hear_short(model, audio, how_sure, begun=None):
             return None
         return phrase if commands.opens_a_chart(commands.would_do(phrase)) else None
 
+    def a_site(guesses, choice, chart, plainly=False):
+        """The site you probably meant: "Open nerd bullet" -> "Open nerdwallet". chart: one of your charts, when it could be that too. plainly: both ears heard the same words, so it has to
+        sound almost the same: "Superbase" is Supabase. None when the recording doesn't fit a site well enough."""
+        texts = list(dict.fromkeys(text for _, text in guesses if text.strip(" .?!,")))[: GUESSES + 1]
+        near = commands.near_sites(texts, choice) if len(voice) < 4 * SAMPLE_RATE else []
+        if not near:
+            return None
+        phrases, own = [phrase for _, phrase, _ in near], texts + [chart] * bool(chart)
+        scores = [score - COMMON * usual for score, usual in zip(likely([*phrases, *own]), by_itself(model, words, [*phrases, *own]))]
+        best = {}  # the best way of saying it, for each site
+        for score, (away, phrase, address) in zip(scores, near):
+            best[address] = max(best.get(address, (-999,)), (score - SITE_SOUND * away, phrase, away, score))
+        ranked = sorted(best.values(), reverse=True)
+        total, phrase, away, score = ranked[0]
+        lead = total - ranked[1][0] if len(ranked) > 1 else 99
+        return phrase if commands.fits_a_site(score - max(scores[len(phrases) :]), lead, away) and (away <= 0.13 or not plainly) else None
+
     def about_one_you_use(guesses, choice):
         """The same for a question about one of your charts: "How's Amias doing?" -> "How's MES doing?"."""
         texts = list(dict.fromkeys(text for _, text in guesses if text.strip(" .?!,")))
@@ -525,8 +543,9 @@ def hear_short(model, audio, how_sure, begun=None):
             agreed = begun.first and begun.guesses and commands.norm(begun.first.text) == commands.norm(begun.guesses[0][1]) and begun.first.least >= -0.6 and begun.guesses[0][0] >= -0.4
             plainly = agreed and not commands.nameless_chart(choice)  # both ears heard the same words, so they aren't one of your charts in disguise
             chart = None if plainly else one_you_use(sorted(guesses, key=lambda g: g[0], reverse=True), choice)
-            if chart:
-                sure, choice, CLEARLY = 2, chart, True
+            site = None if plainly and commands.everyday_place(choice) else a_site(sorted(guesses, key=lambda g: g[0], reverse=True), choice, chart, plainly)
+            if site or chart:
+                sure, choice, CLEARLY = 2, site or chart, True
             elif sure < 2:
                 ranked = sorted(guesses, key=lambda g: g[0], reverse=True)
                 choice = not plainly and about_one_you_use(ranked, choice) or listen_again(ranked) or choice

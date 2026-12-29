@@ -4,6 +4,7 @@ Hold right Option, talk, let go. Say it however you like: these are examples, no
 "Crank this up a hair" and "my speakers are super low" work as well as "turn it up".
 Talk like you talk: "hold on, do me a favor and pull up MNQ real quick, thanks man" is just "pull up MNQ".
 Anything Shannon doesn't recognize goes to Claude.
+Not sure what works? Say "what can I say here?" and it shows you a few things for the app or site you're in. Ask again for more, or name one: "what can I say in Excel?"
 
 ## Talking freely
 Tap right Option twice, or say "free flow", and you don't have to hold the key anymore. Tap it once to stop.
@@ -41,10 +42,14 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - "Open TradingView, Gmail and Notes" opens all of them. "Pull up Apple and Nvidia" is two charts, "open Gmail and MNQ" one of each
 - "How's the traffic?", "is there traffic on the Golden Gate Bridge?", "how's traffic to work?"
 - "Search for golf balls" searches the site you're looking at, like YouTube or Amazon. "Search this site for buffer ETFs" works anywhere
+- With a Google search up: "images", "just the news", "only from this week", "show it on the map", and "what about Pebble Beach?" swaps the right part, so Pinehurst tee times becomes Pebble Beach tee times
+- "Open the first three" opens each in a tab of its own, up to six at once. "Open the first two videos" works too
+- On Amazon and other stores: "go to my orders", "where's my package?", "read the reviews", "today's deals"
 - "Put on some Morgan Wallen", "find me a tee time at Bethpage", "go to YouTube for golf tips", "open two tabs, one for ESPN and one for CNBC"
 - "Go to my charts", "put on some lofi", "turn on CNBC", "log into Schwab" (your password stays yours to type)
 
 ## Stocks and charts
+- "What's the price?", "how's it doing?", "is it up or down?" reads it off the chart in front of you, out loud
 - "Let me see the daily on this", "what does this look like on the weekly", "the four hour", "go to the 30 second", "do the same for Apple", "same time frame on MCL", "go back to the last chart", "next chart", "full screen the chart"
 - How far back: "show me Nvidia over the last five years", "year to date", "show me this week", "zoom out to ten years", "go back to 2008" switches to candles that fit it
 - More than one: "a chart of Nvidia and Tesla", "a daily of Nvidia and a five minute of Tesla", "the daily and the five minute on MNQ", "a chart of Tesla and the news on it". "Put Nvidia on the one minute" works too, and "show me the chip stocks" pulls up the fund that holds them
@@ -151,13 +156,16 @@ Say only the part that's different. It works for about two minutes after Shannon
 ## In the app you're in
 These go by what's in front of you, or by the app you open first: "open Excel and add a row".
 - Keynote, PowerPoint and Google Slides: "start the slideshow", "next slide", "new slide", "end the slideshow"
-- Excel, Numbers and Google Sheets: "next sheet", "insert a row", "sum this column", "go to cell B12", "make these dollars", "freeze the top row", "add a filter"
+- Excel, Numbers and Google Sheets: "next sheet", "add a row", "add a column". Excel and Google Sheets: "go to cell B12", "make these dollars", "select this column". Excel: "sum this column", "freeze the top row", "add a filter"
 - Zoom and Google Meet: "mute me", "unmute me", "turn off my camera", "share my screen", "raise my hand". It checks which way your microphone is first, so "mute me" never unmutes you
 - Finder: "list view", "sort by date", "new folder", "go up a folder", "show hidden files", "quick look", "compress this", "rename this"
 - Calendar and Google Calendar: "week view", "next month", "go to today"
-- Preview: "next page", "go to page 12", "rotate this", "find revenue". Photos: "next photo", "favorite this", "rotate it"
+- Preview: "next page", "go to page 12", "highlight this", "rotate this", "find revenue". Photos: "next photo", "favorite this", "rotate it"
 - Mail: "reply", "reply all", "forward this", "archive this", "next email". Notes: "find golf", "pin this note", "check that off"
-- Word, Pages and Google Docs: "add a comment", "word count", "page break"
+- Word, Pages and Google Docs: "add a comment", "word count", "page break". In Google Docs: "suggesting mode", "add a footnote", "find revenue"
+- Google Slides: "duplicate this slide", "present from the beginning", "show my speaker notes"
+- Messages: "next conversation", "new message", "show me my unread messages", "search my messages for golf"
+- Spotify: "go to my library", "show me my queue", "open my podcasts", "new releases"
 - VS Code and Cursor: "open the terminal", "go to line 40", "comment this out", "search everywhere for parse", "save all", "format this"
 - Anywhere else, the name of a menu command or a button is enough
 
@@ -167,7 +175,9 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 - "Mute for five minutes" and "pause it for ten minutes" turn it back on by themselves
 - "What's coming up?" tells you what's waiting, and "never mind" right after cancels it. Shannon has to be running, and the Mac awake
 - Over and over: "every weekday at 9:15, pull up MNQ", "whenever the market opens, open TradingView", "every Friday at 3:45, pull up SPY". Your own shortcuts work too: "every weekday at 9, do my morning routine"
-- "What do you do every day?" lists them. "Stop pulling up MNQ every day" or "cancel all my routines" ends them. If your Mac was asleep at the time, it's done when it wakes up, up to two hours late. Only you can set these up, Claude can't
+- When something else happens: "whenever I open TradingView, turn on do not disturb", "when I open my laptop in the morning, pull up my charts", "when I close Zoom, play my liked songs", "when I plug in my Mac, turn the brightness up"
+- "Remind me to check my stops when I open TradingView", "when my battery gets to 20 percent, let me know", and "the next time I open Slack, turn it down" for just once
+- "What have I set up?" or "what do you do every day?" lists them. "Stop pulling up MNQ every day", "stop doing that when I open Zoom" or "cancel all my routines" ends them. If your Mac was asleep at the time, it's done when it wakes up, up to two hours late. Only you can set these up, Claude can't
 
 ## Remember things
 - "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)

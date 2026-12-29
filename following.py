@@ -14,7 +14,7 @@ on(text) -> what to do, or None. did(text, action) is how voice.py says what wor
 import re
 import time
 from datetime import timedelta
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import parse_qs, quote_plus, unquote_plus, urlencode, urlparse
 
 import controls
 import money
@@ -61,7 +61,7 @@ MORE = re.compile(
 JUST_THAT = re.compile(r"(?:(?:no|actually|wait|sorry|oh|hm+)[\s,.]+)+(?P<x>\S.*?)(?:[\s,]+(?:instead|please|then))*", re.I)  # "actually 7"
 INSTEAD = re.compile(
     r"(?:(?:no|actually|wait|sorry|oh|hm+|ok|okay)[\s,.]+)*(?:(?:make|change|switch|move|set|push|bump) (?:it|that|this)(?: (?:to|for|at|back to|up to))?|(?:let's|i) (?:do|say|said|meant?|make it)|do|say)\s+(?P<x>\S.*?)(?:[\s,]+(?:instead|please|then))*", re.I)
-MODES = (("walking", r"walk(?:ing)?|on foot|by foot"), ("bicycling", r"bik(?:e|ing)|cycling|by bike"), ("transit", r"transit|public transport(?:ation)?|(?:by |the |taking the )?(?:bus|train|subway)"), ("driving", r"driv(?:e|ing)|by car"))
+MODES = (("walking", r"walk(?:ing)?|on foot|by foot"), ("bicycling", r"bik(?:e|ing)|cycling|by bike"), ("transit", r"transit|public transport(?:ation)?|(?:by |the |tak(?:e|ing) the )?(?:bus|train|subway)"), ("driving", r"driv(?:e|ing)|by car|tak(?:e|ing) the car"))
 MORE_ABOUT_THE_TRIP = re.compile(r"(?:(?:and|or|but|ok|okay|make it|what about|how about|i'm|we're|it's|with)[\s,]+)*(?P<x>(?:coming back|returning|leaving|flying back|back) (?:on |the |in the |around |at )*(?:{A_DAY}|{NUMBER}(?:st|nd|rd|th)?|noon|midnight)(?: .{0,24})?|non-?stop|one[ -]way|round[ -]trip|direct|for (?:two|three|four|five|six|\d)|(?:for )?(?:one|two|three|four|five|six|seven|\d+) (?:nights?|people|adults|of us|guests|rooms?|beds?)|(?:under|less than|cheaper than|below|up to) \$?\d[\d,]*(?: dollars| bucks)?(?: a night| per night| each)?|(?:with |has )?(?:a |an )?(?:pool|free breakfast|kitchen|hot tub|gym)|pet[ -]friendly|(?:on|near|by) the (?:beach|water|airport)|downtown|in (?:business|first|economy)(?: class)?|(?:business|first) class)".replace("{A_DAY}", A_DAY).replace("{NUMBER}", NUMBER), re.I)
 SO = r"(?:(?:and|so|ok|okay|cool|great|now|then|yes|yeah|can you|could you|please)[\s,.]+)*"
 SOON = rf"(?: (?:{A_DAY}|now|right now|again|next|from here|please|then))*"
@@ -325,8 +325,31 @@ def more_of_it(said, old, before):
     return (new, whole) if new and new[0] == old[0] else (None, "")
 
 
+def the_map_thats_up():
+    """Directions or a search that's still on the screen counts as the last thing you asked for, however long ago that was and whoever made it."""
+    if BEFORE and time.time() - BEFORE["time"] <= RECENT:
+        return
+    there = urlparse(controls.FRONT.get("page") or "")
+    if re.search(r"(?:^|\.)google\.\w+$", there.netloc) and there.path == "/search":
+        looked_up = parse_qs(there.query)
+        if looked_up.get("q") and not {"tbm", "udm"} & set(looked_up):
+            BEFORE.clear()
+            BEFORE.update(time=time.time(), text=f"search for {looked_up['q'][0]}", action=("url", "https://www.google.com/search?" + urlencode({"q": looked_up["q"][0]})))
+        return
+    if "google." not in there.netloc or not there.path.startswith("/maps/dir"):
+        return
+    asked, places = parse_qs(there.query), [unquote_plus(part) for part in there.path.split("/")[3:]]
+    places = places[: next((at for at, part in enumerate(places) if part.startswith(("@", "data="))), len(places))]
+    goal = asked.get("destination", places[-1:] or [""])[0].strip()
+    origin = asked.get("origin", places[:1] if len(places) > 1 else [""])[0].strip()
+    if goal:
+        BEFORE.clear()
+        BEFORE.update(time=time.time(), text=f"directions to {goal}", action=("url", "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": goal, **({"origin": origin} if origin else {})})))
+
+
 def on_the_way(text):
     """"What about by train?" after directions. Asked first, because on its own it sounds like tickets."""
+    the_map_thats_up()
     if not BEFORE or time.time() - BEFORE["time"] > RECENT or not BEFORE["action"] or BEFORE["action"][0] != "url" or "/maps/dir" not in BEFORE["action"][1]:
         return None
     new, whole = about_the_trip(re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!"), BEFORE["action"], BEFORE["text"])
@@ -415,6 +438,7 @@ def on(text):
     """What to do for "what about London?" or "get me directions there", or None."""
     import commands
 
+    the_map_thats_up()
     if not BEFORE or time.time() - BEFORE["time"] > (45 if controls.CLAUDE_APP.search(controls.FRONT["app"]) else RECENT) or not BEFORE["action"] or BEFORE["action"][0] == "steps":
         return None
     said = re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")
