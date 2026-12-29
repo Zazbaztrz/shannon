@@ -110,6 +110,20 @@ check("something she can't do is worth a word", "Claude" in hears("Open the pod 
 asking.put("Open what?", "Open the", "half", finish="Open {it}")
 check("an answer to her question", flow.sentence("the downloads folder")[0] == "do")
 asking.NOW.clear()
+# "no" and "two", right after she did something
+import choices  # noqa: E402
+
+flow.LATELY.update(did=time.time() - 4)
+check("no, right after she did something: that's for her", flow.sentence("No") == ("do", "No") and flow.sentence("No, that's wrong")[0] == "do", flow.sentence("No"))
+flow.LATELY.update(did=time.time() - 60)
+check("no, a minute later: that's for whoever you're with", flow.sentence("No")[0] == "no", flow.sentence("No"))
+check("and a number on its own isn't for her", flow.sentence("Two")[0] == "no", flow.sentence("Two"))
+asking.which(["Open NerdWallet", "Go to CarMax"], "Open nerd bullet")
+check("unless she's just asked which one", flow.sentence("Two") == ("do", "Two"), flow.sentence("Two"))
+asking.NOW.clear()
+choices.hint("Open nerd bullet", ["Open NerdWallet", "Go to CarMax"])
+check("or said what else it could have been", flow.sentence("Two") == ("do", "Two"), flow.sentence("Two"))
+choices.HINT.clear()
 check("with the key down, everything is for her", flow.sentence("How was your weekend?", held=True) == ("do", "How was your weekend?"), flow.sentence("How was your weekend?", held=True))
 check("and music doesn't matter", hears(music=True) is None and flow.sentence("Next tab", held=True)[0] == "do")
 ROOM["music"] = False

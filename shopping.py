@@ -904,7 +904,8 @@ def _shop(text, symbols, on_chart):
         return store_url(name_of(loose["s"]), item(loose["q"]))
     near = NEAREST.match(text)
     if near and len(near["q"].split()) <= 6 and (name_of(near["q"]) or not NOT_ITEMS.match(near["q"])) and (name_of(near["q"]) or not re.search(r"\b(?:integer|multiple|number|prime|neighbou?r|relative|friend|match|value|point|star|planet|galaxy|exchange|variable|news|weather|time|forecast|temperature|traffic)\b", near["q"], re.I)):
-        return maps((name_of(near["q"]) or sounds_like(near["q"], "food") or sounds_like(near["q"]) or near["q"]) + " near me")
+        a_kind = re.fullmatch(PLACE_NOUN, near["q"], re.I)  # "pizza place" isn't Pizza Boli's
+        return maps((name_of(near["q"]) or not a_kind and (sounds_like(near["q"], "food") or sounds_like(near["q"])) or near["q"]) + " near me")
 
     found = grouped(text, mentions(text))
     if any(re.match(r"(?:'s)?\s+stock\b(?! (?:any|some|the)\b)", text[m.end:]) for m in found) and not re.match(r"(?:does|do|did)\b", text, re.I):

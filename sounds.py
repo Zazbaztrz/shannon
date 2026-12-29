@@ -9,7 +9,7 @@ import unicodedata
 from functools import lru_cache
 
 SPELLINGS = [(re.compile(old), new) for old, new in (
-    ("tion", "Sin"), ("sch", "sk"), ("tch", "C"), ("dge", "J"), ("igh", "i"), ("ph", "f"), ("gh", "g"), ("kn", "n"), ("wr", "r"), ("ck", "k"), ("qu", "kw"), ("x", "ks"),
+    ("zach", "zak"), ("tion", "Sin"), ("sch", "sk"), ("tch", "C"), ("dge", "J"), ("igh", "i"), ("ph", "f"), ("gh", "g"), ("kn", "n"), ("wr", "r"), ("ck", "k"), ("qu", "kw"), ("x", "ks"),
     ("ch", "C"), ("sh", "S"), ("th", "T"), ("wh", "w"), ("mb$", "m"), ("ps", "s"),
     (r"c(?=[eiy])", "s"), ("[cq]", "k"), ("z", "s"), ("v", "f"), ("d", "t"), ("b", "p"),
     (r"(?<=[^aeiou])e$", ""), (r"^y(?=[aeiou])", "Y"), (r"(?<!^)h", ""), (r"(?<!^)w(?![aeiou])", "u"),

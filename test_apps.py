@@ -88,7 +88,7 @@ for heard in ("Put it down", "Put the preview up", "Food near me", "Put Preview 
 for text in ("Next sheet", "Mute me", "List view", "Reply all", "Week view", "Go to line 40", "Save all", "Start the slideshow"):
     got = does(text, SAFARI, "https://www.nytimes.com/x")
     check(f"nothing for it on a news page: {text}", not isinstance(got, list), got)
-check("the news page's next page is the news page's", does("Next page", SAFARI, "https://www.nytimes.com/x") == ("tab", ("next", [], None)), does("Next page", SAFARI, "https://www.nytimes.com/x"))
+check("the news page's next page is the news page's", does("Next page", SAFARI, "https://www.nytimes.com/x")[0] == "press any", does("Next page", SAFARI, "https://www.nytimes.com/x"))
 check("new folder with a name still works", does("Make a new folder called receipts", FINDER)[0] == "new folder", does("Make a new folder called receipts", FINDER))
 for text in ("Find a flight to Denver on Friday", "Find me a tee time", "Look for desk lamps on Amazon", "Search for golf gloves", "Find the nearest gas station", "Find restaurants in Savannah", "Find videos of dogs", "Search YouTube for cats", "Search Google for revenue"):
     got = does(text, EXCEL)

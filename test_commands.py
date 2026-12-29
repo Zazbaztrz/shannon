@@ -229,7 +229,7 @@ FOR_CLAUDE = [
     "Shannon is working well", "Shannon, open the README and tell me what's outdated", "Show me how to hedge this",
     "Summarize the news about the Fed", "Write articles about gamma", "Look for a way to fix it", "Look for bugs in the code", "Search is broken on the site", "Click through rate is low", "Add a pause button to the video player", "How did Tesla do today", "I like the hourly better for entries",
     "One minute please", "Remind me how gamma works", "The daily grind", "Apple's five year plan", "What's the difference between daily and weekly options", "How do I get to the next level", "How far is the moon", "Shannon, I want to add a new feature", "Shannon, quiz me on the Series 65",
-    "In Q2, revenue was up. Show me why", "Check my email",
+    "In Q2, revenue was up. Show me why",
 ]
 
 
@@ -570,7 +570,7 @@ HEARD = {  # what the speech model made of a short command: what you said
     "Put on the Pat McAfee show": commands.parse("Search YouTube for Pat McAfee show"), "Throw on the Bill Simmons live stream": commands.parse("Search YouTube for Bill Simmons live stream"), "Put on a good show for the client": None, "Open Blackboard": ("url", "https://www.blackboard.com"),
     "closest town.": ("close", ("", 1, "current")), "Refresh the stage.": ("browser", "reload"), "Look up what a buffer 18 left is.": commands.parse("Look up what a buffer ETF is"), "Let me know when a MinkU hits 22,000.": commands.parse("Let me know when MNQ hits 22,000."), "Tell me when Minky gets to 22,000.": commands.parse("Tell me when MNQ gets to 22,000."), "Look up a minky blanket": commands.parse("Look up a minky blanket"), "Look up gummy exposure on Nvidia": commands.parse("Look up gamma exposure on Nvidia"),
     # words that only look like it
-    "What's the closest town to the lake": commands.parse("What's the closest town to the lake"), "It was two hundred fifty dollars": None, "Close up shop": None, "Next time.": None, "Those are great": None, "Plus the second one": None, "Quick question": None, "Which one is better": None, "So what do you think": None, "Roll the idea around": None, "Hi there": None, "Check my email": None, "And you know what": None,
+    "What's the closest town to the lake": commands.parse("What's the closest town to the lake"), "It was two hundred fifty dollars": None, "Close up shop": None, "Next time.": None, "Those are great": None, "Plus the second one": None, "Quick question": None, "Which one is better": None, "So what do you think": None, "Roll the idea around": None, "Hi there": None, "Check my email": ("url", "https://mail.google.com"), "And you know what": None,
     "You remind me of my dad": None, "But the second one is better": None, "Like the first one": None, "Clothes for a wedding": None, "On the screen": None,
 }
 for text in ("Hey Shannon, how are you doing?", "How are you", "How's it going", "What's up Shannon", "Shannon, what's new"):

@@ -19,7 +19,7 @@ It's named after Claude Shannon, who worked out how to measure information.
 - "No, I meant the hourly"
 
 Tap the key twice and you don't have to hold it: say one thing after another, and each one happens as you pause.
-Stop halfway and it asks for the rest: "Open the..." gets "Open what?".
+Stop halfway and it asks for the rest: "Open the..." gets "Open what?". When it hears you wrong, say "no": it takes that back and lists what else you could have said, "two" picks one, and it knows that one from then on.
 
 Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
 Things Shannon knows how to do happen right away. It starts working out what you said while you're still holding the key, so there's less to wait for
@@ -88,7 +88,7 @@ Claude has to follow the same rules as your voice, listed under "What it won't d
 
 ## What stays on your computer
 
-- Your voice. The speech model runs locally and nothing is recorded to a file, with one exception: after "Shannon, learn my voice", what you read out loud is kept in the `my_voice` folder.
+- Your voice. The speech model runs locally and nothing is recorded to a file, with one exception: after "Shannon, learn my voice", what you read out loud is kept in the `my_voice` folder. The last few things you said stay in memory, so it can listen again when you say "no", and they're gone once you've said a few more.
 - `my_words.py` (your own names and sites), `my_shortcuts.json` (phrases you've taught it), `my_lessons.json` (what it picked up from Claude and from your corrections, and the charts, sites and apps you use most), `missed.txt` (what didn't work), `times.txt` (how long things took, never what you said), `my_voice_test.txt` (your scores, and what it misheard), `checkup.txt` and `my_speed.json`.
 
 What's on your screen goes to Claude only when you ask about it, or when Claude looks while doing something you asked for.

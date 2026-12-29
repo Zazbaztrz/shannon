@@ -11,6 +11,13 @@ HINTS = (
 
 # Mishearings: "what it hears" (a regular expression) -> "what you mean".
 FIXES = {
+    r"(?<=yeti )tumblr\b|(?<=stanley )tumblr\b|(?<=insulated )tumblr\b|(?<=steel )tumblr\b|(?<=ounce )tumblr\b|(?<=coffee )tumblr\b": "tumbler", r"\bcreating (?=(?:gummies|powder|monohydrate|supplements?|capsules?|pills)\b)": "creatine ",
+    r"\brang(?:er?|ing) (?:finders?|definers?|binders?)\b": "rangefinder", r"\b(?:hooker|hoker|poker|polka|hocus|oka|hoke a) (?=(?:running |walking |hiking )?(?:shoes?|sneakers?|cliftons?|bondis?|boots?)\b)": "Hoka ",
+    r"\b(?:dice (?:and|in|on)|dicing|dye son|die son) (?:a )?(?=(?:cordless )?(?:vacuums?|vacuum cleaner|fans?|airwrap|air wrap|hair ?dryers?|purifier|v ?\d+)\b)": "Dyson ", r"\b(?:doctor|dr\.?),? but (?:till|tell|tail|tall)\b": "Dr. Patel",
+    r"((?:when|what (?:time|day))(?:'s| is| does| do| did| are)?(?: the)?(?: next)?) (?:SPY|S\.?P\.?Y\.?|CA|C\.A\.|C-A|CPA|CPR|CBI|C\.?P\.?A\.?|C P I|see pee eye|sea pie)[.,]? (?=(?:come out|comes out|coming out|released?|drops?|report|print|number|data|reading)\b)": r"\1 CPI ",
+    r"((?:is|are|how's|how is|check) my) (?:mat|mack|max|map) (?=(?:charging|charged|plugged in|hot|overheating|slow|updated|up to date|battery)\b)": r"\1 Mac ", r"(?:drink|shrunk|shrinks?|string) (?=(?:this|the|my) window\b)": "shrink ",
+    r"(?:tie|tied|tight|tile|title) charts?(?= (?:for|at|in|near)\b)": "tide chart", r"low (?:5|five|fi|phi|fye|fight|fly) (?=(?:beats?|music|hip|mix|radio|songs?|playlist)\b)": "lo-fi ",
+    r"(?:the )?posts? (?:and|in|&) (?:curry(?: her)?|courier|currier|korea|career|carrier)\b": "the Post and Courier", r"(?<=compare )fort(?= (?:and|to|with|versus|vs)\b)": "Ford", r"(?<=chart of )fort\b": "Ford", r"(?<=chart for )fort\b": "Ford",
     r"to morrow": "tomorrow", r"(?<!day )to[ -]night": "tonight", r"(?<!day )(?<!from day )to day(?! to)": "today",
     r"(?<=skip )(\w+) sounds?(?=\W*$)": r"\1 songs", r"(?<=search )you ?(?:too|two|2|to|tubes?)(?= (?:for|before|four|and|to) )": "YouTube", r"(search (?:you ?tube|google|amazon|spotify|safari|reddit|netflix|ebay|walmart|target)) (?:before|four|fore|fur|fer|fore)(?= [a-z])": r"\1 for",
     r"some jizz\b": "some jazz", r"li[vtd]\w{0,3}j\w{0,3}'?s music": "live jazz music", r"box scar(?:ed|e|f)?": "box score", r"good,? good(?= (?:golf|videos?|channel|episodes?|vlogs?|boys|guys|merch)\b)": "Good Good",  # the golf channel
@@ -168,6 +175,9 @@ MARKETS = {
     "nikkei": "TVC:NI225", "ftse": "TVC:UKX", "footsie": "TVC:UKX", "dax": "XETR:DAX", "hang seng": "HSI:HSI",
     # Futures
     "es": "CME_MINI:ES1!", "e mini": "CME_MINI:ES1!", "emini": "CME_MINI:ES1!", "mes": "CME_MINI:MES1!",
+    **{f"{micro}{mini}{name}": f"{'CBOT' if name.startswith('dow') else 'CME'}_MINI:{ticker}1!" for mini in ("e mini ", "emini ", "mini ") for micro, one in (("", 0), ("micro ", 1)) for name, ticker in (
+        (name, pair[one]) for names, pair in ((("s and p", "s and p 500"), ("ES", "MES")), (("nasdaq", "nasdaq 100"), ("NQ", "MNQ")), (("dow", "dow jones"), ("YM", "MYM")), (("russell", "russell 2000"), ("RTY", "M2K"))) for name in names)},
+    "micro s and p": "CME_MINI:MES1!", "micro s and p 500": "CME_MINI:MES1!", "micro nasdaq": "CME_MINI:MNQ1!", "micro dow": "CBOT_MINI:MYM1!", "micro russell": "CME_MINI:M2K1!", "e minis": "CME_MINI:ES1!", "emini s": "CME_MINI:ES1!",
     "nq": "CME_MINI:NQ1!", "mnq": "CME_MINI:MNQ1!", "ym": "CBOT_MINI:YM1!", "mym": "CBOT_MINI:MYM1!",
     "rty": "CME_MINI:RTY1!", "m2k": "CME_MINI:M2K1!",
     "cl": "NYMEX:CL1!", "mcl": "NYMEX:MCL1!", "micro crude": "NYMEX:MCL1!", "micro crude oil": "NYMEX:MCL1!",
@@ -524,7 +534,7 @@ MORE_COMPANIES = {
 # Websites: name -> address.
 SITES = {
     "google": "https://www.google.com", "youtube": "https://www.youtube.com", "gmail": "https://mail.google.com",
-    "google calendar": "https://calendar.google.com", "google drive": "https://drive.google.com",
+    "google calendar": "https://calendar.google.com", "google drive": "https://drive.google.com", "google classroom": "https://classroom.google.com", "kiplinger": "https://www.kiplinger.com", "simply wall street": "https://simplywall.st", "simply wall st": "https://simplywall.st", "zenni optical": "https://www.zennioptical.com", "classroom": "https://classroom.google.com",
     "google docs": "https://docs.google.com/document", "google sheets": "https://docs.google.com/spreadsheets",
     "new google doc": "https://docs.new", "new google docs": "https://docs.new", "new google document": "https://docs.new", "new google sheet": "https://sheets.new", "new google sheets": "https://sheets.new", "new google spreadsheet": "https://sheets.new",
     "new google slides": "https://slides.new", "new google slide deck": "https://slides.new", "new google presentation": "https://slides.new", "new google form": "https://forms.new", "new calendar event": "https://cal.new", "new google calendar event": "https://cal.new", "new google meet": "https://meet.new",
@@ -959,6 +969,7 @@ SITES.update({
 
 
 SITE_SEARCH = {
+    **dict.fromkeys(("app store", "the app store", "mac app store", "the mac app store", "apple app store"), "https://www.google.com/search?q=site%3Aapps.apple.com+"),
     "gmail": "https://mail.google.com/mail/u/0/#search/", "my gmail": "https://mail.google.com/mail/u/0/#search/",
     "youtube": "https://www.youtube.com/results?search_query=", "amazon": "https://www.amazon.com/s?k=",
     "reddit": "https://www.reddit.com/search/?q=", "wikipedia": "https://en.wikipedia.org/w/index.php?search=",
@@ -1009,7 +1020,7 @@ APPS = {
 }
 FOLDERS = {
     "desktop": "Desktop", "downloads": "Downloads", "documents": "Documents", "pictures": "Pictures",
-    "screenshots": "Desktop/Screenshots",
+    "screenshots": "Desktop/Screenshots", "applications": "/Applications", "apps": "/Applications",
 }
 
 # S&P 500 companies, from https://github.com/datasets/s-and-p-500-companies

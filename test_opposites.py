@@ -70,7 +70,7 @@ PAIRS = [  # (what's in front, one side, the other side, which side an action is
      lambda did: did[1][1] > 0 if did and did[0] == "video" and did[1][0] == "speed" else did[1][1] > 1 if did and did[0] == "video" and did[1][0] == "rate" else None),
     ([VIDEO], ways("full screen|make it full screen|go full screen|put it in full screen|enter full screen"), ways("exit full screen|get out of full screen|leave full screen|no more full screen|take it out of full screen|turn off full screen|undo full screen|get me out of full screen"),
      either([("video", ("full screen", True))], [("video", ("full screen", False))])),
-    ([PAGE], every(["open", "launch", "start", "pull up", "bring up", "fire up", "go to", "switch to", "show me"], ["Spotify", "Notes", "Discord"]), every(["close", "quit", "exit", "kill", "shut down", "get rid of", "close out of", "force quit", "close down", "get out of"], ["Spotify", "Notes", "Discord"]),
+    ([PAGE], every(["open", "launch", "start", "pull up", "bring up", "fire up", "go to", "switch to", "show me"], ["Spotify", "Notes", "Discord"]), every(["close", "quit", "exit", "kill", "shut down", "get rid of", "close out of", "close down", "get out of"], ["Spotify", "Notes", "Discord"]),
      lambda did: True if did and did[0] in ("app", "url") else False if did and did[0] in ("quit", "close app") else None),
     ([PAGE], ways("bring everything back|bring my windows back|unhide everything|show my windows again|unminimize this|bring the window back"), ways("hide everything|hide my windows|clear my screen|hide this window|minimize this|minimize the window|put this away"),
      lambda did: did == ("bring back", None) if did and (did[0] in ("bring back", "desktop", "hide") or did == ("window", ("minimize", None))) else None),

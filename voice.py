@@ -55,6 +55,7 @@ import apps
 import asking
 import buttons
 import checkup
+import choices
 import commands
 import controls
 import ears
@@ -100,7 +101,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "commands", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -234,7 +235,7 @@ def run_command(kind, target):
     for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands, spotify, filling, flow, apps):
         if kind in part.DOES:
             return bool(part.DOES[kind](target))
-    tell(f"Opening {target}" if kind == "app" else f"Opening your {target} folder")
+    tell(f"Opening {target}" if kind == "app" else f"Opening your {Path(target).name} folder")
     opened = mac.bring_up(target) if kind == "app" else None if subprocess.run(["open", str(Path.home() / target)], capture_output=True).returncode else True
     if opened is None and kind == "app" and target in vocab.WEB_VERSIONS:
         tell(f"{target} isn't on this Mac, so here's the website.")
@@ -446,6 +447,8 @@ def run_steps(actions):
             safari.wait_for_page(page, before)
             if actions[number + 1][0] in ("video", "media", "ask about"):
                 time.sleep(1.5 if actions[number + 1][0] != "ask about" else 3)  # players and charts take a moment longer than the page
+        elif kind == "quit" and actions[number + 1 : number + 2] == [("app", target)]:  # "restart Spotify"
+            mac.goes_away(target, 8)
         elif kind == "app" and number + 1 < len(actions):
             mac.comes_up(target, 20, False)  # the first time, an app can take a while
             mac.bring_up(target)
@@ -623,7 +626,13 @@ def take_it_back():
     mac.hush()
     undone = bool(undo) and run_command(*undo)
     following.forget()
-    tell(("Okay, I took that back." if undone else "Sorry about that.") + " Say it another way, or start with \u201cClaude\u201d to send it there.", 5)
+    sorry = "Okay, I took that back." if undone else "Sorry about that."
+    heard = ME.get("heard") or said
+    ME["turned down"] = [*ME.get("turned down", []), choices.comes_to(action)]
+    options = choices.others(heard, action, ears.what_else(heard), without=ME["turned down"], fits=lambda phrases: ears.how_well(heard, phrases))
+    if options:
+        return ask_you(asking.which(options, heard, sorry))
+    tell(f"{sorry} Say it another way, or start with \u201cClaude\u201d to send it there.", 5)
     return True
 
 
@@ -646,7 +655,7 @@ def ask_you(question):
     ME["did"], ME["action"] = "asked", None
     print(question)
     hud.SAID.append(question)
-    hud.show(question, asking.PATIENCE)
+    hud.show(question, asking.PATIENCE, lines="\n" in question)
     return True
 
 
@@ -684,6 +693,20 @@ def respond(text, args, send):
         hud.show(f"\u201c{text}\u201d", 2.5)
         if was.get("offer") == text and IS_MAC:
             lessons.you_meant(was["about"], text)
+        elif text in was.get("options", ()) and IS_MAC:  # "two", from the list of what it could have been
+            choices.remember(was["about"], text)
+    picked = choices.hinted(text) if talking and IS_MAC and not reply else None
+    if picked:  # "one", after "Not it?"
+        text, about = picked
+        print(f"So: {text}")
+        choices.HINT.clear()
+        choices.remember(about, text)
+        wrong = (ME.get("action") or (0, "", None))[2]
+        undo = commands.taken_back(wrong[1][-1] if wrong[0] == "steps" else wrong) if wrong else None
+        if undo:
+            run_command(*undo)
+        ME["turned down"] = [*ME.get("turned down", []), choices.comes_to(wrong)] if wrong else []
+        hud.show(f"\u201c{text}\u201d", 2.5)
     if IS_MAC and not reply and not mac.DICTATING and lessons.just_used() and lessons.OBJECTS.match(text.strip()):
         meant = lessons.unlearn()
         ME["did"] = "claude"
@@ -720,6 +743,12 @@ def respond(text, args, send):
         print(f"That's your shortcut for: {longer}")
         text = longer
     action = None if args.here else understand(text)
+    if talking and IS_MAC and action and not reply and not picked and not commands.MEANT_IT and choices.the_same_again(action, ME.get("action"), ears.TOOK.get("alone", False)):
+        options = choices.others(text, action, ears.what_else(text), fits=lambda phrases: ears.how_well(text, phrases))
+        if options:  # it's already there, so that wasn't it
+            return ask_you(asking.which(options, text, "That's what I just did."))
+    if not picked and was.get("kind") != "which":
+        ME["heard"], ME["turned down"] = text, []
     ME["did"] = action[0] if action else "claude"
     if action and action[0] != "look" and (IS_MAC or action[0] in ("url", "urls", "leave it")):
         learned = lessons.just_used() and lessons.USED["text"] == text and dict(lessons.USED)
@@ -751,6 +780,10 @@ def respond(text, args, send):
         ME["before"] = time.time(), text
         ME["action"] = (time.time(), text, action) if worked else None
         following.did(text, action) if worked else following.forget()  # "what about London?" can come next
+        if worked and IS_MAC and talking and ears.SHAKY and not commands.MEANT_IT and not reply and not picked and steps[-1][0] in choices.ONCE:  # it went ahead, and says what else it could have been
+            short = choices.hint(text, choices.others(text, action, ears.what_else(text), fits=lambda phrases: ears.how_well(text, phrases), near=True))
+            if short:
+                hud.show(f"{hud.SAID[-1] if hud.SAID else ''}\n{short}", choices.SHOWN, lines=True)
         return worked
     following.forget()
     looking_for = None if action or args.here or not IS_MAC or mac.DICTATING else commands.maybe_open(text)
@@ -797,6 +830,8 @@ def respond_freely(text, held, args, send):
         hud.show(f"\u201c{words}\u2026\u201d", 4)
     else:
         respond(words, args, send)
+        if ME.get("action") and time.time() - ME["action"][0] < 5:
+            flow.LATELY["did"] = time.time()
         if voice_test.going():
             flow.ON.clear()
 

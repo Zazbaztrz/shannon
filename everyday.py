@@ -243,8 +243,33 @@ def items_in(said, which):
     return found
 
 
+FOOD = re.compile(
+    r"\b(?:milk|eggs?|bread|butter|cheese|yogurt|cream|chicken|beef|steak|pork|bacon|sausage|turkey|ham|fish|salmon|shrimp|tuna|rice|pasta|noodles|beans|cereal|oatmeal|granola|flour|sugar|salt|pepper|spices?|oil|vinegar|sauce|salsa|"
+    r"ketchup|mustard|mayo|mayonnaise|ranch|syrup|honey|jam|jelly|peanut butter|nutella|coffee|creamer|tea|juice|soda|coke|sprite|water|gatorade|beer|wine|seltzer|ice cream|popsicles|ice|cookies?|crackers|chips|pretzels|popcorn|candy|"
+    r"chocolate|gum|nuts|almonds|fruit|apples?|bananas?|oranges?|grapes?|strawberries|blueberries|berries|lemons?|limes?|avocados?|tomato(?:es)?|potato(?:es)?|onions?|garlic|carrots?|celery|cucumbers?|lettuce|spinach|broccoli|"
+    r"peppers|mushrooms|corn|salad|vegetables|veggies|tortillas|buns|bagels|pizza|soup|snacks|protein (?:bars?|powder|shakes?)|paper towels|toilet paper|napkins|paper plates|trash bags|ziplocs?|foil|detergent|dish soap|soap|shampoo|"
+    r"conditioner|toothpaste|deodorant|razors|tissues|dog food|cat food|cat litter|diapers|wipes|batteries|sponges|bleach)\b", re.I)
+LATELY = {}  # the list you last said the name of
+JUST_MY_LIST = re.compile(r"\bmy list\b(?! of\b)", re.I)
+
+
 def lists(text):
     """("list", (how, which list, what)): the lists in the Reminders app."""
+    found = the_lists(text)
+    if found:
+        if found[1][1]:
+            LATELY.update(name=found[1][1], when=time.time())
+        return found
+    if JUST_MY_LIST.search(text) and not controls.CLAUDE_APP.search(controls.FRONT["app"]):
+        lately = LATELY.get("name") if time.time() - LATELY.get("when", 0) < 900 else None
+        groceries = re.match(r"\W*(?:(?:can|could|will) you |please |also |and )*(?:add|put|throw|stick|toss|write|take|cross|check|scratch)\b", text, re.I) and FOOD.search(text)
+        which = "grocery" if groceries and lately not in ("shopping", "groceries") else lately
+        found = the_lists(JUST_MY_LIST.sub(f"my {which or 'to do'} list", text))
+        return found and (found[0], (found[1][0], which or "", found[1][2]))
+    return None
+
+
+def the_lists(text):
     in_claude = controls.CLAUDE_APP.search(controls.FRONT["app"])
     match = None if in_claude else full(r"(?:(?:can|could|will) you |please )*(?:make|create|start|add|set up)(?: me)?(?: up)? (?:a |an |another )?(?:new )?(?:(?:to[\s-]?do |reminders? |check)?list (?:called|named) (?:my |the )?(?P<a>[\w' \-]{2,30}?)|(?P<b>grocery|groceries|shopping|packing|christmas|gift|wish|reading|movie|watch|bucket|chores?|errands?|homework|study|party|camping|golf|work)(?: |-)?list)(?: (?:in|on) (?:my )?reminders)?(?: with (?P<i>\S.*?))?(?: (?:on|in) it)?(?: (?:please|for me))*", text)
     if match:
@@ -527,6 +552,9 @@ def beside(text, apps):
             return None
         places[where] = app
     if places["left"] == places["right"]:
+        pages = [commands.SITES.get(commands.simple_name(name)) for _, name in sorted(((match["s"].lower(), match["a"]), (match["t"].lower(), match["b"])))]
+        if places["left"] == "Safari" and all(pages) and pages[0] != pages[1]:  # each in a window of its own
+            return "two windows", pages
         return "refuse", f"Both of those are in {places['left']}. Tell me another app to put next to it."
     pair = "side by side", (places["left"], places["right"])
     return ("steps", [*first, pair]) if first else pair
@@ -646,6 +674,18 @@ def small_things(text, apps):
         return ("app", "Photo Booth") if apps("photo booth") else None
     if full(r"(?:open|show|pull up|find|see|let me see|go to|check|where are)(?: me)?(?: up)? (?:all )?(?:my |the )?(?:recent |latest |new )?downloads(?: folder)?(?: (?:from|for) .{2,20})?", text):
         return "folder", "Downloads"
+    if full(r"(?:is|am i (?:in|on|using)|do i have|check if)(?: my)?(?: mac| computer| laptop)?(?: (?:in|on))? (?:the )?(?:low[- ]power|battery[- ]saver|power[- ]saving)(?: mode)?(?: (?:on|enabled|turned on|right now|still on))*", text):
+        return "answer", ("low power", "")
+    if full(r"(?:how (?:hot|warm) is|what(?:'s| is) the temperature of|is) (?:my |this |the )?(?:mac|computer|laptop|macbook|cpu|processor)(?: (?:running|getting))?(?: (?:hot|warm|too hot|overheating|overheated|right now))*", text) and re.search(r"hot|warm|heat|temperature", text, re.I):
+        return "answer", ("heat", "")
+    if (re.search(r"\b(?:mac|macos|os|computer|laptop|macbook|software|system)\b", text, re.I) or re.match(r"(?:check for|install)(?: any| the| my)?(?: new| pending)? updates?$", text.strip(" .?!"), re.I) and not controls.CLAUDE_APP.search(controls.FRONT["app"])) and full(r"(?:check for|are there|is there|do i have|show me|install|open|any|look for)(?: any| a| my| the)?(?: new| mac| software| system| macos| os| pending)* updates?(?: (?:for|on) (?:my|this|the) (?:mac|computer|laptop))?(?: (?:available|to install))?|(?:update|upgrade) (?:my |this |the )?(?:mac|computer|laptop|macbook|macos|software|system|operating system)|is my (?:mac|computer|laptop|software) up to date|software updates?", text):
+        return "settings", "com.apple.Software-Update-Settings.extension"
+    if full(r"(?:show|unhide|reveal|hide|toggle|let me see)(?: me)?(?: the| my| all| all the)? hidden files(?: (?:in|on) (?:finder|this folder|my mac))?", text) and apps("finder"):
+        return "steps", [("app", "Finder"), ("key", "hidden files")]
+    window = full(r"(?:open|make|start|give me|create|pull up)(?: me)?(?: up)? (?:a |another )(?:new |second )?(?P<a>(?!private|browser|incognito|chat|tab|safari|chrome)[\w ]{3,20}?) window", text)
+    name = window and window["a"].lower() not in ("new", "second", "other", "different", "separate", "blank") and apps(window["a"])
+    if name and name not in BROWSERS.values() and name not in ("Claude", "Terminal"):
+        return "steps", [("app", name), ("key", "new")]
     if full(r"(?:(?:turn|switch) (?:on|off) (?:the |my )?(?:low power|battery saver|power saving)(?: mode)?|(?:turn|switch) (?:the |my )?(?:low power|battery saver|power saving)(?: mode)? (?:on|off)|(?:low power|battery saver) mode(?: (?:on|off))?)", text):
         return "settings", "com.apple.Battery-Settings.extension"
     if full(r"(?:(?:turn|switch) (?:on|off) (?:the |my )?(?:night shift|true tone)|(?:turn|switch) (?:the |my )?(?:night shift|true tone) (?:on|off)|night shift(?: (?:on|off))?|make (?:my |the )?(?:screen|display) (?:warmer|less blue|more orange))", text):
@@ -1096,6 +1136,18 @@ def speed_test():
     mac.speak(f"{rate(down)} megabits a second down" + (f" and {rate(up)} up." if up else "."))
 
 
+def how_warm():
+    """How hard the Mac is working to stay cool. It doesn't say the temperature itself."""
+    try:
+        from Foundation import NSProcessInfo
+
+        state = int(NSProcessInfo.processInfo().thermalState())
+    except Exception:
+        return "I can't tell on this Mac."
+    return ("It's fine. It isn't slowing down for the heat.", "It's a little warm, and still running at full speed.", "It's hot, so your Mac is slowing itself down. Closing what you don't need helps.",
+            "It's very hot. Your Mac has slowed down a lot, so let it cool off.")[min(state, 3)]
+
+
 def about_this_mac(what):
     """The answers controls.py sends here: ("ip", ""), ("busy", "memory"), ("online", ""), ("speed test", "")."""
     import mac
@@ -1107,6 +1159,11 @@ def about_this_mac(what):
     if kind == "dark":
         done = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True)
         return mac.speak("You're in dark mode." if "Dark" in done.stdout else "You're in light mode.")
+    if kind == "low power":
+        on = re.search(r"lowpowermode\s+1", subprocess.run(["pmset", "-g"], capture_output=True, text=True).stdout or "")
+        return mac.speak("Yes, Low Power Mode is on, so everything runs slower. It's in System Settings, under Battery." if on else "No, Low Power Mode is off.")
+    if kind == "heat":
+        return mac.speak(how_warm())
     if kind == "uptime":
         started = re.search(r"sec = (\d+)", subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True).stdout)
         since = datetime.fromtimestamp(int(started[1])) if started else None
@@ -1127,7 +1184,7 @@ def about_this_mac(what):
     return True
 
 
-ANSWERS = ("ip", "busy", "online", "speed test", "volume", "dark", "uptime", "about")
+ANSWERS = ("ip", "busy", "online", "speed test", "volume", "dark", "uptime", "about", "low power", "heat")
 
 
 # ---------------------------------------------------------------- doing it: what you copied, and passing a page on

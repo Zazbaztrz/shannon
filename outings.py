@@ -32,6 +32,7 @@ MONTHS = r"(?:january|february|march|april|may|june|july|august|september|octobe
 DATE = re.compile(
     rf"\b(?:(?:the )?day after tomorrow|tonight|today|tomorrow(?: (?:morning|afternoon|evening|night))?|(?:this|next|the) weekend|(?:this |next |on )?{DAYS}(?: (?:this|next) week)?(?: (?:morning|afternoon|evening|night))?|"
     rf"(?:the )?\d{{1,2}}(?:st|nd|rd|th)(?: of)? (?:this month|next month|{MONTHS})|{MONTHS} (?:the )?\d{{1,2}}(?:st|nd|rd|th)?|the \d{{1,2}}(?:st|nd|rd|th)|\d{{1,2}}/\d{{1,2}}(?:/\d{{2,4}})?|"
+    rf"(?:in|around|during|for|by|over) (?:early |mid[- ]?|late |the (?:beginning|start|middle|end) of )?(?:(?:the |this |next )?(?:spring|summer|fall|winter)|(?-i:May)|{MONTHS.replace('may|', '').replace('|may', '')})(?! \d)|"
     r"christmas(?: eve| day)?|new year'?s(?: eve| day)?|thanksgiving|memorial day|labor day|(?:the )?fourth of july|valentine'?s day|easter|halloween|spring break|(?:this|next) (?:week|month|summer|winter|spring|fall))\b", re.I)
 CAPITAL = r"(?-i:[A-Z][\w'&]*(?:-\w+)*)"
 NOT_PLACES = (
@@ -431,7 +432,7 @@ def look_up(text):
     table = asked_for([re.sub(r"\b(?:make|making|set up|do)\b", "get", part, flags=re.I) for part in parts], r"(?:(?:dinner|lunch|brunch|restaurant|breakfast) )?reservations?(?: for (?:dinner|lunch|brunch|breakfast))?|table(?= (?:for|at|in|on|tonight|tomorrow|please|to eat)\b|$)", bare=0)
     town = place_in(text, INSIDE)
     if table and (table[1]["it"].lower() != "table" or re.search(r"\b(?:book|booking|reserv\w+)\b", table[0], re.I) or re.search(r"\btable (?:for (?:\d+|one|two|three|four|five|six|seven|eight|ten)|at (?:the )?(?-i:[A-Z]))", table[0], re.I)) and re.search(r"\b(?:make|making|book|booking|reserv\w+|get|getting|need|want|set up|set me up|set us up|give me|find|place|schedule|like|check|does|take|accept)\b", table[0], re.I) and not re.search(r"\b(?:hotels?|rooms?|cars?|flights?|bus|buses|trains?|cabs?|salons?|barber|hair|nails?|spa|massage|vet|therap\w+|psych\w+|campsites?|camping|tee times?|doctor|dentist|appointments?|rows?|columns?|contents|coffee table|pool table|dining table|end table|table of|the table)\b", text, re.I):
-        spot = next((m for m in re.finditer(rf"\b(?:at|to|with|called|named|book|try|like|for)\s+(?:the )?(?P<p>{NAME}(?: (?:&|and|of|the|on|by) {CAPITAL})*(?: restaurant| grill| bar| cafe)?)", text, re.I) if m["p"] != town), None)
+        spot = next((m for m in re.finditer(rf"\b(?:at|to|with|called|named|book|try|like|for)\s+(?:the )?(?P<p>{NAME}(?: (?:&|and|of|the|on|by) (?!{DAYS}|{MONTHS}){CAPITAL})*(?: restaurant| grill| bar| cafe)?)", text, re.I) if m["p"] != town), None)
         if spot:
             return google(f"{spot['p']} {town if town not in spot['p'] else ''} reservations {when}")
         plain = re.search(r"\b(?:at|to|for) (?:the )?(?P<p>(?!(?:a|an|me|us|my|tonight|today|tomorrow|this|next|noon|midnight|night|dinner|lunch|brunch|breakfast|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|some|people|a party|party|around|about|half|quarter|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\w+ (?:people|person|guests|pm|am|o'?clock))\b|\d)[a-z][\w'& ]{2,30}?)(?= (?:for|at|on|in|under|tonight|tomorrow|today|from|by|this|next|please|around|about)\b|[,.?!]|$)", table[0], re.I)

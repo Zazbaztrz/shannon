@@ -884,6 +884,91 @@ check("a headline that only shows up once the page is open", do("click", ("fed h
 MAC.reset(page=news, program=Program(Node("AXWindow", "News", (0, 25, 1400, 800), [Node("AXHeading", "", (0, 100, 900, 40), [Node("AXLink", "Fed holds rates steady", (0, 100, 900, 40), url=news + "/fed")])])))
 check("a link in a new tab", do("click", ("fed holds rates", 0, "", 0, "new tab")) and any(d[:2] == ("open", "-a") and news + "/fed" in d for d in MAC.did) or MAC.page == news + "/fed", MAC.did)
 
+# she heard it wrong: the list of what else it could have been
+import asking  # noqa: E402
+import choices  # noqa: E402
+import ears  # noqa: E402
+
+kept_lessons, lessons.FILE = lessons.FILE, Path(tempfile.mkdtemp()) / "my_lessons.json"
+MAC.reset()
+check("misheard, and it does what it heard", tell_shannon("Pull up nerd bullet") and "nerd+bullet" in MAC.page, MAC.page)
+check("no: it takes that back and asks which one it was", tell_shannon("No") and "Which one?" in said() and "nerdwallet" in said().lower().replace(" ", "") and asking.waiting(), said())
+number = next((line[0] for line in asking.waiting().split("\n") if "nerdwallet" in line.lower().replace(" ", "")), "")
+check("one word picks it", number and tell_shannon({"1": "One.", "2": "Two.", "3": "Three."}[number]) and "nerdwallet.com" in MAC.page and not asking.waiting(), MAC.page)
+MAC.reset()
+check("and she knows it next time", tell_shannon(commands.fix_words("Go to nerd bullet")) and "nerdwallet.com" in MAC.page, MAC.page)
+MAC.reset()
+tell_shannon("Pull up crowd strike it")
+tell_shannon("No")
+turned_down = asking.waiting().split("\n")[1:-1]
+if turned_down:
+    tell_shannon("One")
+    tell_shannon("No")
+    check("no to that one too: it isn't offered again", not any(line[3:] == turned_down[0][3:] for line in asking.waiting().split("\n")), (turned_down, asking.waiting()))
+asking.NOW.clear()
+lessons.FILE = Path(tempfile.mkdtemp()) / "my_lessons.json"
+MAC.reset()
+tell_shannon("Pull up nerd bullet")
+ears.TOOK["alone"] = False
+check("the same thing twice, and it's right there: so it was something else", tell_shannon("Pull up nerd bullet") and "Which one?" in said() and "nerdwallet" in said().lower().replace(" ", ""), said())
+asking.NOW.clear()
+MAC.reset()
+tell_shannon("Pull up nerd bullet")
+MAC.page = MAC.tabs[-1][3] = "https://www.cnbc.com/"
+check("but not when you've gone somewhere else since", tell_shannon("Pull up nerd bullet") and "Which one?" not in said() and "nerd+bullet" in MAC.page, (said(), MAC.page))
+asking.NOW.clear()
+MAC.reset()
+usual_fit, ears.how_well = ears.how_well, lambda text, phrases: [-3.0 if "nerdwallet" in phrase.lower().replace(" ", "") else 0.0 if phrase == text else -30.0 for phrase in phrases]
+ears.SHAKY = True
+check("not sure of it: it goes ahead, and says what else it could be", tell_shannon("Pull up nerd bullet") and "nerd+bullet" in MAC.page and "Not it?" in said() and "nerdwallet" in said().lower().replace(" ", "") and not asking.waiting(), said())
+ears.SHAKY = False
+number = next((line[0] for line in choices.listed(choices.HINT.get("options", [])) if "nerdwallet" in line.lower().replace(" ", "")), "")
+check("and then a number is enough", number and tell_shannon({"1": "One", "2": "Two", "3": "Three"}[number]) and "nerdwallet.com" in MAC.page, MAC.page)
+MAC.reset()
+ears.how_well, ears.SHAKY = lambda text, phrases: [0.0 if phrase == text else -30.0 for phrase in phrases], True
+check("but not when the recording doesn't fit anything else", tell_shannon("Pull up nerd bullet") and "Not it?" not in said(), said())
+asking.NOW.clear()
+ears.how_well = usual_fit
+ears.SHAKY = False
+MAC.reset()
+check("sure of it: nothing extra on the screen", tell_shannon("Open Gmail") and "Not it?" not in said(), said())
+ears.SHAKY = True
+MAC.reset()
+check("and never after something you'd say twice", tell_shannon("Scroll down") and "Not it?" not in said(), said())
+ears.SHAKY = False
+choices.HINT.clear()
+lessons.FILE = kept_lessons
+MAC.reset()
+
+# "split the screen", "restart Spotify" and the page's own buttons
+MAC.reset(app="Notes", page="")
+behind, MAC.claudes = MAC.claudes, [{"kCGWindowLayer": 0, "kCGWindowOwnerName": name} for name in ("Notes", "Terminal", "Safari", "Claude")]
+check("split the screen: this app and the one behind it", do("side by side", ("", "")) and [d for d in MAC.did if d[:2] == ("open", "-a")][0] == ("open", "-a", "Safari") and MAC.app == "Notes", MAC.did)
+the_app_before, mac.app_before = mac.app_before, lambda here: ""
+check("and with nothing behind it, it says so", not do("side by side", ("", "")) and "only one app open" in said() and not [d for d in MAC.did if d[0] == "script" and len(d) > 3], MAC.did)
+MAC.claudes, mac.app_before = behind, the_app_before
+usual_number, asked_again = mac.number_of, [3, 3, 0]
+mac.number_of = lambda name: asked_again.pop(0) if asked_again else 0
+MAC.reset()
+check("restarting waits until it has quit", do("steps", [("quit", "Spotify"), ("app", "Spotify")]) and not asked_again and ("open", "-a", "Spotify") in MAC.did, (asked_again, MAC.did))
+mac.number_of = usual_number
+MAC.reset(page="https://www.example.com/list", program=Program(Node("AXWindow", "A list", (0, 25, 1400, 800), [Node("AXButton", "Load more", (600, 700, 120, 30))])))
+check("load more: the page's own button", do("press any", ("load more", "show more", "<down>")) and ("pressed", "Load more") in MAC.did or "Load more" in said(), MAC.did)
+MAC.reset(page="https://www.example.com/list", program=Program(Node("AXWindow", "A list", (0, 25, 1400, 800), [Node("AXButton", "Subscribe", (600, 700, 120, 30))])))
+check("without one, it's a screen further down", do("press any", ("load more", "show more", "<down>")) and not any("Subscribe" in str(d) for d in MAC.did) and MAC.did, MAC.did)
+MAC.reset(page="https://www.example.com/list")
+MAC.tabs = [["1", "1", True, "https://www.example.com/list", "A list"], ["1", "2", False, "https://www.example.com/next", "The other one"]]
+check("next page, without a button for it, is the next tab", do("press any", ("next page", "<next tab>")) and MAC.did, MAC.did)
+MAC.reset()
+check("the applications folder isn't in your home folder", do("folder", "/Applications") and ("open", "/Applications") in MAC.did and "your Applications folder" in said(), (MAC.did, said()))
+MAC.battery, was = " lowpowermode         1\n sleep 1", MAC.battery
+check("low power mode is on", do("answer", ("low power", "")) and "Yes, Low Power Mode is on" in str(MAC.did), MAC.did)
+MAC.battery = " lowpowermode         0"
+check("low power mode is off", do("answer", ("low power", "")) and "No, Low Power Mode is off" in str(MAC.did), MAC.did)
+MAC.battery = was
+pretend("Foundation", **{**getattr(sys.modules.get("Foundation"), "__dict__", {}), "NSProcessInfo": Bag(processInfo=lambda: Bag(thermalState=lambda: 2))})
+check("how hot it is", do("answer", ("heat", "")) and "It's hot" in str(MAC.did), MAC.did)
+
 # the rest of the Mac
 MAC.reset()
 check("next desktop", do("space", 1) and MAC.keys() == [(124, "control")])

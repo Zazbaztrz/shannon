@@ -68,7 +68,7 @@ SAYS = {
     ("dictation", True): "start dictation|dictation mode|turn on dictation|start dictating|type everything I say|dictation on|go into dictation mode",
     ("dictation", False): "stop dictation|turn off dictation|stop dictating|dictation off|end dictation|exit dictation mode",
     ("type", "Hello there"): "Type Hello there|type: Hello there|Type in Hello there|type out Hello there|Write Hello there here",
-    ("quit", "Spotify"): "quit Spotify|exit Spotify|quit out of Spotify|quit the Spotify app|force quit Spotify|close out of Spotify",
+    ("quit", "Spotify"): "quit Spotify|exit Spotify|quit out of Spotify|quit the Spotify app|close out of Spotify", ("key", "force quit"): "force quit Spotify|force quit|open the force quit menu",
     ("close app", "Notes"): "close Notes|close the Notes app|close my Notes",
     ("quit", "zoom.us"): "quit Zoom",
     ("hide", "Spotify"): "hide Spotify|hide the Spotify window",
@@ -332,7 +332,7 @@ VIDEO_PAGES = {  # (the page, what's said): what it means there
     ("netflix.com/watch/1", "next episode|play the next episode|go to the next episode"): ("press", ("next episode", "button")),
     ("nytimes.com/a", "next video|swipe up|start over|next episode"): None,
 }
-NOT_MORE = """what's on my list
+NOT_MORE = """what's on the list
 show me the answer
 give me the answer to number five
 show me your answer to that question

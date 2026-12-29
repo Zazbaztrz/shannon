@@ -11,15 +11,17 @@ import threading
 import time
 
 import asking
+import choices
 import commands
 import ears
 import hud
+import lessons
 import mac
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
 ON = KEPT.get("ON") or threading.Event()  # set while it's going on
 LEFT = KEPT.get("LEFT", {})  # the start of a sentence you paused in
-LATELY = KEPT.get("LATELY", {"useful": 0.0})  # when something was last meant for her
+LATELY = KEPT.get("LATELY", {"useful": 0.0})  # when something was last meant for her, and when she last did something
 WISH = KEPT.get("WISH", [])  # where the recorder looks for what to do next
 KNOWN = {}  # how long to wait after the words on the screen
 SR = 16_000
@@ -197,6 +199,8 @@ def sentence(text, held=False):
         return "claude", text
     if re.match(rf"{NAMED}shannon\b", said, re.I):
         return "do", text
+    if choices.hinted(said) or lessons.OBJECTS.match(said) and time.time() - LATELY.get("did", 0) < 12:
+        return "do", said  # "two", after "Not it?", and "no", right after she did something
     ways, changed = [said], CHANGED.sub("", said)
     if start:
         alone = changed != said or not JOINED.search(start) and commands.how_sure(said) == 2 and commands.sort_of(said) == "set"

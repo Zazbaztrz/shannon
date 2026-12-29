@@ -225,6 +225,9 @@ def of_yours(text, page):
     return None
 
 
+NEXT = ("next page", "next", "next \u2192", "next \u00bb", "next \u203a", "older posts", "older", "\u203a", "\u00bb", "go to next page")
+
+
 def anywhere(text, page):
     several = SEVERAL.fullmatch(text)
     if several and (several["k"] or not re.search(r"\bpull up|show me\b", text, re.I) or re.search(r"\btabs?\b", text, re.I)):
@@ -244,6 +247,15 @@ def anywhere(text, page):
             return "url", there
         if number and number > 1:
             return "click", (str(number), 0, "")
+        if not back and not found.get("w2") and page.startswith("http"):
+            return "press any", (*NEXT, "<next tab>")
+    if full(r"(?:turn|flip) (?:the |to the next )?page|(?:go )?(?:on )?to the page after(?: this)?", text):
+        return "press any", (*NEXT, "<down>")
+    if full(r"(?:(?:show|give|get|let me see|see|load|pull up)(?: me)? )?(?:some )?more(?: (?:results?|of (?:them|these|those)|articles|stories|posts|items|products|listings|comments|reviews|jobs))?(?: please)?|(?:click|press|hit)(?: on)? (?:show|load|see|view) more", text) and re.match(r"show|load|see|click|press|hit|give|get|let|pull", text, re.I):
+        return "press any", (*(("load more", "show more") if re.search(r"\bload\b", text, re.I) else ("show more", "load more")), "see more", "view more", "more results", "show more results", "load more results", "read more", "<down>")
+    after = full(rf"(?:{GO} )?(?:the )?next (?P<w>article|story|post|chapter|lesson)(?: please)?", text)
+    if after:
+        return "press any", (f"next {after['w'].lower()}", "next post" if after["w"].lower() in ("article", "story") else "continue", "next", "next \u2192", "<down>")
     if full(rf"{GO} (?:the |this |that |their |its |this site's |the site's )?(?:site's |website's )?(?:home ?page|main page|front page|landing page|homepage)(?: (?:of|on|for) (?:this|the|that) (?:site|website|page))?|(?:click|press|hit)(?: on)? (?:the )?(?:site )?logo", text):
         parts = urlsplit(page)
         return "url", f"{parts.scheme}://{parts.netloc}/"
@@ -333,7 +345,7 @@ def asked(text, front):
 # ---------------------------------------------------------------- doing it
 
 def press_any(names):
-    """The first of these that's really on the page. "<escape>" is what's left when there's no button for it."""
+    """The first of these that's really on the page. "<escape>", "<down>" and "<next tab>" are what's left when there's no button for it."""
     import mac
     import screen
 
@@ -342,6 +354,12 @@ def press_any(names):
             mac.press("escape")
             mac.tell("I pressed Escape.")
             return True
+        if name == "<down>":
+            return mac.scroll(("down", 1))
+        if name == "<next tab>":
+            import safari
+
+            return safari.switch_tab("next", [], None)
         pressed = screen.press((name, "button"), quiet=True)
         if pressed is not None:
             return pressed

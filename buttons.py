@@ -527,6 +527,11 @@ def tidy(name):
     return " ".join(links.tokens(re.sub(r"&", " and ", name)))
 
 
+def bare(name):
+    """Without the little words, so "merge all my windows" is Merge All Windows, and "pin this tab" is Pin Tab."""
+    return " ".join(word for word in tidy(name).split() if word not in ("the", "a", "an", "my", "this", "that", "these", "current", "to", "for", "me", "please"))
+
+
 NOTICED = {}  # {an app: (when, the names of its menu commands)}
 
 
@@ -536,20 +541,20 @@ def notice_menus(pid, name):
         start = time.time()
         found = menus(program(pid, name))
         if found and time.time() - start < 2.5:  # longer than that and it didn't get to the end
-            NOTICED[pid] = time.time(), {tidy(item.name) for item in found}
+            NOTICED[pid] = time.time(), {name for item in found for name in (tidy(item.name), bare(item.name))}
 
 
 def not_in_the_menus(pid, said):
     """True if Shannon has just read this app's menus and nothing in them has that name."""
     when, names = NOTICED.get(pid, (0, ()))
-    return time.time() - when < 300 and tidy(said) not in names
+    return time.time() - when < 300 and tidy(said) not in names and bare(said) not in names
 
 
 def pick_menu(found, said, menu="", exact=False):
     """The menu command you named. exact means every word has to match, for when you didn't say it was a menu."""
     wanted = tidy(said)
     pool = [item for item in found if not menu or tidy(menu) in tidy(item.menu).split() or tidy(menu) == tidy(item.menu)]
-    same = [item for item in pool if tidy(item.name) == wanted]
+    same = [item for item in pool if tidy(item.name) == wanted] or [item for item in pool if len(bare(said).split()) > 1 and bare(item.name) == bare(said)]
     if same or exact or not wanted:
         return same[0] if same and (len(same) == 1 or menu or not exact) else None
     ranked = sorted(((links.likeness(said, item.name), -place, item) for place, item in enumerate(pool)), key=lambda r: r[:2], reverse=True)

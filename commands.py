@@ -56,6 +56,7 @@ import sounds
 import spotify
 import terms
 import vocab
+import wording
 
 try:  # your private words, kept out of GitHub: same names as in vocab.py
     import my_words
@@ -382,7 +383,9 @@ def read_chart(text, guess=True):
         symbol = MISHEARD.get(" ".join(tokens)) or MISHEARD.get(norm(text)) or spelled_out(tokens)
         symbol = symbol and to_future(symbol, everything)
         if not symbol and tokens and len(tokens) <= 4:
-            name = sounds_like(" ".join(tokens))
+            name, just_like = sounds_like(" ".join(tokens)), by_sound(" ".join(tokens), sure=0.97)
+            if just_like and just_like[0] and not (name and sounds.sounds(name) == sounds.sounds(" ".join(tokens))):  # "Kamiko" sounds just like Cameco, and only a bit like Kimco
+                return [to_future(just_like[0], everything)], frame and interval(frame), []
             symbol = name and to_future(SYMBOLS[name], everything)
             if not symbol and len(" ".join(tokens)) >= 4:  # nothing close in spelling, so go by sound
                 tail = re.search(r"([A-Z][\w'&.\-]*(?: [\w'&.\-]+)*)[\s.,!?]*$", text)
@@ -1574,11 +1577,18 @@ def only_cancelling(text):
     return bool(SCRATCH.fullmatch(re.sub(r"^(?:no|oh|wait|actually|shannon)[\s,]+", "", text.strip(" .!?,").replace("’", "'"), flags=re.I)))
 
 
+THE_MESSAGE = re.compile(r"(?:^|[\s,])(?:(?:text|message|tell|answer)(?: back)?(?: my)? [\w']+|(?:saying|says|say)(?: that)?|reply)$", re.I)  # "text Katie", and all that's left to send her is "thanks"
+
+
 def tidy(text):
     previous = None
     while previous != text:
         previous = text
-        text = TRAILING.sub("", text.strip().rstrip(" .!?,;:-")).strip(" ,")
+        text = text.strip().rstrip(" .!?,;:-")
+        shorter = TRAILING.sub("", text)
+        if shorter != text and re.search(r"\s(?:thanks|thank you)$", text, re.I) and THE_MESSAGE.search(shorter):
+            return text.strip(" ,")
+        text = shorter.strip(" ,")
     return text
 
 
@@ -2052,6 +2062,7 @@ def do_on_mac(text, by_name):
     playing = put_on(text)
     if playing:
         return playing
+    text = re.sub(rf"(?<=\w) (?:(?:for|on|expiring(?: on| in)?) )?(?:(?:the|this|next) )?(?:{outings.DATE.pattern}|week|month|expiration|expiry)(?:'s expiration| expiration| expiry)?$", "", text, flags=re.I) if re.search(r"\bchain\b", text, re.I) else text  # "for Friday"
     chain = re.match(rf"^(?:{PULL.pattern[1:]}|(?:show|get|find|give|open|check)(?: me)?\s+)?(?:(?:the|an?)\s+)?(?:(?:(?:0|zero|o) ?d\.?t\.?e\.?s? |weekly |monthly |leaps? )?options? chain (?:for|on|of)\s+(?P<a>.+)|(?P<b>.+?)(?:'s)? (?:(?:0|zero|o) ?d\.?t\.?e\.?s? |weekly |monthly |leaps? )?(?:options? )?chain|(?:0|zero|o) ?d\.?t\.?e\.?s? (?:options? )?(?:for|on|in)\s+(?P<a2>.+))$", text, re.I)
     if chain:
         symbols, _, extra = read_chart(chain["a"] or chain["b"] or chain["a2"], guess=False)
@@ -2158,9 +2169,10 @@ def understood(text, by_name=False, least=None):
         return "app", app
     WORKING_IT_OUT = True
     try:
-        return one(controls.with_details(found[0], text).replace("appname", app or ""))
+        done = one(controls.with_details(found[0], text).replace("appname", app or ""))
     finally:
         WORKING_IT_OUT = False
+    return None if done == ("desktop", None) and re.match(r"(?:move|put|save|copy|drag|send|drop|download)\b", own_words(text), re.I) else done  # "move this to my desktop" is about a file
 
 
 WORKING_IT_OUT = False
@@ -2293,6 +2305,7 @@ def several(text):
     said = [re.sub(r"^(?:(?:also|then|both)\s+)+", "", name.strip(), flags=re.I) for name in re.split(r"\s*,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and then|and also|and|then|plus|&)\s+", match["names"], flags=re.I)]
     names = [re.sub(rf"^{OPENING}\s+", "", name, flags=re.I) for name in said]
     verbs = {name for name, before in zip(names, said) if name != before}  # the ones with an "open" or a "go to" of their own
+    switched = {name for name, before in zip(names, said) if re.match(r"(?:switch|change|flip|swap)\b", before, re.I)}
     if len(names) > 1 and not verbs and re.search(r"(?<!['’]s) (?:stocks?|shares|charts?|graphs?)$", names[-1], re.I) and not re.match(r"(?:the|my|an?)\b", names[-1], re.I) and not any(a_page(name) for name in names[:-1]):
         return None  # "Nike and Adidas stock" is two charts
     found, at, app_first, charting = [], 0, bool(re.match(r"(?:open|launch|start|fire|boot|load|get|set)", text.lower())), False
@@ -2304,6 +2317,8 @@ def several(text):
         a_chart = re.match(r"(?:(?:an?|the|my) )?(?:chart|graph)s? (?:of|for) |.+ (?:chart|graph)$", name, re.I)
         charting = name not in verbs and (charting or bool(a_chart))
         on_there = ("url", CHART_PAGE) in found and simple_name(name) not in SITES  # Tesla, in "open TradingView and Tesla". Amazon is somewhere else to go
+        if found and norm(name) in SYMBOLS:  # "pull up Nvidia and then Tesla", "go to TradingView and switch to Apple"
+            on_there = on_there or name not in verbs and all(str(step[1]).startswith(CHART_PAGE + "?") for step in found) or name in switched and str(found[-1][1]).startswith(CHART_PAGE)
         symbol = (charting or on_there) and not a_chart and not re.match(r"(?:an?|the|my) ", name, re.I) and not a_page(name) and one_market(name)  # and in "a chart of Nvidia and Tesla"
         one_of_them = symbol and ("url", chart_url(symbol, None)) or pair or opens(names[at], app_first) or len(names) > 1 and chart_by_name(names[at])
         if not one_of_them and (found or names[at].lower() == "my charts") and re.match(r"my \w", names[at], re.I):  # "...and my sales dashboard"
@@ -2379,6 +2394,15 @@ def something_of_yours(part):
     return ("open mine", part) if CAN_SWITCH and re.search(r"\bmy\b", part, re.I) and maybe_open(part) else None
 
 
+ONE_MORE_CHART = re.compile(r"(?:(?:then|also|now|next|and) )*(?P<to>(?:switch|change|flip|swap|move)(?: it| that| this| over)* to )?(?:the )?(?P<n>\S+(?: \S+){0,3})", re.I)
+
+
+def after_a_chart(said, page):
+    """"Pull up Nvidia and then Tesla", "go to TradingView and switch to Apple": right after a chart, a name is a chart too, and not its website."""
+    match = ONE_MORE_CHART.fullmatch(said.strip(" ,.?!")) if str(page).startswith(CHART_PAGE) else None
+    return f"pull up a chart of {match['n']}" if match and norm(match["n"]) in SYMBOLS and (match["to"] or "symbol=" in page) else said
+
+
 def steps(text):
     """"Go to YouTube, search MrBeast and play the first video" -> each step in order. None if any part isn't for Shannon."""
     if not 4 <= len(text.split()) <= 45 or NEW_LAST.match(text) and not re.search(r"\b(?:and|then) (?:open|start|make|give me|get me|pull up|create)(?: up)? (?:a |an |another )?(?:new |blank |fresh |empty )*(?:tab|(?<=new )one)$", text, re.I) or searching_maps(text) or USE_SPOTIFY.match(text) or re.match(r"compare\b", tidy(POLITE.sub("", own_words(text))), re.I) and one(text) or re.search(r"\b(?:side by side|next to each other|in split screen)\W*$", text, re.I) and one(text):
@@ -2388,6 +2412,8 @@ def steps(text):
         text = f"{also['a']} and {also['b']}"
     if CAN_CONTROL and pointing.parse(tidy(POLITE.sub("", text))):
         return None  # "go to YouTube and look this up" is one search
+    if CAN_CONTROL and not REWORDED and wording.first(text):
+        return None  # "open settings and go to Bluetooth" is one place
     alert = CAN_CONTROL and price_watch.parse(tidy(POLITE.sub("", text)))
     if alert and alert[0] == "price watch" and len(alert[1]) > 4:
         return None  # "when MNQ hits 22,000, turn it up and open TradingView" is all for then
@@ -2453,6 +2479,11 @@ def steps(text):
                 if chain[-1][0] in ("read", "browser", "screenshot") and controls.FRONT["page"].startswith("http") and re.fullmatch(r"(?:close|exit|get rid of) (?:it|this|that|the (?:tab|page)|this (?:tab|page))", right, re.I):
                     return chain + [("close", ("", 1, "current"))]  # "read me this article and then close it"
                 there = next((step for step in reversed(chain) if step[0] in ("app", "url", "urls", "tab", "folder", "file", "open mine", "last app", "claude", "new chat")), None)
+                one_more = after_a_chart(right, chain[-1][1]) if chain[-1][0] == "url" else right
+                if one_more != right and one(one_more):
+                    second = one(one_more)
+                    remember(second)
+                    return [*chain[:-1], second] if chain[-1][1] == CHART_PAGE else chain + [second]
                 in_there = CAN_CONTROL and there and apps.after(there)
                 MOVED_ON[:] = [there] if there else []
                 try:
@@ -2531,6 +2562,8 @@ def steps(text):
             step = "click", (step[1][1][0], 0, "")  # "go to CNBC and pull up the markets page" is a link there, not another tab
         if step[0] == "type" and tidy_chain and tidy_chain[-1] == ("app", "Notes"):  # typing in Notes is a new note
             tidy_chain[-1] = ("note", step[1])
+        elif step[0] == "url" and tidy_chain and tidy_chain[-1][0] == "url" and all(str(page).startswith(CHART_PAGE + "?") for page in (step[1], tidy_chain[-1][1])) and len({parse_qs(page.partition("?")[2]).get("symbol", [""])[0] for page in (step[1], tidy_chain[-1][1])}) == 1:
+            tidy_chain[-1] = step  # "pull up Nvidia and then switch to the hourly" is one chart
         elif step[0] == "url" and tidy_chain and tidy_chain[-1] == ("browser", "new tab"):  # one new tab, not two
             tidy_chain[-1] = ("urls", [step[1]])
         elif step[0] == "url" and tidy_chain and tidy_chain[-1][0] in PAGES and urlparse(tidy_chain[-1][1] if tidy_chain[-1][0] == "url" else tidy_chain[-1][1][-1]).netloc == urlparse(step[1]).netloc:  # two from one site: side by side in their own tabs
@@ -2543,12 +2576,16 @@ def steps(text):
 EXACT_TAB = False  # True when you said "in that tab", so voice.py uses it whatever it's showing
 
 
+SEARCHED_AT = {}  # {the site's address: what it's called}, for the ones she knows how to search
+for its_name, its_search in SITE_SEARCH.items():
+    if "site%3A" not in its_search:
+        SEARCHED_AT.setdefault(urlparse(its_search).netloc.lower().replace("www.", ""), its_name)
+
+
 def site_in_front():
     """The site you're looking at, if Shannon knows how to search it: "youtube"."""
     home = urlparse(controls.FRONT["page"]).netloc.lower().replace("www.", "")
-    if not home or home.endswith("google.com") or "tradingview" in home:
-        return None
-    return next((name for name, base in SITE_SEARCH.items() if urlparse(base).netloc.lower().replace("www.", "") == home and "site%3A" not in base), None)
+    return None if not home or home.endswith("google.com") or "tradingview" in home else SEARCHED_AT.get(home)
 
 
 def notice():
@@ -3227,6 +3264,20 @@ def chart_phrases():
     return CHART_PHRASES[key]
 
 
+def charts_like(text, most=4):
+    """Your usual charts that sound like the one named here, for when it wasn't that one: [(how far off, the sentence with the other one in it)]."""
+    done = would_do(text)
+    page = str(done[1]) if done and done[0] == "url" else ""
+    symbol = parse_qs(page.partition("?")[2]).get("symbol", [""])[0] if page.startswith(CHART_PAGE + "?") else ""
+    words = text.split()
+    spot = symbol and next(((i, i + size) for size in range(1, min(5, len(words)) + 1) for i in range(len(words) - size + 1) if one_market(" ".join(words[i : i + size]).strip(" .,?!")) == symbol), None)
+    if not spot:
+        return []
+    heard = " ".join(words[slice(*spot)]).strip(" .,?!")
+    near = sorted((apart_by_ear(heard, name, 0.5), name) for its, name in lessons.favorites().items() if its != symbol)
+    return [(away, " ".join([*words[: spot[0]], name, *words[spot[1] :]])) for away, name in near[:most] if away <= 0.45]
+
+
 def ways_heard(guesses):
     """The ways of asking that these guesses start like: "Switch it to {}" for "switch it to item 1". At most two."""
     found = {}
@@ -3538,16 +3589,17 @@ def sites_aloud():
     return SITE_SOUNDS
 
 
-def near_sites(guesses, choice, most=14):
-    """Sites that sound like what came after "open" or "go to": [(how far off, "Open redfin", its address)]. ears.py asks the recording which it was. [] when that's something Shannon knows already."""
+def near_sites(guesses, choice, most=14, known=False):
+    """Sites that sound like what came after "open" or "go to": [(how far off, "Open redfin", its address)]. ears.py asks the recording which it was. [] when that's something Shannon knows already, unless
+    known says that one was wrong: then it's what else it could have been."""
     said = GOES_THERE.match(choice)
     if not said or not CAN_CONTROL or controls.CLAUDE_APP.search(controls.FRONT["app"]) or len(said["x"].split()) > 5:
         return []
     done = would_do(choice)
-    known = re.sub(r"^(?:the|my) ", "", said["x"], flags=re.I)
-    if done and done[0] not in ("url", "part", "app") or done == ("url", "") or done and JUST_A_CHART.fullmatch(choice):
+    its_name = re.sub(r"^(?:the|my) ", "", said["x"], flags=re.I)
+    if done and done[0] not in ("url", "part", "app") or done == ("url", "") or done and JUST_A_CHART.fullmatch(choice) and not known:
         return []
-    if any(simple_name(name) in SITES or norm(name) in SITES or norm(name) in APPS or shopping.KNOWN.get(shopping.squeeze(name)) or terms.plain(name) in terms.SITES_NAMED or app_named(name) for name in (said["x"], known)):
+    if not known and any(simple_name(name) in SITES or norm(name) in SITES or norm(name) in APPS or shopping.KNOWN.get(shopping.squeeze(name)) or terms.plain(name) in terms.SITES_NAMED or app_named(name) for name in (said["x"], its_name)):
         return []  # it's written just like one she knows, so that's the one
     best = {}
     for words in dict.fromkeys(match["x"] for match in map(GOES_THERE.match, [choice, *guesses]) if match):
@@ -3974,7 +4026,7 @@ def company_fact(text):
 
 def one(text):
     """A single command. Working one out takes a few milliseconds, and a long sentence asks about the same words many times, so the answers are kept until the next sentence."""
-    now = (text, bool(MOVED_ON), EXACT_TAB, WORKING_IT_OUT, CLEARLY, HOW["quickly"], controls.FRONT["app"], controls.FRONT["page"], len(OPENED), OPENED[-1][1] if OPENED else "", LAST.get("symbol"), LAST.get("frame"), str(DID[-1][1]) if DID else "")
+    now = (text, bool(REWORDED), bool(MOVED_ON), EXACT_TAB, WORKING_IT_OUT, CLEARLY, HOW["quickly"], controls.FRONT["app"], controls.FRONT["page"], len(OPENED), OPENED[-1][1] if OPENED else "", LAST.get("symbol"), LAST.get("frame"), str(DID[-1][1]) if DID else "")
     if now not in WORKED_OUT:
         before = dict(HOW)
         WORKED_OUT[now] = work_out(text), {key: value for key, value in HOW.items() if before.get(key) != value}
@@ -3996,6 +4048,9 @@ def work_out(text):
     fact = CAN_CONTROL and (not in_claude and company_fact(text) or compared(own_words(text), in_claude))
     if fact:
         return fact
+    found = put_plainly(text, wording.first)
+    if found:
+        return found
     action = in_new_tab(text) or read_command(text)
     if CAN_CONTROL and action and action[0] == "url" and str(action[1]).startswith("https://www.google.com/search?q=") and "&" not in action[1]:
         said = re.sub(r"^(?:(?:wait|actually|right|so|no|oh|well|okay|ok|hold on|like|maybe|first|for now|yeah|now|then|and|also|just)[\s,]+)+", "", own_words(text), flags=re.I)
@@ -4028,7 +4083,22 @@ def work_out(text):
         action = "click", (*(*action[1], 0)[:4], "new tab")
     if in_claude and action and action[0] == "url" and FOR_NOTHING.search(str(action[1])):
         return None  # "search for something else" is Claude's to do
-    return action
+    return action or put_plainly(text, wording.instead)
+
+
+REWORDED = []  # not empty while working out a plainer way of saying the same thing
+
+
+def put_plainly(text, way):
+    """What it comes to in plainer words, or None: "map out a route to Savannah" is directions to Savannah."""
+    if not CAN_CONTROL or REWORDED:
+        return None
+    REWORDED.append(text)
+    try:
+        better = way(text)
+        return better[1] if isinstance(better, tuple) else one(better) if better else None
+    finally:
+        REWORDED.clear()
 
 
 def remember(action):

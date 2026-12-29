@@ -535,6 +535,35 @@ model = OnTheChip([(-0.1, "Skip ad.")])
 check("a head start made on the chip isn't used on the processor", ears.hear(model, speech, commands.how_sure, ears.Begun(model, speech)) == "Next tab.")
 ears.on_the_processor = usual
 ears.SPARE.clear()
+# everything the last phrase could have been, for when she got it wrong
+ears.HEARD.clear()
+text, _ = hears([(-0.3, "Hide the sap."), (-0.5, "Hide this app."), (-0.9, "Hide the sack.")])
+others = [words for _, words in ears.what_else(text)]
+check("the other guesses are kept, likeliest first", others[0] == "Hide the sap." and "Hide this app." in others and "Hide the sack." in others, others)
+hears([(-0.1, "No.")])
+check("and they're still there after you say no", [words for _, words in ears.what_else(text)] == others, ears.what_else(text))
+check("nothing for something she never heard", ears.what_else("Open the pod bay doors") == [], ears.what_else("Open the pod bay doors"))
+for number in range(6):
+    hears([(-0.1, f"Scroll down {number}.")])
+check("and only the last few are kept", len(ears.HEARD) <= 4 and ears.what_else(text) == [], len(ears.HEARD))
+quick.EAR, usual_hear = "here", quick.hear
+quick.hear = lambda audio, expecting=False: quick.Heard("Next tab.", -0.01)
+text, model = hears([(-0.2, "Next tab."), (-0.6, "Mix tab.")])
+check("the quick ear alone", text == "Next tab." and not model.passes, (text, model.passes))
+others = [words for _, words in ears.what_else(text)]
+check("asked what else it could have been, the careful one has a listen too", "plain" in model.passes and "Mix tab." in others and others[0] == "Next tab.", (others, model.passes))
+passes = len(model.passes)
+model.fits.update({"Next tab": -3.0, "Next cab": -9.0, "New tab": -5.0}) if model.fits is not None else None
+check("but only once", ears.what_else(text) and len(model.passes) == passes, model.passes)
+quick.EAR, quick.hear = None, usual_hear
+text, model = hears([(-0.3, "Open nerd bullet.")], fits={"Open nerd bullet": -4.0, "Open nerdwallet": -5.0, "Open netflix": -15.0})
+usual_alone, ears.by_itself = ears.by_itself, lambda model, words, texts: [0.0] * len(texts)
+got = ears.how_well(text, ["Open nerdwallet", "Open netflix", "Open nerd bullet"])
+check("how well other names fit what you said", len(got) == 3 and got[2] > got[0] > got[1], got)
+check("nothing to go by for something she never heard", ears.how_well("Open the pod bay doors", ["Open nerdwallet"]) == [], ears.how_well("Open the pod bay doors", ["Open nerdwallet"]))
+ears.by_itself = usual_alone
+ears.HEARD.clear()
+
 model = Model([(-0.1, "x")])
 del Model.get_prompt
 check("another version of the speech library", ears.hear(model, speech, commands.how_sure) == "the long way round", model.passes)

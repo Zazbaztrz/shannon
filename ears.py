@@ -21,6 +21,7 @@ import os
 import re
 import threading
 import time
+from collections import deque
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -41,6 +42,7 @@ SITE_SOUND = 20  # how much to go by how a site's name sounds, next to how well 
 COMMON, SOUND, YOURS = 0.7, 60, 6  # telling charts apart: how much to discount a common phrase, how much to go by how it sounds, and how much to lean towards the ones you use. Measured on 540 recordings
 QUIET = 0.16  # a pause this long, in seconds, is worth starting on
 CLEARLY = True  # whether the last phrase was heard clearly
+SHAKY = False  # True when the two ears heard different words and neither was sure: 4 in 10 of those are wrong
 PLAIN = True  # the same, for deciding whether to ask you again: False when neither ear could make it out
 TOOK = {}  # how long each part took last time, for the checkup
 ON = KEPT.get("ON", "the processor")  # what the speech model runs on
@@ -48,8 +50,10 @@ SPARE = KEPT.get("SPARE", [])  # the processor's copy of it, if the graphics chi
 CAREFULLY = threading.Lock()  # Whisper does one thing at a time
 SURE = {"set": -0.7, "chart": -0.7, "words": -0.2, "claude": -0.25}  # how sure the quick ear has to be of its least sure word to be believed alone, by what you asked for
 FAIRLY = -1.2  # sure enough to be taken over Whisper when its words mean something to Shannon and Whisper's don't
+UNSURE = -0.3  # Whisper's score for what it heard, and under this it's worth saying what else it could have been
 LEAN = 0.12  # the quick ear is right more often, so its words get a head start over Whisper's own
 ASKED = ["small.en", 4]
+HEARD = KEPT.get("HEARD") or deque(maxlen=4)  # the last few phrases: their sound, and everything they could have been. Only in memory, and only until you've said a few more
 
 
 def load(name, cores):
@@ -299,7 +303,52 @@ def believed(first, text, how_sure):
 
 def hear(model, audio, how_sure=None, begun=None):
     """What you said. how_sure(text, clearly) is 2 when Shannon knows what to do with it, 1 when it's a guess, and 0 when it's for Claude."""
-    global CLEARLY, ON, PLAIN
+    HEARD.append({"model": model, "audio": audio, "how_sure": how_sure, "said": "", "first": None, "guesses": [], "whole": True})
+    text = HEARD[-1]["said"] = listen_to(model, audio, how_sure, begun)
+    return text
+
+
+def what_else(said):
+    """Everything a phrase from just now could have been, likeliest first: [(score, words)]. When the quick ear answered alone, the careful one has a listen now. [] for something she didn't hear lately."""
+    one = next((each for each in reversed(HEARD) if each["said"] == said), None)
+    if not one:
+        return []
+    if not one["whole"]:
+        now = CLEARLY, PLAIN, dict(TOOK)
+        try:
+            model = SPARE[0] if SPARE else one["model"]
+            hear_short(model, one["audio"], one["how_sure"], Begun(model, one["audio"], first=one["first"], later=True), one)
+        except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):  # another version of the speech library
+            pass
+        one["whole"] = True
+        put_back(*now)
+    return list(one["guesses"])
+
+
+def how_well(said, phrases):
+    """How well each of these fits the recording of something you said just now, with common phrases discounted. [] when the recording is gone."""
+    one = next((each for each in reversed(HEARD) if each["said"] == said), None)
+    if not one or not phrases:
+        return []
+    if not one.get("sound"):
+        what_else(said)
+    try:
+        model, encoded, length, words = one["sound"]
+        return [score - COMMON * usual for score, usual in zip(fit(model, encoded, length, words, phrases), by_itself(model, words, phrases))]
+    except (ImportError, AttributeError, KeyError, RuntimeError, TypeError, ValueError):  # another version of the speech library
+        return []
+
+
+def put_back(clearly, plain, took):
+    global CLEARLY, PLAIN
+    CLEARLY, PLAIN = clearly, plain
+    TOOK.clear()
+    TOOK.update(took)
+
+
+def listen_to(model, audio, how_sure, begun):
+    global CLEARLY, ON, PLAIN, SHAKY
+    SHAKY = False
     CLEARLY = PLAIN = True
     if len(audio) < SAMPLE_RATE * MIN_SECONDS:
         return ""
@@ -314,6 +363,7 @@ def hear(model, audio, how_sure=None, begun=None):
         if enough:
             begun.drop()
             TOOK.update(listening=0.0, names=0.0, checks=0.0, deciding=0.0, alone=True)
+            HEARD[-1].update(first=begun.first, guesses=[(0.0, re.sub(r"^[.\s]+", "", text))], whole=False)
             return re.sub(r"^[.\s]+", "", text)
         TOOK.update(alone=False)
         if begun.over:  # it looked good enough a moment ago, and it isn't
@@ -420,8 +470,9 @@ def get_names_ready(model, most=8):
     return True
 
 
-def hear_short(model, audio, how_sure, begun=None):
-    global CLEARLY, PLAIN
+def hear_short(model, audio, how_sure, begun=None, kept=None):
+    """kept: what's known about this phrase so far, when it's one from before."""
+    global CLEARLY, PLAIN, SHAKY
     start = time.time()
     early, begun = bool(begun) and (begun.ahead or begun.first is None), begun or Begun(model, audio)
     begun.listen()
@@ -527,6 +578,7 @@ def hear_short(model, audio, how_sure, begun=None):
 
     guesses = list(begun.guesses)
     PLAIN = heard_plainly(guesses, begun.first)
+    SHAKY = bool(begun.first and guesses) and guesses[0][0] < UNSURE and commands.norm(begun.first.text) != commands.norm(guesses[0][1])
     guesses += from_the_quick_one(guesses)
     sure, choice, CLEARLY = choose(guesses)
     asked = time.time()
@@ -560,6 +612,11 @@ def hear_short(model, audio, how_sure, begun=None):
         elif begun.first.least >= -0.5 and not how_sure(choice, True) and not how_sure(own, True) and not stuck(own):  # words for Claude, and the quick one spells those better
             choice = own
     TOOK.update(deciding=time.time() - start - TOOK["listening"], checks=time.time() - asked)
+    if HEARD:
+        best = {}
+        for score, words_ in [*(kept["guesses"] if kept else []), *guesses]:
+            best[words_] = max(score, best.get(words_, -99.0))
+        (kept or HEARD[-1]).update(sound=(model, encoded, len(voice), words), guesses=sorted(((score, words_) for words_, score in best.items() if words_.strip(" .?!,") and not stuck(words_)), key=lambda guess: -guess[0]))
     if stuck(choice):
         if hasattr(model, "transcribe"):
             return hear_long(model, audio)

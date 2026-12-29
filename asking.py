@@ -11,6 +11,7 @@ import re
 import time
 from pathlib import Path
 
+import choices
 import commands
 import controls
 import following
@@ -75,6 +76,13 @@ def put(ask, about, kind, finish="", offer=""):
     NOW.clear()
     NOW.update(ask=ask, about=about, kind=kind, finish=finish, offer=offer, until=time.time() + PATIENCE)
     return ask
+
+
+def which(options, about, first=""):
+    """Asks which of these it was, with a number in front of each."""
+    question = put(choices.question(options, first), about, "which")
+    NOW["options"] = options
+    return question
 
 
 def said_plainly(text):
@@ -172,6 +180,12 @@ def answer(text):
     if SEND_IT.fullmatch(said):
         NOW.clear()
         return "claude", was["about"]
+    if kind == "which":
+        picked = choices.pick(said, was["options"])
+        NOW.clear()
+        if picked:
+            return "do", picked
+        return ("ask", put("Okay, say it another way.", was["about"], "again")) if choices.NONE.fullmatch(said) or NO.fullmatch(said) else None
     fixed = I_SAID.fullmatch(said) or NO_BUT.fullmatch(said)
     if kind == "meant" and YES.fullmatch(said):
         NOW.clear()

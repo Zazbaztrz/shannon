@@ -109,6 +109,7 @@ def in_points(match, root):
 def futures(text, here=""):
     """here: the contract on the chart in front of you, for "how much is 20 points" with nothing named."""
     text = re.sub(r"[?!]", " ", text)
+    text = re.sub(r"\bone (?=(?:point|tick|handle) (?:on|in|of|worth|for)\b)", "a ", text, flags=re.I)
     if not CONTRACT.search(text):
         if here not in CONTRACTS or not re.search(r"\b(?:points?|ticks?|handles?)\b", text, re.I) or re.search(r"\b(?:basis|percentage) points?\b|\$[A-Z]|\b(?:shares?|stock)\b", text, re.I):
             return None
@@ -305,6 +306,27 @@ def shares(text):
     return None
 
 
+PER = r"(?:an?|per|each|every) (?:hour|day|week|month|year)|hourly|daily|weekly|monthly|yearly|annually|annual"
+HOURS = {"hour": 1, "day": 8, "week": 40, "month": 2080 / 12, "year": 2080}  # 40 hours a week, 52 weeks
+
+
+def period(words):
+    words = (words or "").lower()
+    return next((unit for unit, others in (("hour", "hour"), ("day", "day|daily"), ("week", "week"), ("month", "month"), ("year", "year|annual")) if re.search(others, words)), None)
+
+
+def wages(text):
+    """What pay comes to over another stretch of time: "if I make $22 an hour, how much is that a year"."""
+    match = full(rf"(?:(?:so |ok |okay )?(?:if (?:i|you|he|she|they|someone|we) (?:make|makes|made|get|gets|got|earn|earns|earned|get paid|gets paid|pay|paid)|(?:how much|what)(?:'s| is|'d| would)?|{ASK}) )?(?P<d>{N}) (?P<a>{PER})[\s,]+(?:(?:how much|what|then)(?:'s| is| would| does)?(?: (?:that|it|i))?(?: (?:be|come to|come out to|work out to|make|equal))?[\s,]*)?(?:in |over |for )?(?P<b>{PER})(?: (?:salary|pay|wage|rate|before taxes?))*", text)
+    if not match or not amount(match["d"]):
+        return None
+    have, want = period(match["a"]), period(match["b"])
+    if not have or not want or have == want:
+        return None
+    paid = amount(match["d"]) / HOURS[have] * HOURS[want]
+    return f"{money(paid)} {'an' if want == 'hour' else 'a'} {want}, at 40 hours a week."
+
+
 HOW_MANY = r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|another|some|more|half(?: of)?(?: (?:my|the|it))?|all(?: of)?(?: (?:my|the))?|a couple(?: of)?|me)"
 A_TRADE = [re.compile(ask, re.I) for ask in (  # these are said to a broker, not to Shannon
     rf"(?:buy|sell|short|long|go (?:long|short)(?: on)?|get (?:long|short)(?: on)?|add|cover|grab|scale (?:in|out)(?: of| to)?|dump)(?: {HOW_MANY})*(?: (?:contracts?|shares?|lots?|micros?|minis?|(?:[\d.,]+ )?(?:calls?|puts?)))?(?: (?:of|on|in|for|more))* (?:the |my )?(?P<n>[\w&.' -]{{1,30}}?)(?: (?:stock|shares?|contracts?|futures|calls?|puts?))?(?: (?:at (?:the )?(?:market|open|close|limit|[\d,.]+)|now|here|right (?:now|here)|market|limit|if .+|when .+|with .+|for me))*",
@@ -356,4 +378,4 @@ def answer(text, here=""):
     said = re.sub(r"(?<=\d),(?=\d{3}\b)", "", said)
     if not 2 <= len(said.split()) <= 40 or not re.search(r"\d|\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|tick|point|multiplier)\b", said, re.I):
         return None
-    return futures(said, here) or shares(said) or percents(said) or growth(said) or loans(said) or yields(said)
+    return futures(said, here) or shares(said) or wages(said) or percents(said) or growth(said) or loans(said) or yields(said)

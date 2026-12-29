@@ -18,6 +18,9 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 ## When it isn't sure
 - Stop too soon, like "open the", and it asks "Open what?". Just say the rest: "downloads folder"
 - If it sounded like something else, it asks "Did you mean next tab?". Say "yes" and it knows from then on. "No, I said previous tab" works too
+- Got you wrong? Say "no". It takes that back and lists up to three other things it could have been, with a number in front of each. Say "two", and it does that one and knows it next time
+- Saying the same thing twice does that too, when it's already done and still in front of you
+- When it goes ahead without being sure, "Not it?" shows for a few seconds with a number or two you can say. If it was right, just carry on
 - "Never mind" drops the question, and "send it" gives your words to Claude
 
 ## Go somewhere
@@ -27,7 +30,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - With a chart in front of you: "now MCL", "what about Tesla?", "make it the hourly", "the five", "back to the daily"
 - You don't need the ticker, or even the company: "a chart of whoever makes Ozempic", "what about Taco Bell?", "the January power buffer", "homebuilders"
 - Rates, futures and the economy: "a chart of the yield curve", "micro gold", "house prices", "jobless claims". Ratios too: "gold to silver", "Nvidia over AMD"
-- "Pull up pictures of dogs", "search Safari for buffer ETFs"
+- "Pull up pictures of dogs", "search Safari for buffer ETFs", "look up a good workout for my back", "find me a recipe for shrimp and grits", "find out when the next Clemson game is"
 - "Go to Target and look for lamps" ... then "what about Costco?", "in black", "under 50 dollars"
 - "Find me a flight to Denver on Friday", "I'm hungry for pizza", "book a table for four at a steakhouse in Savannah" opens the page, and the booking is yours to make
 - "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium"
@@ -46,7 +49,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - "Open the first three" opens each in a tab of its own, up to six at once. "Open the first two videos" works too
 - On Amazon and other stores: "go to my orders", "where's my package?", "read the reviews", "today's deals"
 - "Put on some Morgan Wallen", "find me a tee time at Bethpage", "go to YouTube for golf tips", "open two tabs, one for ESPN and one for CNBC"
-- "Go to my charts", "put on some lofi", "turn on CNBC", "log into Schwab" (your password stays yours to type)
+- "Go to my charts", "put on some lofi", "put on something relaxing", "turn on CNBC", "log into Schwab" (your password stays yours to type)
 
 ## Stocks and charts
 - "What's the price?", "how's it doing?", "is it up or down?" reads it off the chart in front of you, out loud. "What's IonQ at?" does the same when its chart is open in any tab, and opens it when it isn't
@@ -101,7 +104,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Find the tab with the practice test", "which tab has my email", "where's my IonQ tab"
 - "Go back to my practice test", "open that article about Nvidia I was reading": if you have it open, that's where you go. If you don't, it's a question for Claude
 - "Go to the scores", "open the markets page", "pull up the leaderboard": a part of the site you're on
-- "Next page", "page three" (of search results), "go to the home page", "save this for later", "translate this page"
+- "Next page", "page three" (of search results), "load more", "next article", "go to the home page", "save this for later", "translate this page"
 - "Accept the cookies", "reject the cookies", "get rid of this pop-up"
 - "Scroll down", "scroll to the bottom", "scroll to the reviews"
 - "Scroll slowly" keeps going by itself while you read. Tap the key or move the mouse to stop
@@ -141,6 +144,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 ## Apps, windows and files
 - "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop"
 - "Make this full screen", "minimize it", "bring it back", "hide everything", "bring everything back", "show my desktop", "switch apps", "quit Spotify", "quit this app"
+- "Split the screen" takes the app you were in before. "Center this window", "put YouTube on the left and TradingView on the right", "put this tab in its own window", "hide everything else", "restart Spotify"
 - "Lock my screen", "put my computer to sleep", "dark mode", "do not disturb", "turn the brightness down", "set the brightness to 50 percent"
 - "Keep my Mac awake", "don't let my computer sleep for 3 hours", "keep it awake until 8 AM", then "let it sleep". The lid has to stay open
 - "Take a screenshot", "screenshot this and copy it", "copy my last screenshot", "open my last screenshot", "make a folder called Taxes"
@@ -150,7 +154,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 - In Gmail: "show me my unread emails", "go to my sent mail", "reply to this", "archive this", "mark this as unread", "next email", "back to my inbox". Deleting and sending are yours
 - "Find the email from Keith about the audit" (searches Gmail), "record my screen", "paste without formatting", "open Gmail and Google Calendar side by side", "make a Google Doc called meeting notes"
 - "Open my resume", "pull up my Series 65 notes", "find the grocery list in my notes", "show me the pictures from last night", "do I have any texts?"
-- "What's my volume?", "am I in dark mode?", "how long has my computer been on?", "are there any updates for my Mac?"
+- "What's my volume?", "am I in dark mode?", "how long has my computer been on?", "are there any updates for my Mac?", "is low power mode on?", "how hot is my computer?"
 - "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "run a speed test"
 
 ## In the app you're in
@@ -181,12 +185,13 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 
 ## Remember things
 - "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)
+- "I gotta call the landlord, remind me at six" and "don't let me forget to pay rent" work too
 - "Set a reminder for 12:25 PM" is enough on its own. Then say what it's for: "to call Katie", or "it's for lunch"
 - "Remind me 5 minutes before the close to check my position", "set a timer for the close", "let me know when the market opens"
 - "Wake me up at 6:30 tomorrow", "set an alarm for 6 and another for 6:30", "remind me to call mom at 5 and email Keith at 6"
 - "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer", "set a timer for 5 minutes and another for 10", "start a pomodoro", "snooze"
 - "Take a note that the audit is due Friday", "new note", "make a note called golf and write down keep your head still". "Save this to my notes" keeps what you have selected, with the page it came from
-- "Make a list called road trip", "add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk". These are lists in Reminders, so they're on your phone too
+- "Make a list called road trip", "add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk", or just "add milk to my list". These are lists in Reminders, so they're on your phone too
 - "Put lunch with Katie on my calendar tomorrow at noon", "schedule a 30 minute call with Keith Thursday at 2" fill in Google Calendar's form. You press Save
 - "Email Katie" starts a new Gmail message to them, with the address from your Contacts. "Write an email to Katie about Friday" is for Claude
 - "Text Katie I'm running late", or "tell Katie I'm on my way", gets the text ready in Messages. You press Return to send it. "Text mom" opens the conversation
@@ -195,8 +200,9 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 ## Quick answers
 - "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?"
 - Futures: "how much is 20 points on MNQ?", "what's a tick worth on ES?", "what's my risk on 3 MNQ with a 15 point stop?", "how many can I trade risking 200 dollars with a 20 point stop?" (say which contract), "if I buy 2 MNQ at 21,500 and sell at 21,550". It's only the arithmetic, and nothing gets traded
+- Pay: "if I make 22 dollars an hour, how much is that a year?", "what's 60,000 a year hourly?"
 - Money: "percent change from 187 to 203", "85 basis points on 2 million", "10,000 at 7 percent for 30 years", "500 a month at 7 percent for 30 years", "how long to double at 8 percent?", "the payment on a 300,000 dollar loan at 6.5 percent for 30 years", "tax equivalent yield of 4 percent in the 24 percent bracket"
-- "How many days until Christmas?", "when is the Masters?", "how long until the Super Bowl?", "when is Easter?", "what day is January 5th?", "how long until 3?", "what time will it be in 45 minutes?"
+- "How many days until Christmas?", "when is the Masters?", "how long until the Super Bowl?", "when is Easter?", "what day is January 5th?", "how long until 3?", "what time will it be in 45 minutes?", "what's the date two weeks from today?", "how many days are left in the year?"
 - "What's the weather?", "will it rain tomorrow?", "how cold will it get tonight?", "will there be a storm this weekend?", "what's the weather in Denver on Friday?", "what time is sunset?", "when's high tide?", "how's the surf?"
 - "What's Nvidia trading at?", "how's gold doing?", "is the S&P up today?" bring up the chart. "When does Micron report?", "when is CPI?", "who's reporting this week?"
 - "Is the market open?", "what time does it close on Thursday?", "how long until the market opens?", "are futures open?" Holidays and half days are included

@@ -419,6 +419,8 @@ def windows(text, apps):
 
     if full(r"(?:quit|exit|close|close out(?: of)?|get out of|leave|shut) (?:this|the|that) (?:app|application|program)(?: down)?", text) and FRONT["app"] and not CLAUDE_APP.search(FRONT["app"]):
         return "quit", ""
+    if full(r"force[- ]?(?:quit|close)(?: (?:it|this|that|[\w .&'\-]{2,30}?))?|(?:open|show me|bring up|pull up) (?:the )?force[- ]?quit(?: (?:menu|window|applications?|box))*", text) and " and " not in text.lower():
+        return "key", "force quit"  # the Mac's own list of apps, because one that's frozen won't quit when it's asked nicely
     each = full(rf"(?P<v>quit|exit|force quit|close out(?: of)?|shut down|close down|close|hide|minimi[sz]e) (?P<a>[\w .&',\-]+? and [\w .&'\-]+?)(?: apps)?", text)
     names = [apps(re.sub(rf"^{THE}", "", name.strip(), flags=re.I)) for name in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", each["a"], flags=re.I)] if each else []
     if len(names) > 1 and all(names) and len(set(names)) == len(names):  # "quit Spotify and Notes"
@@ -443,6 +445,18 @@ def windows(text, apps):
     match = full(rf"(?:minimi[sz]e)(?: (?:{IT}|{THE}(?P<a>[\w .&'\-]+?)))?(?: {WINDOW})?", text)
     if match and (not match["a"] or match["a"].lower() in ("window", "app", "it") or apps(match["a"])):
         return "window", ("minimize", apps(match["a"]) if match["a"] and match["a"].lower() not in ("window", "app", "it") else None)
+    if full(r"(?:stop|cancel|quit) (?:the )?loading(?: (?:this|the|that))?(?: (?:page|site|website|tab))?|stop (?:the|this) (?:page|site|website) (?:from )?loading", text):
+        return "browser", "stop"
+    if full(r"(?:show|hide|open|close|toggle|turn on|turn off|bring back|get rid of|let me see)(?: me)? (?:the |my )?(?:bookmarks?|favou?rites?) (?:bar|toolbar)", text):
+        return "browser", "favorites bar"
+    if full(r"(?:center|centre) (?:this|the|my|it)(?: window| app)?|(?:put|move) (?:this|the|my) (?:window|app) (?:in|to) the (?:middle|center|centre)(?: of (?:the|my) screen)?", text):
+        return "window", ("center", None)
+    if full(r"(?:(?:do|make|give me|start|set up|go to|go into) (?:a )?|(?:put (?:it|this|these|them) in )?)?split[- ]?screen(?: mode| view)?|split (?:the|my) screen(?: in (?:half|two))?|(?:put (?:them|these|those|my (?:last )?two windows) )side by side", text):
+        return "side by side", ("", "")
+    if full(r"(?:move|put|pull|pop|open|break|drag|take|tear) (?:this|the|my|that) (?:tab|page) (?:out )?(?:in|into|to|out into|out to) (?:its own|a new|a separate|another|its own separate|a different) window|(?:pop|break|pull|tear) (?:this|the|that) (?:tab|page) out(?: of (?:the|this) window)?", text):
+        return "menu", ("Window", "Move Tab to New Window")
+    if full(r"(?:make|create|start|add|open)(?: me)? (?:a |another )?(?:new )?(?:empty )?tab group", text):
+        return "menu", ("File", "New Empty Tab Group")
     if full(r"(?:show|open|let me see|see)(?: me)? (?:all (?:of )?(?:the |my )?(?:open )?(?:windows|apps)|mission control|everything (?:that's |i have )?open)|mission control", text):
         return "mission control", None
     half = r"(?:half|side|hand side|part)?(?: of (?:the|my) screen)?"
@@ -751,7 +765,7 @@ def notes(text):
     if match and re.match(r"of (?:that|this|it|these|those|them|what|how|everything|all)\b", match["t"], re.I):
         return None  # "take a note of that" is for Claude, who knows what "that" is
     if match and len(match["t"].split()) >= 2 and not re.search(r"\b(?:on (?:the|this) (?:doc|page|slide|issue|pr|ticket)|to the (?:client|team|memo|email)|in the (?:code|readme|doc))\b", match["t"], re.I):
-        words = re.sub(r"^(?:of|called|named|titled) (?=\w)", "", spelled_right(match["t"]), flags=re.I)
+        words = re.sub(r"^(?:of|called|named|titled|that(?= (?:my|the|our|i|we|he|she|they|it|there|\w+(?:'s| is| are| was| has| owes?| wants?| needs?))\b)) (?=\w)", "", spelled_right(match["t"]), flags=re.I)
         return "note", words[0].upper() + words[1:]
     match = full(r"(?:add|put|write|jot|save)(?: down)? (?P<t>(?!(?:this|that|it|these|those|a|an|another|what|everything)\b).+?) (?:to|in|into|on|down in) (?:my |the )notes(?: app)?", text)
     if match and len(match["t"].split()) <= 25:
@@ -1364,9 +1378,61 @@ def day_named(words, today, said=""):
     return None
 
 
+SPAN = rf"(?P<n>{NUMBER}|an?|a couple(?: of)?|a few) (?P<u>days?|weeks?|months?|years?|business days?|weekdays?)"
+THE_DATE = r"(?:what(?:'s| is|'ll| will| was)?|which|tell me|give me)(?: the)?(?: day| date)?(?: of the week)?(?: is| was| will| it| it's| be| the date| the day)*"
+
+
+def counted_from(today, many, unit, back=False):
+    """The day that many days, weeks, months or years from today."""
+    many, way = int({"a": 1, "an": 1, "a couple": 2, "a couple of": 2, "a few": 3}.get(many.lower(), number(many) or 0)), -1 if back else 1
+    if re.match(r"business|weekday", unit, re.I):
+        day = today
+        while many:
+            day += timedelta(days=way)
+            many -= day.weekday() < 5
+        return day
+    if unit.lower().startswith(("month", "year")):
+        month = today.month - 1 + way * many * (12 if unit.lower().startswith("year") else 1)
+        year, month = today.year + month // 12, month % 12 + 1
+        last = ((datetime(year + month // 12, month % 12 + 1, 1)) - timedelta(days=1)).day
+        return today.replace(year=year, month=month, day=min(today.day, last))
+    return today + timedelta(days=way * many * (7 if unit.lower().startswith("week") else 1))
+
+
+def a_day(when, today):
+    return f"{when:%A}, {when:%B} {when.day}" + (f", {when.year}" if when.year != today.year else "")
+
+
+def from_today(text, today):
+    """"What's the date two weeks from today", "what day was it 30 days ago", "how many weeks are left in the year"."""
+    match = full(rf"{THE_DATE} (?:in )?{SPAN}(?P<w> from (?:now|today)| away| ago| before today| back| earlier)?", text) if re.search(r"\b(?:date|day)\b", text, re.I) else None
+    if match and (match["w"] or re.search(rf"\bin {re.escape(match['n'])}\b", text, re.I)):
+        return a_day(counted_from(today, match["n"], match["u"], bool(re.search(r"ago|before|back|earlier", match["w"] or "", re.I))), today)
+    match = full(rf"{THE_DATE} (?P<w>tomorrow|yesterday|the day after tomorrow|the day before yesterday)|(?:what(?:'s| is| was)|tell me) (?P<w2>tomorrow|yesterday)'s (?:date|day)", text) if re.search(r"\b(?:date|day)\b", text, re.I) else None
+    if match:
+        return a_day(today + timedelta(days={"tomorrow": 1, "yesterday": -1, "the day after tomorrow": 2, "the day before yesterday": -2}[(match["w"] or match["w2"]).lower()]), today)
+    match = full(r"how many (?:more )?(?P<u>days|weeks|months|weekdays|business days|trading days)(?: (?:are|do we have|is))?(?: there)?(?: (?:left|remaining|to go))? (?:in|of|until the end of|till the end of|before the end of) (?:the|this) (?P<w>year|month|week|quarter)(?: (?:left|remaining|now|do we have left))*", text)
+    if match:
+        unit, whole = match["u"].lower(), match["w"].lower()
+        month = {"year": 12, "month": today.month, "quarter": (today.month - 1) // 3 * 3 + 3}.get(whole)
+        last = today + timedelta(days=6 - (today.weekday() + 1) % 7) if whole == "week" else datetime(today.year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+        left = (last - today).days
+        if unit == "trading days":
+            return None  # the market's own calendar knows about its holidays
+        many = left if unit == "days" else left // 7 if unit == "weeks" else (last.month - today.month) if unit == "months" else sum((today + timedelta(days=n)).weekday() < 5 for n in range(1, left + 1))
+        extra = left % 7 if unit == "weeks" else 0
+        word = unit if many != 1 else unit[:-1]
+        rest = f"{extra} day{'s' * (extra != 1)}"
+        return (rest if not many and extra else f"{many} {word}" + (f" and {rest}" if extra else "")) + "."
+    return None
+
+
 def days(text, now=None):
     """"How many days until Christmas", "what day is January 5th", "when is Thanksgiving"."""
     today = (now or datetime.now()).replace(hour=0, minute=0, second=0, microsecond=0)
+    counted = from_today(text, today)
+    if counted:
+        return counted
     match = full(r"(?:(?:how many (?:more )?days|how long)(?: (?:is it|are there|do (?:we|i) have|is there))?(?: left)?|days|countdown) (?:until|till|til|'til|to|before) (?P<w>.+?)(?: (?:this|next) year)?|how (?:far(?: away)?|close|soon) is (?P<w2>.+?)(?: away)?", text)
     if match:
         when = day_named(match["w"] or match["w2"], today, text)
@@ -1413,6 +1479,9 @@ def answers(text):
     match = full(r"(?:what(?:'s| is)? (?:the )?time(?: is it)?|what time is it)(?: (?:now|right now))? in (?P<p>[a-z ,.']+?)(?: (?:right )?now)?", text)
     if match:
         return ("answer", ("time", match["p"])) if clock_for(match["p"]) or all(clock_for(place) for place in re.split(r",? and (?:in )?|, (?:in )?", match["p"], flags=re.I)) else None
+    counted = from_today(text, datetime.now().replace(hour=0, minute=0, second=0, microsecond=0))
+    if counted:
+        return "answer", ("say", counted)
     if full(r"(?:what(?:'s| is)? (?:the |today's )?(?:date|day)(?: is it| today| is today)*|what day (?:of the week )?is (?:it|today)(?: today)?|what(?:'s| is) today(?:'s date)?|today's date|(?:tell|give) me the date)", text):
         return "answer", ("date", "")
     if full(r"(?:how(?:'s| is) (?:my |the )?battery(?: (?:doing|looking|life))?|what(?:'s| is) (?:my |the )?battery(?: (?:at|level|percentage|life|percent|status))*|(?:check )?(?:my |the )?battery(?: (?:level|percentage|life|percent|status|check))?|how much (?:battery|charge|power) (?:do i have|have i got|is)(?: left)?|am i (?:charging|plugged in)|do i need (?:to (?:charge|plug in|plug this in|charge (?:up|this|it|my \w+))|my charger|a charge)|is (?:my|the) (?:computer|mac|laptop) (?:charging|plugged in))", text):

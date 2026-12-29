@@ -486,7 +486,7 @@ def browser(what):
             return safari.go_to(tab, again)
     much = 3 if what.endswith("a lot") else 1
     what = what.replace(" a lot", "")
-    key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "history": ("y", "command"), "bookmarks": ("b", "command", "option"), "show reading list": ("2", "command", "control"), "address bar": ("l", "command"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
+    key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "history": ("y", "command"), "bookmarks": ("b", "command", "option"), "show reading list": ("2", "command", "control"), "address bar": ("l", "command"), "stop": (".", "command"), "favorites bar": ("b", "command", "shift"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
     return press(key, *held, times=much)
 
 
@@ -540,7 +540,7 @@ def key(name):
         "right": [("right",)], "left": [("left",)], "line end": [("right", "command")], "line start": [("left", "command")], "text end": [("down", "command")], "text start": [("up", "command")], "delete word": [("delete", "option")],
         "select line": [("left", "command"), ("right", "command", "shift")], "delete line": [("right", "command"), ("delete", "command")], "select paragraph": [("up", "option"), ("down", "option", "shift")], "delete paragraph": [("up", "option"), ("down", "option", "shift"), ("delete",)],
         "new folder": [("n", "command", "shift")], "record screen": [("5", "command", "shift")], "stop recording": [("escape", "command", "control")], "paste plain": [("v", "command", "option", "shift")],
-        "italic": [("i", "command")], "underline": [("u", "command")],
+        "italic": [("i", "command")], "underline": [("u", "command")], "hide others": [("h", "command", "option")], "new": [("n", "command")], "hidden files": [(".", "command", "shift")], "force quit": [("escape", "command", "option")],
         "docs bullets": [("8", "command", "shift")], "docs numbers": [("7", "command", "shift")], "docs checklist": [("9", "command", "shift")], "docs heading": [("1", "command", "option")], "docs subheading": [("2", "command", "option")], "docs normal": [("0", "command", "option")], "docs center": [("e", "command", "shift")],
     }
     if name in moves:
@@ -689,6 +689,16 @@ def is_up(name, seen=True):
         return True
 
 
+def goes_away(name, seconds):
+    """Waits until an app has quit. False if it's still open after that, like when it's asking whether to save."""
+    until = time.time() + seconds
+    while number_of(name):
+        if time.time() > until:
+            return False
+        time.sleep(0.2)
+    return True
+
+
 def comes_up(name, seconds, seen):
     until = time.time() + seconds
     while not is_up(name, seen):
@@ -815,7 +825,11 @@ def paste_into(name):
 
 def side_by_side(pair):
     here = pair[0] or front()["name"]  # "put this side by side with Notes"
-    return window(("right", pair[1])) and window(("left", here))
+    there = pair[1] or app_before(here)  # "split the screen": with the app you were in before
+    if not there:
+        tell("There's only one app open. Say \u201csplit screen with\u201d and the other one.")
+        return False
+    return window(("right", there)) and window(("left", here))
 
 
 ALL_AWAY = """
@@ -842,20 +856,25 @@ def space(way):
     return press("right" if way > 0 else "left", "control")
 
 
-def last_app(_):
-    """The app you were in before this one. Skips Shannon's own window."""
+def app_before(here):
+    """The app behind this one, or "" when there isn't another. Skips Shannon's own window."""
     from Quartz import CGWindowListCopyWindowInfo
 
+    windows = CGWindowListCopyWindowInfo(1 | 16, 0) or []  # front to back, without the desktop's own pieces
+    return next((each.get("kCGWindowOwnerName") for each in windows if each.get("kCGWindowLayer") == 0 and each.get("kCGWindowOwnerName") not in (None, "", here, "Terminal")), "")
+
+
+def last_app(_):
+    """The app you were in before this one."""
     global CAME_FROM
     here = front()["name"]
     if CAME_FROM and here == "Claude":  # you asked something from there, and it may be on another desktop
         there, CAME_FROM = CAME_FROM, ""
         return subprocess.run(["open", "-b", there], capture_output=True).returncode == 0
-    for each in CGWindowListCopyWindowInfo(1 | 16, 0) or []:  # front to back, without the desktop's own pieces
-        name = each.get("kCGWindowOwnerName")
-        if each.get("kCGWindowLayer") == 0 and name and name not in (here, "Terminal"):
-            tell(f"Going to {name}")
-            return bring_up(name)
+    name = app_before(here)
+    if name:
+        tell(f"Going to {name}")
+        return bring_up(name)
     tell("Nothing else is open.")
     return False
 
