@@ -899,10 +899,15 @@ def shop(text, symbols=(), on_chart=False):
     return _shop(text, symbols, on_chart)
 
 
+JOB_HUNT = re.compile(r"\b(?:internships?|jobs?|job (?:openings|listings|postings|fairs?)|careers|positions) (?:(?:are|is) (?:there |open |available )?)?(?:in|near|around|at|nearby|close to|within)\b", re.I)
+
+
 def _shop(text, symbols, on_chart):
     if FINANCE.search(re.sub(r"\b(?:in stock|stock ?pots?|stock up|re-?stock|leather portfolio)\b", "", text, flags=re.I)):
         return None
     if len(text.split()) > 18 or re.search(r"\b(?:charts?|graphs?|candles?ticks?|tradingview)\b", text, re.I):
+        return None
+    if JOB_HUNT.search(text):  # "finance internships near Savannah" isn't a place. inside.py has those
         return None
     cart = CART.match(text)
     if cart and not NOT_ITEMS.match(cart["q"]) and not TRADE.search(cart["q"]):

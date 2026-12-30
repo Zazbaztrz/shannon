@@ -39,7 +39,7 @@ for said in ("What can I say here?", "what can I do here", "Shannon, what can I 
              "What can you do on this website?", "So what can I say here", "Hey Shannon what can you do in this app"):
     check(said, understood(said) == ("help", "here"), understood(said))
 for said, place in {"What can I say in Excel?": "Excel", "what can I do on YouTube": "YouTube", "What can you do in Gmail?": "Gmail", "what can I say on TradingView": "TradingView", "Shannon, what can you do in Zoom": "Zoom", "what can I say in the Finder": "Finder", "What can I say on Amazon": "a store", "what can you do with Spotify": "Spotify",
-                    "what can I say in VS Code": "VS Code", "What else can I do in Google Docs?": "Google Docs", "what can I say on a chart": "TradingView", "What can I do in Google Maps": "Google Maps"}.items():
+                    "what can I say in VS Code": "VS Code", "What else can I do in Google Docs?": "Google Docs", "what can I say on a chart": "TradingView", "What can I do in Google Maps": "Google Maps", "What can I say on LinkedIn?": "LinkedIn", "what can you do on GitHub": "GitHub", "What can I say on Forex Factory?": "Forex Factory"}.items():
     check(said, understood(said) == ("help", place), understood(said))
 for said in ("What can I do in Denver this weekend?", "What can you do about the noise?", "What can I say to my boss?", "what can I do in Savannah", "What can I say in my speech", "what can I do with leftover rice", "what can I make with chicken", "What can I do on a rainy day?"):
     got = understood(said)
@@ -52,18 +52,19 @@ check("with her name, it's for her", understood("Shannon, what can I say here?")
 
 # where you are
 for (app, page), name in {
-    (SAFARI, "https://www.youtube.com/watch?v=abc"): "YouTube", (SAFARI, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21"): "TradingView", (SAFARI, "https://mail.google.com/mail/u/0/#inbox"): "Gmail", ("com.spotify.client", ""): "Spotify", (SAFARI, "https://open.spotify.com/collection/tracks"): "Spotify",
+    (SAFARI, "https://www.youtube.com/watch?v=abc"): "a YouTube video", (SAFARI, "https://www.youtube.com/results?search_query=golf"): "YouTube", (SAFARI, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21"): "TradingView", (SAFARI, "https://mail.google.com/mail/u/0/#inbox"): "Gmail", ("com.spotify.client", ""): "Spotify", (SAFARI, "https://open.spotify.com/collection/tracks"): "Spotify",
     ("com.microsoft.Excel", ""): "Excel", (SAFARI, "https://docs.google.com/spreadsheets/d/1/edit"): "Google Sheets", (SAFARI, "https://docs.google.com/document/d/1/edit"): "Google Docs", ("com.apple.finder", ""): "Finder", ("us.zoom.xos", ""): "Zoom", (SAFARI, "https://www.google.com/maps/dir/?api=1&destination=Torrey Pines"): "Google Maps",
-    (SAFARI, "https://www.amazon.com/s?k=golf+gloves"): "a store", (SAFARI, "https://www.walmart.com/search?q=milk"): "a store", (SAFARI, "https://www.google.com/search?q=pinehurst"): "Google", (SAFARI, NEWS): "a page", ("com.google.Chrome", "https://www.reddit.com/r/golf"): "a page", (SAFARI, ""): "a page", ("com.apple.Notes", ""): "Notes",
-    ("com.anthropic.claudefordesktop", ""): "Claude", ("com.apple.iMovie", ""): "an app", ("", ""): "an app", (SAFARI, "https://www.netflix.com/watch/81"): "a video", (SAFARI, "https://www.quizlet.com/practice"): "a page", ("com.apple.MobileSMS", ""): "Messages",
+    (SAFARI, "https://www.amazon.com/s?k=golf+gloves"): "a store", (SAFARI, "https://www.walmart.com/search?q=milk"): "a store", (SAFARI, "https://www.google.com/search?q=pinehurst"): "Google", (SAFARI, NEWS): "a page", ("com.google.Chrome", "https://www.reddit.com/r/golf"): "Reddit", ("com.google.Chrome", "https://www.golfwrx.com/"): "a page", (SAFARI, ""): "a page", ("com.apple.Notes", ""): "Notes",
+    ("com.anthropic.claudefordesktop", ""): "Claude", ("com.apple.iMovie", ""): "an app", ("", ""): "an app", (SAFARI, "https://www.netflix.com/watch/81"): "a video", (SAFARI, "https://www.linkedin.com/feed/"): "LinkedIn", (SAFARI, "https://github.com/octocat/hello-world"): "GitHub", (SAFARI, "https://www.forexfactory.com/calendar?day=today"): "Forex Factory", (SAFARI, "https://finance.yahoo.com/quote/NVDA/"): "Yahoo Finance", (SAFARI, "https://www.reddit.com/r/golf/"): "Reddit", (SAFARI, "https://www.quizlet.com/practice"): "a page", ("com.apple.MobileSMS", ""): "Messages",
 }.items():
     check(f"{app} {page}", tips.place(app, page) == name, tips.place(app, page))
 
 # every example works where it's shown, and does something there rather than just searching for the words
-IN = {"YouTube": (SAFARI, "https://www.youtube.com/watch?v=abc"), "TradingView": (SAFARI, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21"), "Gmail": (SAFARI, "https://mail.google.com/mail/u/0/#inbox"), "Spotify": ("com.spotify.client", ""), "Google Maps": (SAFARI, "https://www.google.com/maps/dir/?api=1&destination=Catalina+Island"),
+IN = {"a YouTube video": (SAFARI, "https://www.youtube.com/watch?v=abc"), "YouTube": (SAFARI, "https://www.youtube.com/results?search_query=putting+tips"), "TradingView": (SAFARI, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21"), "Gmail": (SAFARI, "https://mail.google.com/mail/u/0/#inbox"), "Spotify": ("com.spotify.client", ""), "Google Maps": (SAFARI, "https://www.google.com/maps/dir/?api=1&destination=Catalina+Island"),
       "a place on the map": (SAFARI, "https://www.google.com/maps/place/Second+Cup/@39.7,-89.6,17z/data=!19sChIJ2abc"), "a list of places": (SAFARI, "https://www.google.com/maps/search/coffee+shops/@39.7,-89.6,12z"),
       "something in a store": (SAFARI, "https://www.amazon.com/Odyssey-Putter/dp/B0DHSYMYKR/ref=sr_1_4"), "a recipe": (SAFARI, "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/"),
       "a store": (SAFARI, "https://www.amazon.com/s?k=golf+gloves"), "Google": (SAFARI, "https://www.google.com/search?q=pinehurst"), "a page": (SAFARI, NEWS), "a video": (SAFARI, "https://www.netflix.com/watch/81"), "Google Slides": (SAFARI, "https://docs.google.com/presentation/d/1/edit"), "Google Sheets": (SAFARI, "https://docs.google.com/spreadsheets/d/1/edit"),
+      "LinkedIn": (SAFARI, "https://www.linkedin.com/feed/"), "GitHub": (SAFARI, "https://github.com/octocat/hello-world"), "Forex Factory": (SAFARI, "https://www.forexfactory.com/calendar"), "Yahoo Finance": (SAFARI, "https://finance.yahoo.com/quote/NVDA/"), "Reddit": (SAFARI, "https://www.reddit.com/r/golf/"),
       "Google Docs": (SAFARI, "https://docs.google.com/document/d/1/edit"), "Google Calendar": (SAFARI, "https://calendar.google.com/calendar/u/0/r/week"), "Google Meet": (SAFARI, "https://meet.google.com/abc-defg-hij"), "Keynote": ("com.apple.iWork.Keynote", ""), "PowerPoint": ("com.microsoft.Powerpoint", ""), "Excel": ("com.microsoft.Excel", ""), "Numbers": ("com.apple.iWork.Numbers", ""),
       "Word": ("com.microsoft.Word", ""), "Pages": ("com.apple.iWork.Pages", ""), "Finder": ("com.apple.finder", ""), "Calendar": ("com.apple.iCal", ""), "Photos": ("com.apple.Photos", ""), "Preview": ("com.apple.Preview", ""), "Notes": ("com.apple.Notes", ""), "Mail": ("com.apple.mail", ""), "VS Code": ("com.microsoft.VSCode", ""), "Zoom": ("us.zoom.xos", ""),
       "Messages": ("com.apple.MobileSMS", ""), "Reminders": ("com.apple.reminders", ""), "Claude": ("com.anthropic.claudefordesktop", ""), "an app": ("com.apple.iMovie", "")}
@@ -86,7 +87,10 @@ go_to(SAFARI, "https://www.youtube.com/watch?v=abc")
 tips.SHOWN.clear()
 first = tips.message("here")
 lines = first.split("\n")
-check("it says where you are", lines[0].startswith("On YouTube, you can say"), lines[0])
+check("it says where you are", lines[0] == "With a video up, you can say:", lines[0])
+go_to(SAFARI, "https://www.youtube.com/results?search_query=putting")
+check("and on the rest of YouTube", tips.message("here").startswith("On YouTube, you can say"), tips.message("here")[:60])
+go_to(SAFARI, "https://www.youtube.com/watch?v=abc")
 check("a title and at most 8 lines, short enough for the message window", 6 <= len(lines) <= 9 and len(first) <= 780 and all(len(line) <= 70 for line in lines[1:]), first)
 second = tips.message("here")
 check("asked again, it shows the others", second != first and second.split("\n")[1] not in lines, second)

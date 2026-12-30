@@ -22,14 +22,33 @@ KEPT = globals()  # these survive when Shannon picks up new versions of its file
 ON = KEPT.get("ON", False)  # True once the helper has proved itself on this Mac
 HELPER = None  # a new version of this file starts a new one
 TURN = KEPT.get("TURN") or threading.Lock()  # one at a time
-LONGEST = 110  # seconds to wait for an app that doesn't answer
+LONGEST = 110  # seconds to wait for an app that doesn't answer. The first time, your Mac may be asking you whether it's allowed
+SOON = 6  # and for something that has answered before
+TOOK = KEPT.get("TOOK", {})  # {a script: the longest it has taken to answer}
 SETTINGS = HERE / "my_speed.json"
 NOT_ALLOWED = re.compile(r"\(-(?:1743|25211|1719|10004)\)|not allowed|not authori[sz]ed")  # nothing happened, so it can be asked again. osascript may still be allowed
 
 
+def patience(code):
+    """How long to wait for that one, in seconds. An app that's stuck, with a menu open or a page that hangs, would hold Shannon up for minutes."""
+    return min(LONGEST, max(SOON, 10 * TOOK[code])) if code in TOOK else LONGEST
+
+
+def answered(code, start):
+    if len(TOOK) > 300:
+        TOOK.clear()
+    TOOK[code] = max(TOOK.get(code, 0), time.time() - start)
+
+
 def slowly(code, *words):
     """Through osascript. Returns (worked, what it said, what went wrong)."""
-    done = subprocess.run(["osascript", "-e", code, *map(str, words)], capture_output=True, text=True)
+    start = time.time()
+    try:
+        done = subprocess.run(["osascript", "-e", code, *map(str, words)], capture_output=True, text=True, timeout=patience(code))
+    except subprocess.TimeoutExpired:
+        return False, "", "it didn't answer"
+    if done.returncode == 0:
+        answered(code, start)
     return done.returncode == 0, done.stdout.strip("\n"), done.stderr.strip()
 
 
@@ -44,16 +63,20 @@ def quickly(code, *words, longest=None):
     new, asked = HELPER is None or HELPER.poll() is not None, False
     if new:
         start()
-    too_long = threading.Timer(longest or LONGEST, HELPER.kill)
+    too_long = threading.Timer(longest or patience(code), HELPER.kill)
     too_long.daemon = True
     too_long.start()
+    start_time = time.time()
     try:
         if new and HELPER.stdout.readline() != "ready\n":
             raise OSError("it didn't start")
         HELPER.stdin.write(json.dumps({"code": code, "words": [str(word) for word in words]}) + "\n")
         HELPER.stdin.flush()
         asked = True
-        return tuple(json.loads(HELPER.stdout.readline()))
+        said = tuple(json.loads(HELPER.stdout.readline()))
+        if said[0]:
+            answered(code, start_time)
+        return said
     except (OSError, ValueError):  # it's gone, and if it had the message there's no telling how far it got
         HELPER = None
         return (False, "", "it stopped halfway") if asked else None

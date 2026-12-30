@@ -24,6 +24,10 @@ Stop halfway and it asks for the rest: "Open the..." gets "Open what?". When it 
 It follows along, too: "look up Scottie Scheffler", then "pictures of him", then "now on YouTube", then "the second one", then "the next one".
 Or "find coffee near me", "which one has the best reviews?", "take me there", and it reads you the answers off the map. "What time does Costco close?" gets you the time, not a page to look for it on.
 With a video, something in a store, a recipe or an article up, ask what you'd ask a person: "how long is this?", "how much is it?", "what's the next step?", "who wrote this?".
+
+On LinkedIn, GitHub, Forex Factory, Reddit and the other sites people live in, the short way is enough: "who viewed my profile?", "did the tests pass?", "what's coming out tomorrow?". "Start a post that says we hit 3,000 views" writes it out, and leaves posting it to you.
+
+Watching a lesson on YouTube? "Skip to the part about interest rates" reads what's said in it and goes there. "Summarize this video" and "what did he say about bonds?" send Claude every word of it, with the times.
 Ask "what did you just do?" or "why did you do that?" and it tells you.
 
 Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
@@ -165,6 +169,10 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `following.py` | "what about London?", "and Friday?", "make that 6": the last thing you said, with one part changed |
 | `onward.py` | "same thing on Amazon", "three more times", "put it back", "how tall is he?": what goes on from the last thing |
 | `spots.py` | answers about places, read off Google Maps: "what time do they close?", "do they have outdoor seating?", "which one has the best reviews?", "take me to the best one", "call them" (the last press is yours) |
+| `videos.py` | the YouTube video that's up: "skip to the part about rates", "what are the chapters?", "loop this", "put it in 1080p", "watch this later", and what's said in it, for Claude |
+| `inside.py` | the pages inside the sites you use: "check my notifications", "how's my post doing?", "go to the issues", "find internships near Boston", and "go to my trips" on any site |
+| `tells.py` | you ask something that opens a page, and Shannon says what it says: "what's coming out tomorrow?", "how's the market doing?", "did the tests pass?", "how's my post doing?" |
+| `econ.py` | the economic calendar: "any red folder news tomorrow?", "when's CPI?", "what did jobless claims come in at?" |
 | `facts.py` | what the page in front of you says about itself: "how long is this video?", "how much is it?", "when would it get here?", "who wrote this?", and a recipe one step at a time |
 | `picking.py` | "the second one", "the one from Golf Digest", "the next one": picks out of what's on the page. "Directions to the first one", with places on a map |
 | `aware.py` | "what did you just do?", "why did you do that?", "how often do you get it right?", "is Spotify open?" |

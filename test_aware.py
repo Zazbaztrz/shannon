@@ -241,12 +241,13 @@ import onward
 import picking
 import re
 import shortcuts
+import videos
 for one in aware.NEW:  # every example she gives has to work, in the order she gives them
     following.forget()
     go_to(SAFARI, "https://www.tradingview.com/chart/?symbol=NVDA", "NVDA 187.54 \u25b2 +1.2%")
     picking.PICKED.clear()
     for example in re.findall("\u201c([^\u201d]+)\u201d", one):
-        up = next((page for words, page in {"how long is this video?": "https://www.youtube.com/watch?v=abc", "how much is it?": "https://www.amazon.com/Odyssey-Putter/dp/B0DHSYMYKR", "who wrote this?": NEWS, "what are the ingredients?": "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/"}.items() if words == example), "")
+        up = next((page for words, page in {"how long is this video?": "https://www.youtube.com/watch?v=abc", "skip to the part about putting": "https://www.youtube.com/watch?v=abc", "how much is it?": "https://www.amazon.com/Odyssey-Putter/dp/B0DHSYMYKR", "who wrote this?": NEWS, "what are the ingredients?": "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/"}.items() if words == example), "")
         if up:
             go_to(SAFARI, up)
         did = understood(example)
@@ -256,7 +257,7 @@ for one in aware.NEW:  # every example she gives has to work, in the order she g
             picking.picked(did, controls.FRONT["page"])
             if did[0] == "url" and "google.com" in did[1]:  # that's what is up for the next one
                 go_to(SAFARI, did[1])
-        check(f"what's new, tried: {example}", did or example in ("no", "two"), example)  # those two answer something she asked
+        check(f"what's new, tried: {example}", did or example in ("no", "two") or videos.about_it(example), example)  # those two answer something she asked, and Claude gets the last kind
 following.forget()
 onward.ABOUT.clear()
 

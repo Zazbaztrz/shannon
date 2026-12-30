@@ -47,6 +47,7 @@ import picking
 import names
 import outings
 import pages
+import inside
 import people
 import plainly
 import pointing
@@ -61,6 +62,7 @@ import sounds
 import spots
 import spotify
 import terms
+import videos
 import vocab
 import wording
 
@@ -1195,6 +1197,13 @@ def tabs_to_close(text):
     return None
 
 
+def its_address(name):
+    """What a tab's address has when it's on that site: "google.com/maps" for Google Maps, "mail.google.com" for Gmail."""
+    host, _, path = re.sub(r"^https?://(?:www\.)?", "", SITES[name]).partition("/")
+    part = path.split("?")[0].split("/")[0]
+    return f"{host}/{part}" if host == "google.com" and part else host
+
+
 def close_tabs(text):
     """"Close the two YouTube tabs" -> (what to look for, how many at most or 0 for all, name)."""
     text = re.sub(r"\s+(?:in|on) (?:safari|(?:the|my) browser)\b", "", text, flags=re.I)
@@ -1231,8 +1240,7 @@ def close_tabs(text):
                 return "close", (quote_plus(query), many, match["s"])
         subject = re.sub(DESCRIBED, "", match["s"], flags=re.I)
         return ("close", (subject, many, subject)) if len(name) > 2 and not match["all"] else None
-    host = re.sub(r"^https?://(?:www\.)?", "", SITES[name]).split("/")[0]
-    return "close", (host, many, name)
+    return "close", (its_address(name), many, name)
 
 
 def channel(text):
@@ -1822,7 +1830,7 @@ def switch_tab(text):
     if re.fullmatch(r"(?:the )?(?:tradingview )?(?:charts?|tradingview|trading view)", name):
         return "tab", (how, ["tradingview.com/chart"], CHART_PAGE)
     if name in SITES:
-        looks = [re.sub(r"^https?://(?:www\.)?", "", SITES[name]).split("/")[0]]
+        looks = [its_address(name)]
         if name in SYMBOLS:  # "the Amazon tab" could be the store or its chart
             looks += ["symbol=" + quote_plus(SYMBOLS[name]), SYMBOLS[name].split(":")[-1]]
         return "tab", (how, looks, SITES[name])
@@ -2768,10 +2776,15 @@ def a_market(text, in_claude=False):
     asks = not match and not in_claude and re.fullmatch(r"what(?:'s|s| is| are)(?: (?:the|our))? (?P<n>.+?)(?: (?:at|now|right now|today|doing))*", text, re.I)
     if asks:  # "what's the VIX?", "what's the ten year?"
         name = norm(asks["n"])
+        if re.fullmatch(r"(?:the )?(?:stock |overall )?markets?", name):
+            return "url", right_now.AT_A_GLANCE
         name = "vix" if re.fullmatch(r"(?:the )?(?:v[aeiou]x+|vick?s|big's|vix's|v i x)", name) else name
         symbol = vocab.MARKETS.get(name) or vocab.MARKETS.get(f"the {name}")
         known = symbol and (re.search(r"\bthe\b", text, re.I) or re.search(r"\b(?:ratio|index|yield|spread|curve|vix)\b", name)) and name not in vocab.OTHER_THINGS_TOO and not symbol.startswith(("ECONOMICS:", "FRED:"))
-        return open_charts([symbol], None) if known and len(name) > 2 else None
+        chart = open_charts([symbol], None) if known and len(name) > 2 else None
+        if chart and chart[0] == "url":
+            PRICE_OF[chart[1]] = symbol
+        return chart
     name = norm(match["n"]) if match else ""
     the = bool(match) and (match["the"] or "").lower() == "the "
     whole = f"the {name}" if the and f"the {name}" in vocab.MARKETS else name
@@ -2981,9 +2994,23 @@ SAY_NO = re.compile(  # to whatever's being asked: your location, notifications,
     r"(?:(?:no|nope|nah|ok|okay|please|just|and)[\s,]+)*(?:(?:click(?: on)?|press|hit|tap|choose|say) )?(?:(?:don't|do not|never) (?:allow|let)(?: (?:it|that|this|them|him|access|location|notifications|the (?:location|camera|microphone|mic|notifications?|site|website)))*|deny(?: (?:it|that|this|them|access|the request))*|say no(?: to (?:it|that|this|them))?)", re.I)
 
 
+def only_a_guess(action, text):
+    """True for what a name was taken to be, so what the site up calls its own goes first: a tab or a link with that name, or an app that sounds like it (Tips, for "my trips")."""
+    kind, what = action
+    return kind == "tab" and what[0] == "find" or kind == "part" or kind == "app" and str(what).lower() not in text.lower() or action == ("url", "https://finance.yahoo.com/markets/")
+
+
 @one_at_a_time
 def parse(text):
     action = parse_it(text)
+    if CAN_CONTROL and not action:
+        action = videos.after_all(BY_NAME.sub("", text), bool(BY_NAME.match(text))) or inside.second_look(BY_NAME.sub("", text)) or inside.of_yours(BY_NAME.sub("", text))
+    elif CAN_CONTROL and only_a_guess(action, text):  # "open up my account page": the site's own, before any tab called that
+        action = inside.second_look(BY_NAME.sub("", text)) or inside.of_yours(BY_NAME.sub("", text)) or action
+    if action and action[0] == "steps" and action[1][0][0] == "video" and all(step == action[1][0] for step in action[1]):
+        action = action[1][0]  # "I'll watch this later, save it"
+    if CAN_CONTROL and any(map(videos.not_a_search, action[1] if action and action[0] == "steps" else [action])):
+        return None  # "play this on the speaker"
     return spots.and_answer(BY_NAME.sub("", text), action) if CAN_CONTROL else action
 
 
@@ -2997,7 +3024,7 @@ def parse_it(text):
     PRICE_OF.clear()
     raw = BY_NAME.sub("", text)
     text = re.sub(r"(?<=\w)[\s,]+please and thank you[\s.!]*$", "", text.replace("\u2019", "'"), flags=re.I)
-    known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))))
+    known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or videos.on(raw, bool(BY_NAME.match(text))) or inside.asked(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))))
     if known:
         return known if known != tips.FOR_CLAUDE_TOO else None
     if ABOUT_SHANNON.match(text) or HOW_IT_WORKS.match(text) or NEXT_TIME.fullmatch(text.strip()) or ME_AWAKE.search(text):
@@ -3727,7 +3754,7 @@ def would_do(text, clearly=True):
 def how_sure(text, clearly=True):
     """2 if Shannon knows exactly what to do with this, 1 if it's a guess, 0 if it's for Claude. Changes nothing."""
     try:
-        if cancelled(text) or CAN_CONTROL and (shortcuts.expand(text) or lessons.recall(text) or spots.on(BY_NAME.sub("", text)) or facts.on(BY_NAME.sub("", text)) or picking.to_it(BY_NAME.sub("", text)) or following.on(BY_NAME.sub("", text)) or onward.on(BY_NAME.sub("", text), bool(BY_NAME.match(text))) or picking.on(BY_NAME.sub("", text), bool(BY_NAME.match(text)))):
+        if cancelled(text) or CAN_CONTROL and (shortcuts.expand(text) or lessons.recall(text) or spots.on(BY_NAME.sub("", text)) or facts.on(BY_NAME.sub("", text)) or videos.on(BY_NAME.sub("", text)) or inside.asked(BY_NAME.sub("", text)) or picking.to_it(BY_NAME.sub("", text)) or following.on(BY_NAME.sub("", text)) or onward.on(BY_NAME.sub("", text), bool(BY_NAME.match(text))) or picking.on(BY_NAME.sub("", text), bool(BY_NAME.match(text)))):
             return 2
         HOW["quickly"] = True
         try:
@@ -4100,6 +4127,9 @@ def work_out(text):
     music = CAN_CONTROL and (not MOVED_ON and apps.parse(BY_NAME.sub("", text), controls.FRONT) or spotify.parse(BY_NAME.sub("", text)) or filling.parse(own_words(text)))
     if music:
         return music
+    with_the_video = CAN_CONTROL and not MOVED_ON and videos.on(BY_NAME.sub("", text))
+    if with_the_video:  # "...and put it in 1080p"
+        return with_the_video
     fact = CAN_CONTROL and (not in_claude and company_fact(text) or compared(own_words(text), in_claude))
     if fact:
         return fact
@@ -4483,7 +4513,7 @@ def read_command(text):
         return "url", search_site(on_site["s"].lower(), on_site["q"])
     if re.search(r"\byoutube channel$", rest, re.I) or (pull and re.search(r"\bchannel$", rest, re.I)):
         return "url", search_site("youtube", channel(rest))
-    if re.match(r"(?:watch|play)\b(?! (?:out|the role|devil|along|with|it|for)\b)", text, re.I) and len(rest.split()) <= 7 and not re.search(
+    if re.match(r"(?:watch|play)\b(?! (?:out|the role|devil|along|with|it(?!'s\b| (?-i:[A-Z]))|for)\b)", text, re.I) and len(rest.split()) <= 7 and not re.search(
             r"\b(?:games?|round of|chess|checkers|trivia|tic tac toe|hangman|(?:20|twenty) questions|rock paper|with me|next|previous|again|louder|where i left off|radio|podcast|playlist|audio ?book|alarm)\b", rest, re.I):
         return "url", search_site("youtube", re.sub(r"^(?:me |us )?(?:some |a |the )?(?=\S)", "", rest, flags=re.I) if re.match(r"(?:me|us|some)\b", rest, re.I) else rest)
     unknown = re.match(r"^(?:go|goes|head|hop|get|take me|jump)(?: over| on)?(?: ?to| onto) (?:the )?(?P<n>(?:(?:of|and|the|&|dot)\s+|(?-i:[A-Z\d])[\w'&.\-]*\s*){1,5})$", text, re.I)

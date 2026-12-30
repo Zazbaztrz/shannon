@@ -84,8 +84,12 @@ tell application "System Events"
 end tell
 if theID is "com.apple.Safari" then
     try
-        tell application "Safari" to set theURL to URL of current tab of front window
-        tell application "Safari" to set theTitle to name of current tab of front window
+        with timeout of 4 seconds
+            tell application "Safari" to set theURL to URL of current tab of front window
+            tell application "Safari" to set theTitle to name of current tab of front window
+        end timeout
+    on error number why
+        if why is -1712 then set theURL to "busy"
     end try
 else if theID is in {"com.google.Chrome", "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser"} then
     try
@@ -101,7 +105,8 @@ return theName & sep & theID & sep & theURL & sep & theNumber & sep & theTitle
 def front():
     """What's in front of you: {"name": "Safari", "app": "com.apple.Safari", "page": "https://...", "title": "NVDA 187.54", "pid": "501"}."""
     name, app, page, pid, title = (run(FRONT)[1].split("\t", 4) + ["", "", "", "", ""])[:5]
-    return {"name": name, "app": app or name, "page": "" if page == "missing value" else page, "pid": pid if pid.isdigit() else "", "title": "" if title == "missing value" else title}
+    place = {"name": name, "app": app or name, "page": "" if page in ("missing value", "busy") else page, "pid": pid if pid.isdigit() else "", "title": "" if title == "missing value" else title}
+    return {**place, "stuck": True} if page == "busy" else place  # a menu is open in it, or a page hangs
 
 
 # ---------------------------------------------------------------- the clipboard
@@ -190,6 +195,11 @@ def your_turn():
     return HOLDING or time.time() - LET_GO < 8
 
 
+def called_away():
+    """True when you want something else already: you're holding the key, or, in free flow, you've said the next thing."""
+    return bool(HOLDING) or any(not waiting.empty() for waiting in SAID_NEXT)
+
+
 def wait_for_your_hand(limit=20):
     """Holds off while you're holding the talk key. Pressing V with Option down isn't a paste."""
     start = time.time()
@@ -225,6 +235,8 @@ def typing_in(place):
 
 def private(place):
     """Why Shannon stays out of here, or "" if it's fine."""
+    if place.get("stuck"):  # there's no telling which page it is
+        return f"{place['name']} isn't answering right now, so I left it alone. If a menu is open in it, press Escape."
     if controls.NO_TYPING.search(place["app"]) or controls.NO_TYPING.search(place["name"]):
         return f"I don't type or press things in {place['name']}. That one's yours."
     if place["page"] and links.hands_off(place["page"]):
@@ -333,8 +345,15 @@ def quiet(what=None):
 
 
 def video(what):
+    import videos
+
     how, amount = what
     place = front()
+    if how in videos.DOES:
+        if place["name"] == "Safari" and (videos.A_VIDEO.search(place["page"]) or how == "corner" and "youtube.com" in place["page"]):
+            return videos.DOES[how](amount)
+        tell("That one works with a YouTube video up.")
+        return False
     if place["name"] != "Safari" or not VIDEO_SITES.search(place["page"]):
         if how == "full screen":
             return press("f", "control", "command")
@@ -531,6 +550,8 @@ def find(words):
 
 def key(name):
     place = front()
+    if name == "escape" and place.get("stuck"):  # that's what closes the menu it's stuck on
+        return press("escape")
     if not safe_to_type(place, pressing_enter=name == "enter" or name[0] == "enter"):
         return False
     if name in ("enter", "escape", "tab", "space", "down", "up"):
@@ -1491,6 +1512,8 @@ def hush():
     return talking
 
 
+SAID_NEXT = KEPT.get("SAID_NEXT", [])  # in free flow, where what you say next waits its turn
+MORE_TO_DO = False  # True while there's another step after the one she's on, so nothing waits around to tell you something
 OUT_LOUD = True  # False while Claude is the one asking. Then the answer goes to Claude, and shows on the screen
 
 

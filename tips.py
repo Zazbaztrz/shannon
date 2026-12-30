@@ -22,8 +22,9 @@ ASKED = re.compile(
 WHAT_ELSE = re.compile(rf"^{SO}(?:what else(?: (?:can|could|do) (?:i|you) {SAY})?|anything else|(?:(?:show|give|tell) me )?(?:some |a few |any )?more(?: (?:ideas|examples|things|of (?:those|them)))?|(?:any|got any) (?:more|other) (?:ideas|examples))[\s.!?]*$", re.I)
 
 EXAMPLES = {
-    "YouTube": ["how long is this video?", "click the first video", "skip the ad", "who made this?", "how much is left?", "skip ahead 30 seconds", "play it at 1.5 speed", "full screen", "turn on captions", "search for Rick Shiels", "next video", "go to Shorts", "go to my subscriptions", "like this video", "read the comments", "go to watch later", "copy the link", "go back 10 seconds"],
-    "TradingView": ["make it the 5 minute", "now Nvidia", "what's the price?", "let me know when it hits 22,000", "compare it with SPY", "show me the news on it", "go back to the last chart", "switch to the daily", "what about gold?", "zoom in", "is this bullish?", "how's it doing?"],
+    "a YouTube video": ["skip to the part about putting", "what are the chapters?", "how much is left?", "skip the intro", "loop this", "put it in 1080p", "watch this later", "summarize this video", "play it at 1.5 speed", "skip ahead 30 seconds", "play this on the TV", "who made this?", "skip the ad", "full screen", "turn on captions", "next video", "like this video", "read the comments", "play something like this", "stop after this one", "show me the transcript", "go to the last five minutes", "copy the link", "go back 10 seconds"],
+    "YouTube": ["click the first video", "the second one", "the one from Golf Digest", "search for Rick Shiels", "go to Shorts", "go to my subscriptions", "go to watch later", "scroll down", "only the short ones", "newest first", "go back"],
+    "TradingView": ["make it the 5 minute", "now Nvidia", "what's the price?", "let me know when it hits 22,000", "compare it with SPY", "show me the news on it", "any red folder news today?", "what did CPI come in at?", "go back to the last chart", "switch to the daily", "what about gold?", "zoom in", "is this bullish?", "how's it doing?"],
     "Gmail": ["show me my unread emails", "search my email for Fidelity", "compose", "make the subject lunch tomorrow", "reply", "archive this", "next email", "go to my drafts", "back to my inbox", "go to my sent mail", "forward this", "mark this as unread"],
     "Spotify": ["play Last Night by Morgan Wallen", "play my liked songs", "skip this", "what song is this?", "turn on shuffle", "go to my library", "show me my queue", "like this song", "set the volume to 40", "search for Drake", "repeat this song", "start from the first song", "play some jazz", "turn it down"],
     "Google Maps": ["directions to the nearest gas station", "avoid tolls", "from Atlanta instead", "make it walking", "what about Pinehurst?", "how far is it to Hilton Head?", "what's the weather there?", "find coffee near there", "by train", "directions home", "zoom in"],
@@ -35,6 +36,11 @@ EXAMPLES = {
     "Google": ["the first one", "the one from ESPN", "open the first three", "images", "just the news", "only from this week", "what about Pebble Beach?", "next page", "show it on the map", "search that on YouTube", "scroll down", "make the text bigger", "go back"],
     "a video": ["pause", "go back 10 seconds", "skip the intro", "next episode", "full screen", "turn on captions", "skip ahead a minute", "start it over", "turn it up"],
     "a page": ["who wrote this?", "how long would this take to read?", "read this to me", "find revenue on this page", "click the first link", "scroll down", "summarize this page", "reader mode", "press Subscribe", "show me numbers", "make the text bigger", "reopen the tab I just closed", "bookmark this", "copy the link", "close the other tabs", "go back"],
+    "LinkedIn": ["check my notifications", "who viewed my profile?", "how's my post doing?", "start a post that says Shannon is live on GitHub", "go to my profile", "find finance internships in Boston", "check my messages", "show me my saved posts", "see who sent me requests", "scroll down", "go to my posts", "search for wealth management"],
+    "GitHub": ["go to the issues", "did the tests pass?", "how many people have looked at it?", "who starred it?", "show me the commits", "go to my repos", "what's trending?", "go to the readme", "check my notifications", "make a new repo", "search for speech recognition"],
+    "Forex Factory": ["what's coming out today?", "any red folder news tomorrow?", "when's CPI?", "what did jobless claims come in at?", "go to tomorrow", "show me next week", "go to the news", "go back to this week", "read the page to me", "scroll down", "make the text bigger"],
+    "Yahoo Finance": ["go to my portfolio", "show me the top gainers", "biggest losers", "what's most active?", "what's trending?", "go to the earnings calendar", "show me the news", "scroll down"],
+    "Reddit": ["click the first post", "go to popular", "show me my saved posts", "go to my profile", "make a post", "check my notifications", "search for putting drills", "scroll down", "go back"],
     "Google Docs": ["add a comment", "word count", "make this a heading", "page break", "find revenue", "suggesting mode", "download it as a PDF", "make it bold", "add a footnote", "back to editing mode", "clear the formatting", "undo that", "start dictation"],
     "Google Sheets": ["insert a row", "go to cell B12", "make these dollars", "next sheet", "select this column", "find revenue", "fill down", "add a column to the right", "new sheet", "hide this column", "make it a percent", "undo that", "download it as a PDF"],
     "Google Slides": ["start the slideshow", "next slide", "new slide", "duplicate this slide", "show my speaker notes", "present from the beginning", "end the slideshow", "previous slide", "find revenue", "undo that"],
@@ -59,15 +65,16 @@ EXAMPLES = {
     "Claude": ["pull up MNQ", "open my downloads folder", "set a timer for 10 minutes", "look at my screen", "read that out loud", "new chat", "take a screenshot", "next song"],
     "an app": ["put it on the left half", "take a screenshot", "undo that", "save this", "minimize this", "switch to Safari", "close this window", "zoom in", "go back to the last app"],
 }
-FOR_CLAUDE = {"summarize this page"}  # these go to Claude, with the page
+FOR_CLAUDE = {"summarize this page", "summarize this video"}  # these go to Claude, with the page
 FOR_CLAUDE_TOO = ("leave it", "for Claude")  # "What can you do in Excel?" typed to Claude is for Claude
 ALSO = {"a chart": "TradingView", "chart": "TradingView", "charts": "TradingView", "trading view": "TradingView", "youtube": "YouTube", "email": "Gmail", "g mail": "Gmail", "amazon": "a store", "walmart": "a store", "target": "a store", "best buy": "a store", "ebay": "a store", "maps": "Google Maps", "google": "Google",
         "vscode": "VS Code", "vs code": "VS Code", "visual studio code": "VS Code", "cursor": "VS Code", "docs": "Google Docs", "sheets": "Google Sheets", "slides": "Google Slides", "power point": "PowerPoint", "netflix": "a video", "hulu": "a video", "a web page": "a page", "a website": "a page", "safari": "a page", "chrome": "a page", "imessage": "Messages",
-        "google meet": "Google Meet", "meet": "Google Meet", "claude": "Claude"}
+        "google meet": "Google Meet", "meet": "Google Meet", "linked in": "LinkedIn", "git hub": "GitHub", "forexfactory": "Forex Factory", "yahoo": "Yahoo Finance", "claude": "Claude"}
 WHERE = [(re.compile(where, re.I), name) for where, name in (
-    (r"tradingview\.com/(?:chart|symbols)", "TradingView"), (r"mail\.google\.com", "Gmail"), (r"youtube\.com|youtu\.be", "YouTube"), (r"com\.spotify\.client|open\.spotify\.com", "Spotify"), (r"google\.com/maps/place/", "a place on the map"), (r"google\.com/maps/search", "a list of places"), (r"google\.com/maps|maps\.google|com\.apple\.Maps", "Google Maps"),
+    (r"tradingview\.com/(?:chart|symbols)", "TradingView"), (r"mail\.google\.com", "Gmail"), (r"youtube\.com/(?:watch|live/)", "a YouTube video"), (r"youtube\.com|youtu\.be", "YouTube"), (r"com\.spotify\.client|open\.spotify\.com", "Spotify"), (r"google\.com/maps/place/", "a place on the map"), (r"google\.com/maps/search", "a list of places"), (r"google\.com/maps|maps\.google|com\.apple\.Maps", "Google Maps"),
     (r"(?:www|smile)\.amazon\.|walmart\.com|target\.com|bestbuy\.com|ebay\.com|homedepot\.com|lowes\.com|costco\.com|etsy\.com|wayfair\.com|nike\.com|dickssportinggoods\.com|golfgalaxy\.com|pgatoursuperstore\.com", "a store"),
     (r"netflix\.com/watch|hulu\.com/watch|disneyplus\.com/(?:play|video)|(?:play\.|www\.)?(?:hbo)?max\.com/(?:video|play)|primevideo\.com|peacocktv\.com/watch|vimeo\.com/\d|twitch\.tv/\w|com\.apple\.(?:TV|QuickTimePlayerX)|org\.videolan\.vlc", "a video"),
+    (r"linkedin\.com", "LinkedIn"), (r"//github\.com", "GitHub"), (r"forexfactory\.com", "Forex Factory"), (r"finance\.yahoo\.com", "Yahoo Finance"), (r"reddit\.com", "Reddit"),
     (r"google\.com/search", "Google"), (r"com\.apple\.MobileSMS", "Messages"), (r"com\.apple\.reminders", "Reminders"), (r"anthropic\.claude|claude\.ai", "Claude"))]
 KEPT = globals()  # this survives when Shannon picks up new versions of its files
 SHOWN = KEPT.get("SHOWN", {})  # {a place: (when you last asked there, how many of its examples you've seen)}
@@ -111,8 +118,8 @@ def asked(text, by_name=False):
 def title(name):
     if name in ("a place on the map", "a list of places"):
         return f"With {name.replace(' on the map', '')} up, you can say"
-    if name in ("something in a store", "a recipe"):
-        return f"With {name.replace(' in a store', ' to buy')} up, you can say"
+    if name in ("something in a store", "a recipe", "a YouTube video"):
+        return f"With {name.replace(' in a store', ' to buy').replace('YouTube ', '')} up, you can say"
     if name in ("a page", "a video", "a store"):
         return f"On {name if name != 'a page' else 'this page' if place(controls.FRONT['app'], controls.FRONT['page']) == name else name}, you can say"
     if name == "an app":

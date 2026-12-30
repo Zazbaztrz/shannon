@@ -15,69 +15,51 @@ import commands
 import links
 import mac
 import outings
+import inside
 import picking
 import price_watch
 import scripts
 import spots
 import spotify
+import tells
 from hud import tell
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
 
-CLOSE_TABS = """
-on run argv
-    set needle to item 1 of argv
-    set limit to (item 2 of argv) as integer
-    set wantedTitle to item 3 of argv
-    tell application "Safari"
-        if needle is "" then
-            close current tab of front window
-            return "closed 1"
-        end if
-        set total to 0
-        repeat with pass from 1 to 2
-            set windowIDs to id of every window
-            repeat with oneID in windowIDs
-                try
-                    set w to window id (contents of oneID)
-                    repeat with i from (count of tabs of w) to 1 by -1
-                        set pageAddress to URL of tab i of w
-                        set pageTitle to name of tab i of w
-                        set isMatch to false
-                        if pageAddress is not missing value and pageAddress contains needle then set isMatch to true
-                        if wantedTitle is not "" and pageTitle is not missing value and pageTitle contains wantedTitle then set isMatch to true
-                        if isMatch then
-                            if pass is 1 then
-                                set total to total + 1
-                            else
-                                close tab i of w
-                            end if
-                        end if
-                    end repeat
-                end try
-            end repeat
-            if pass is 1 and (total is 0 or (limit > 0 and total > limit)) then return "found " & total
-        end repeat
-        return "closed " & total
-    end tell
-end run
-"""
+def on_site(address, site):
+    """True when an address is on that site: "x.com" is x.com and mobile.x.com, but not netflix.com. "google.com" isn't Gmail, and "google.com/maps" is only the maps."""
+    parts, (host, _, path) = links.urlsplit(address.lower()), site.lower().partition("/")
+    there = re.sub(r"^www\.", "", parts.hostname or "")
+    return (there == host or there.endswith(f".{host}") and host != "google.com") and (parts.path.lstrip("/") + ("?" + parts.query if parts.query else "")).startswith(path)
+
+
+def shows(tab, looks):
+    """True when a tab is one of those: a site, or words in its name or its address."""
+    for look in looks:
+        if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/.*)?", look, re.I):
+            if on_site(tab["address"], look):
+                return True
+        elif re.search(r"[=%/+]", look) and look.lower() in tab["address"].lower() or re.search(rf"(?<![a-z0-9]){re.escape(look)}(?![a-z])", tab["address"], re.I):
+            return True
+        if re.search(rf"(?<!\w){re.escape(look)}(?!\w)", tab["title"], re.I):
+            return True
+    return False
 
 
 def close_tabs(needle, limit, name):
     """Closes matching Safari tabs. Closes nothing if there are more of them than you said."""
-    title = "" if name in commands.SITES or not needle else name  # sites are matched by address alone
-    worked, said, complaint = mac.run(CLOSE_TABS, needle, limit, title)
-    word, _, count = said.strip().partition(" ")
-    if not worked:
-        tell(f"I couldn't close it. If your Mac asks, let Terminal control Safari. ({complaint})")
-    elif word == "closed":
-        tell(f"Closed {count} {name} tab{'' if count == '1' else 's'}." if needle else "Closed that tab.")
-        return True
-    elif count == "0":
+    tabs = read_tabs()
+    if tabs is None:
+        tell("I couldn't see your tabs. If your Mac asks, let Terminal control Safari.")
+        return False
+    found = [tab for tab in tabs if shows(tab, [needle] + ([name] if name and name not in commands.SITES else []))] if needle else [tab for tab in tabs if tab["current"]][:1]
+    if not found:
         tell(f"No {name} tabs are open.")
-    else:
-        tell(f"Found {count} {name} tabs, so I didn't close any. Say how many, or say \"close all the {name} tabs\".")
+    elif limit and len(found) > limit:
+        tell(f"Found {len(found)} {name} tabs, so I didn't close any. Say how many, or say \"close all the {name} tabs\".")
+    elif close_these(found, quiet=True):
+        tell(f"Closed {len(found)} {name} tab{'' if len(found) == 1 else 's'}." if needle else "Closed that tab.")
+        return True
     return False
 
 
@@ -105,22 +87,20 @@ end run
 """  # the ones furthest right go first, so the numbers of the others stay the same
 
 
-def close_these(tabs):
+def close_these(tabs, quiet=False):
     """Closes exactly these tabs, and only if they still show what they did."""
     tabs = sorted(tabs, key=lambda tab: (tab["window"], -int(tab["index"])))
     worked, said, complaint = mac.run(CLOSE_THESE, *(part for tab in tabs for part in (tab["window"], tab["index"], tab["address"])))
     done = int(said.strip().rpartition(" ")[2] or 0) if worked and said.strip().startswith("closed") else 0
     if not worked:
         tell(f"I couldn't close it. If your Mac asks, let Terminal control Safari. ({complaint})")
+    elif quiet:
+        pass
     elif done == 1 and len(tabs) == 1:
         tell(f"Closed {(tabs[0]['title'] or without_www(tabs[0]['address']) or 'a blank tab')[:60]}")
     elif done:
         tell(f"Closed {done} tabs.")
     return done > 0
-
-
-def shows(tab, looks):
-    return any(look.lower() in tab["address"].lower() or re.search(rf"(?<!\w){re.escape(look)}(?!\w)", tab["title"], re.I) for look in looks)
 
 
 KINDS = {  # what makes a tab a shopping tab
@@ -302,6 +282,8 @@ def tab_to_reuse(page, tabs, exact=False):
                 return tab, "" if page == commands.CHART_PAGE else page.replace(commands.CHART_PAGE, layout, 1)
         return None
     path = without_www(page.partition("?")[0])
+    if inside.is_one(page):  # "check my notifications": in the tab you have there, unless you're in the middle of something in it
+        return next(((tab, page) for tab in tabs if inside.host(tab["address"]) == inside.host(page) and (not inside.repo(page) or inside.repo(tab["address"]) == inside.repo(page)) and inside.can_leave(tab["address"])), None)
     if any(page in parts.values() for parts in commands.SECTIONS.values()):  # "the Shorts tab": stay on the site you're on
         for tab in tabs:
             if tab["current"] and without_www(tab["address"]).split("/")[0] == path.split("/")[0]:
@@ -623,9 +605,7 @@ def pick_tab(how, looks, tabs, visited):
                 if tab["address"] == address:
                     return tab
         return others[0] if len(others) == 1 else None
-    def matches(tab, look):
-        return look.lower() in tab["address"].lower() or re.search(rf"(?<!\w){re.escape(look)}(?!\w)", tab["title"], re.I)
-
+    matches = lambda tab, look: shows(tab, [look])
     if how.startswith("find:"):  # "the second YouTube tab"
         found = [t for t in tabs if any(matches(t, look) for look in looks)]
         number = int(how[5:])
@@ -727,6 +707,7 @@ def open_page(page, new_tab=False):
         price = price_watch.off_a_tab(symbol)
         if price:
             return mac.speak(price)
+        symbol = symbol if not new_tab else None
     note = commands.NOTES.pop(page, None)
     tell(note or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
     if page == commands.CHART_PAGE and not note:
@@ -743,6 +724,10 @@ def open_page(page, new_tab=False):
         import screen
 
         screen.the_way_there(page)
+    elif opened and not new_tab and symbol:  # it had to be opened, so the price is in its name in a moment
+        tells.price_when_up(symbol)
+    elif opened and not new_tab:
+        tells.then(page)
     return opened
 
 

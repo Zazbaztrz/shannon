@@ -212,8 +212,8 @@ FOR_CLAUDE = [
     "Close all my tabs", "Close all tabs", "Close that position", "Close the gap you just mentioned", "Close out the memo you just wrote", "Close the deal with Kyle", "Close my position in Nvidia", "Close the two trades", "Click on this profile picture",
    
     "Go to YouTube and find a golf video and summarize it", "Go to Reddit and find out what people think of Shannon",
-    "Go to LinkedIn and write a post", "Yes, go to YouTube and find MrBeast and tell me his newest video",
-    "Claude, go to YouTube and search for MrBeast", "In the Reddit post, find the part about fees", "Go to GitHub and create a new repo",
+    "Go to LinkedIn and write a post about the housing market", "Yes, go to YouTube and find MrBeast and tell me his newest video",
+    "Claude, go to YouTube and search for MrBeast", "In the Reddit post, find the part about fees", "Go to GitHub and create a new repo for the options dashboard",
     "Open Gmail and find my email from Keith", "Watch out for the Fed today", "Play devil's advocate on this trade",
    
     "I want you to think about how people pull up a chart", "When you pull up a chart, make it bigger",
@@ -551,7 +551,7 @@ HEARD = {  # what the speech model made of a short command: what you said
     "Open up my tabs": ("tab", ("list", [], None)), "Open up my tags": ("tab", ("list", [], None)), "Pull up my tabs": ("tab", ("list", [], None)), "Show all my tabs": ("tab", ("list", [], None)), "Let me see my tabs": ("tab", ("list", [], None)),
     "Click Compose into Mail": ("steps", [("url", "https://mail.google.com"), ("press", ("Compose", "button"))]), "Think, compose in Gmail": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]), "Compose in Gmail": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]),
     "Click compose in Gmail": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]), "Press compose on my Gmail tab": ("steps", [("url", "https://mail.google.com"), ("press", ("compose", "button"))]), "Click start a post on LinkedIn": ("steps", [("url", "https://www.linkedin.com"), ("click", ("start a post", 0, ""))]),
-    "Go to GitHub and click issues": ("steps", [("url", "https://github.com"), ("click", ("issues", 0, ""))]), "Click the first video on YouTube": ("click", ("", 1, "video")),
+    "Go to GitHub and click issues": ("url", "https://github.com/issues"), "Go to GitHub and create a new repo": ("url", "https://github.com/new"), "Go to LinkedIn and write a post": ("url", "https://www.linkedin.com/feed/?shareActive=true"), "Click the first video on YouTube": ("click", ("", 1, "video")),
     "Introduce yourself": ("answer", ("say", commands.WHO)), "Who are you": ("answer", ("say", commands.WHO)), "Say hi to everyone": ("answer", ("say", commands.WHO)), "Hey Shannon": ("answer", ("say", "Hi. What do you need?")), "Who made you": ("answer", ("say", commands.MAKER)), "Tell me a joke": None, "Who made the iPhone": None, "What's happening": None, "What's new": None, "What's happening with Nvidia": None,
     "Good luck with that": None, "Nice work closing that": None, "Zoom out and look at the big picture": None,
     # said another way

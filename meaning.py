@@ -162,6 +162,8 @@ def meant(text, front, by_name=False, least=None, timing=False):
         return None
     if re.match(r"(?:please |can you |could you |just )*(?:close|shut|kill|get rid of|x out|exit|quit)\b", text, re.I) and re.match(r"go |open |reopen|show |play$|next|previous|scroll|zoom|bookmark|copy|save|put |maximize|center|like |turn it up|look at", phrase):
         return None  # closing something is never the same as opening or going to it
+    if phrase in ("scroll up", "scroll down") and re.search(r"\b(?:what|which|who|how)(?:'s| is| are| did| has)? (?:(?!further|farther|lower|higher|more)\w+ ){0,3}(?:up|down)\b(?! (?:there|below|here|further|farther|the page|on (?:this|the) page))", text, re.I):
+        return None  # "show me what's down today" is about prices
     if phrase in ("open my last screenshot", "open my last download") and re.match(r"(?:please |can you )*(?:copy|move|delete|rename|send|email|text|share|print|edit|crop)\b", text, re.I):
         return None
     if phrase in ("dark mode", "light mode") and re.search(r"\b(?:charts?|graphs?|candles?)\b", text, re.I):

@@ -75,6 +75,12 @@ PRETEND = Path(tempfile.mkdtemp())
                 os._exit(1)
             if self.code == "take forever":
                 time.sleep(60)
+            if self.code == "answers once":  # and then its app hangs
+                before = os.path.join(os.path.dirname(__file__), "answered")
+                if os.path.exists(before):
+                    time.sleep(60)
+                open(before, "w").close()
+                return D("utxt", "yes"), None
             if self.code == "how many":
                 return D("long", len(MADE)), None
             if self.code == "press enter":
@@ -124,6 +130,14 @@ usual, scripts.LONGEST = scripts.LONGEST, 0.5
 start = time.time()
 check("an app that never answers", scripts.quickly("take forever")[0] is False and time.time() - start < 3, time.time() - start)
 scripts.LONGEST = usual
+soon, scripts.SOON = scripts.SOON, 0.5
+check("something that has answered before", scripts.quickly("answers once") == (True, "yes", ""))
+start = time.time()
+check("isn't waited on for minutes when its app hangs", scripts.quickly("answers once")[0] is False and time.time() - start < 3, time.time() - start)
+check("something new gets the long wait, for your Mac to ask you first", scripts.patience("never asked before") == scripts.LONGEST and scripts.patience("answers once") < 5, scripts.patience("answers once"))
+scripts.TOOK["slow but fine"] = 3.0
+check("and a slow one gets longer", scripts.patience("slow but fine") == 30, scripts.patience("slow but fine"))
+scripts.SOON = soon
 
 asked = []
 ANSWERS = {"return 7": "7", "return true": "true", 'return {1, "two"}': "1, two"}

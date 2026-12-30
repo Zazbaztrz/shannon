@@ -19,6 +19,7 @@ import onward
 import replies
 import safari
 import stocks
+import videos
 from hud import tell
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
@@ -160,7 +161,7 @@ def the_way_there(page, seconds=9):
     asked = {name: values[0] for name, values in parse_qs(page.partition("?")[2]).items()}
     start = time.time()
     for _ in range(24):
-        if mac.HOLDING or time.time() - start > seconds:
+        if mac.called_away() or time.time() - start > seconds:
             return False
         place = mac.front()
         app = buttons.program(place["pid"], place["name"]) if place["pid"] and "/maps/dir" in place["page"] and buttons.allowed() else None
@@ -355,8 +356,8 @@ def off_limits(place):
     return ""
 
 
-def page_for_claude():
-    """The title, address and words of the page you're on, to go with "summarize this article"."""
+def page_for_claude(said_in_it=False):
+    """The title, address and words of the page you're on, to go with "summarize this article". said_in_it: what's said in the video too, off its transcript."""
     tab = safari.front_tab()
     if not tab or not tab["address"].startswith("http"):
         return ""
@@ -366,7 +367,8 @@ def page_for_claude():
         return ""
     about = f"The page I'm on: {tab['title']}\n{tab['address']}"
     if mac.VIDEO_SITES.search(host) or "tradingview" in host:
-        return about
+        words = videos.its_words(tab) if said_in_it and videos.A_VIDEO.search(tab["address"]) else ""
+        return about + (f"\n\n{words}" if words else "")
     text = main_part(page_text())[:12_000]
     return about + (f"\n\nWhat it says:\n{text}" if text else "")
 
@@ -381,6 +383,8 @@ def for_claude(text):
         if words:
             return f"What I have selected:\n{words[:12_000]}"
     browsing = place["app"] == "com.apple.Safari"
+    if browsing and videos.about_it(text):  # "what did he just say?"
+        return page_for_claude(True)
     if browsing and (controls.about_page(text) or stocks.about_it(text, place)):  # "summarize this article", "why is this down today?"
         return page_for_claude()
     if not browsing and place["app"] and controls.about_document(text):

@@ -495,7 +495,7 @@ for text in ("Buy 10 shares", "Buy a call", "Sell two contracts", "Add two contr
     fresh("chart"), commands.remember(("url", PAGES["chart"][1]))
     got = commands.parse(text)
     check(f"{text}  (never)", bool(got) and got[0] == "refuse" and "Trades are yours" in got[1], True)
-for text, wanted in {"Show me the movers": "topgainers", "Show me today's losers": "toplosers", "Find movers near me": "maps/search", "Show me Berkshire's holdings": "13F", "Show me Apple's latest earnings": "Apple+latest+earnings"}.items():
+for text, wanted in {"Show me the movers": "stocks/gainers", "Show me today's losers": "stocks/losers", "Find movers near me": "maps/search", "Show me Berkshire's holdings": "13F", "Show me Apple's latest earnings": "Apple+latest+earnings"}.items():
     fresh("news")
     got = commands.parse(text)
     check(f"{text}  (a page for it)", bool(got) and got[0] == "url" and wanted in got[1], True)

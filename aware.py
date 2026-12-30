@@ -26,6 +26,10 @@ SINCE = KEPT.get("SINCE", time.time())  # when she started
 AT_ONCE = 8
 
 NEW = [  # what's new, newest first. test_aware.py tries every example
+    "Ask, and I'll open it and tell you: \u201chow's the market doing?\u201d, \u201chow's my LinkedIn post doing?\u201d, \u201cwhat are the biggest gainers today?\u201d",
+    "The numbers that move the market: \u201cany red folder news tomorrow?\u201d, \u201cwhen's CPI?\u201d, \u201cwhat did jobless claims come in at?\u201d",
+    "The sites you live in: \u201cwho viewed my LinkedIn profile?\u201d, \u201cgo to my GitHub repos\u201d, \u201cshow me next week on Forex Factory\u201d, \u201cfind finance internships near Boston\u201d",
+    "With a video up on YouTube: \u201cskip to the part about putting\u201d, \u201cwhat are the chapters?\u201d, \u201cloop this\u201d, \u201cput it in 1080p\u201d. Ask Claude \u201cwhat did he say about grip?\u201d, and it gets what's said in it",
     "Ask me about places: \u201cwhat time does Costco close?\u201d. Or \u201cfind coffee near me\u201d, then \u201cwhich one has the best reviews?\u201d, then \u201ctake me to the best one\u201d",
     "Ask what the page says: \u201chow long is this video?\u201d, \u201chow much is it?\u201d, \u201cwho wrote this?\u201d, or \u201cwhat are the ingredients?\u201d and then \u201cwhat's the first step?\u201d with a recipe up",
     "Pick what's on the page: \u201clook up putting drills\u201d, then \u201cthe second one\u201d, then \u201cthe next one\u201d",
@@ -227,7 +231,7 @@ ON_THE_MAC = {  # {the kind: what it did, or how to say it from the details}
         "reopen": "brought back the tab you closed", "forward": "went forward", "new window": "opened a new window"}.get(what),
     "close": lambda what: "closed the tab" if not what[0] else f"closed {site_name('https://' + what[0]) if '.' in str(what[0]) else what[0]}",
     "close tabs": lambda what: "closed those tabs", "tab": lambda what: {"back": "went back to the tab before", "next": "went to the next tab", "previous": "went to the tab before", "list": "showed you your tabs"}.get(what[0], f"went to {site_name(what[2])}" if what[-1] and str(what[-1]).startswith("http") else "switched tabs"),
-    "say no": lambda what: "said no to what was being asked", "back to": lambda what: "went back to the list", "press": lambda what: f"pressed \u201c{what[0]}\u201d", "click": lambda what: f"clicked \u201c{what[0]}\u201d" if what[0] else f"clicked {'the first' if what[1] == 1 else 'a'} {what[2] or 'link'}", "type": lambda what: "typed that",
+    "say no": lambda what: "said no to what was being asked", "back to": lambda what: "went back to the list", "mine": lambda what: f"went to your {what[0]}", "press": lambda what: f"pressed \u201c{what[0]}\u201d", "click": lambda what: f"clicked \u201c{what[0]}\u201d" if what[0] else f"clicked {'the first' if what[1] == 1 else 'a'} {what[2] or 'link'}", "type": lambda what: "typed that",
     "key": lambda what: {"undo": "undid that", "redo": "redid that", "copy": "copied it", "paste": "pasted it", "cut": "cut it", "select all": "selected everything", "enter": "pressed Enter", "save": "saved it"}.get(what),
     "window": lambda what: {"minimize": "minimized it"}.get(what[0], "moved the window"), "hide": lambda what: "hid it", "side by side": lambda what: f"put {what[0]} on the left and {what[1]} on the right", "screenshot": lambda what: "took a screenshot",
     "timer": lambda what: "started a timer", "timers": lambda what: "looked at your timers", "note": lambda what: f"made a note: \u201c{what}\u201d", "folder": lambda what: f"opened your {what} folder", "file": lambda what: "opened the file", "settings": lambda what: "opened that part of System Settings",
@@ -235,9 +239,17 @@ ON_THE_MAC = {  # {the kind: what it did, or how to say it from the details}
     "find": lambda what: f"looked for \u201c{what}\u201d on the page", "later": lambda what: f"put it off until {clock(what[0])}", "every": lambda what: "made that a routine", "price watch": lambda what: "started keeping an eye on the price" if what and what[0] == "set" else "looked at your price alerts",
     "awake": lambda what: "kept your Mac awake" if what and what[0] == "on" else "let your Mac sleep again", "look": lambda what: "sent Claude a picture of your screen", "read": lambda what: "read it to you", "dictation": lambda what: "started dictation" if what else "stopped dictation",
     "claude": lambda what: "sent it to Claude", "this one": lambda what: "looked that up", "define": lambda what: f"looked up what \u201c{what}\u201d means", "say again": lambda what: "said it again", "desktop": lambda what: "showed your desktop", "numbers": lambda what: "put numbers on everything you can click",
-    "reminder": lambda what: f"set a reminder: \u201c{what[0]}\u201d" + (f", {moment(what[1])}" if len(what) > 1 and isinstance(what[1], datetime) else ""), "video": lambda what: {"skip": "skipped ahead" if isinstance(what[1], (int, float)) and what[1] > 0 else "skipped back", "full screen": "made it full screen" if what[1] else "left full screen", "speed": "changed the speed"}.get(what[0]),
+    "reminder": lambda what: f"set a reminder: \u201c{what[0]}\u201d" + (f", {moment(what[1])}" if len(what) > 1 and isinstance(what[1], datetime) else ""), "video": lambda what: with_the_video(*what),
     "app": lambda what: f"opened {what}", "help": lambda what: "showed you what you can say", "mission control": lambda what: "showed you your windows", "system": lambda what: {"dark on": "turned on dark mode", "dark off": "turned off dark mode", "lock": "locked your Mac"}.get(what), "playing": lambda what: "told you what's playing",
 }
+
+
+def with_the_video(how, much):
+    return {
+        "skip": "skipped ahead" if isinstance(much, (int, float)) and much > 0 else "skipped back", "full screen": "made it full screen" if much else "left full screen", "speed": "changed the speed", "rate": "changed the speed", "restart": "started it over", "captions": "turned the captions off" if much is False else "turned on captions",
+        "loop": "put it on repeat" if much else "took it off repeat", "quality": "changed how sharp the video is", "later": "saved it to Watch later" if much else "took it off Watch later", "autoplay": f"turned {'on' if much else 'off'} autoplay", "tv": "opened AirPlay, so you could pick your TV", "corner": "put the video in the corner",
+        "end": "went to the end of it" if not much else "went to the last part of it", "middle": "went to the middle of it", "chapters": "showed you its chapters", "chapter": "told you which chapter it's on" if much == "now" else "went to another chapter", "part": f"went looking for the part about {much}" if much else "went looking for the next place it comes up",
+        "transcript": "opened the transcript"}.get(how)
 
 
 def clock(when):

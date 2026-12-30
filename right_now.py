@@ -8,6 +8,8 @@ import re
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
+import econ
+
 import controls
 
 DAYS = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
@@ -210,7 +212,7 @@ NAMED = {"christmas eve": (12, 24), "christmas": (12, 25), "christmas day": (12,
 MOVING = {"thanksgiving": "Thanksgiving", "good friday": "Good Friday", "labor day": "Labor Day", "memorial day": "Memorial Day", "mlk day": "Martin Luther King Jr. Day", "martin luther king day": "Martin Luther King Jr. Day", "presidents day": "Presidents' Day", "presidents' day": "Presidents' Day", "black friday": "Black Friday", "the day after thanksgiving": "Black Friday"}
 MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
 DAY = rf"(?:today|tomorrow|(?:on |this |next )?{DAYS}|(?:on |the )*(?:{'|'.join(sorted((*NAMED, *MOVING), key=len, reverse=True))})|(?:on )?(?P<mon>{'|'.join(MONTHS)}) (?P<num>\d{{1,2}})(?:st|nd|rd|th)?)"
-MARKET = r"(?:(?:stock |us |u\.s\. |american |equity |options )?markets?|stocks|nyse|nasdaq|new york stock exchange|stock exchange|wall street)"
+MARKET = r"(?:(?:stock |us |u\.s\. |american |equity |options )?markets?|stocks|(?:major |big |main )?(?:index(?:es)?|indices|averages)|nyse|nasdaq|new york stock exchange|stock exchange|wall street)"
 
 
 def open_day(day):
@@ -289,7 +291,7 @@ def in_the_news(text):
         there = new_york()
         if there and there.weekday() < 5 and (4, 0) <= (there.hour, there.minute) < (9, 30) and there.date().isoformat() not in CLOSED:
             return "url", "https://www.tradingview.com/markets/stocks-usa/market-movers-pre-market-gainers/"
-        return "url", "https://finviz.com/screener.ashx?v=110&s=ta_topgainers"
+        return "url", "https://finance.yahoo.com/markets/stocks/gainers/"
     if full(rf"{ASK}(?:what(?:'s|s| is)(?: all)? (?:going on|happening|new)|what (?:happened|did i miss)|catch me up(?: on what's (?:going on|happening))?|any (?:big )?news) (?:in|around|with) the (?:world|country|news|us|u\.?s\.?|united states|headlines)(?: {WHEN})*|{ASK}(?:what(?:'s|s| is| are)|show me|give me|check|see|pull up)(?: the| today's| the latest| the top| the big| this morning's)* (?:headlines|top stories|world news|news headlines|top news)(?: {WHEN})*|{ASK}(?:catch me up on|what's in) the news(?: {WHEN})*|{ASK}(?:show me|give me|check|see|pull up|open|bring up|let me see) (?:today's|this morning's|tonight's|this week's) news(?: {WHEN})*", text):
         return "app", "News"
     if full(rf"{ASK}(?:(?:show me|pull up|what|which|how(?:'s| are| is)|check|see|let me see|give me|open|what(?:'s|s| is| are))(?: (?:the|are|is|all the|today's))* )?(?:(?:leading|best|worst|top|hottest|strongest|weakest|market|stock|s&p) )*(?:sectors?|industries|industry groups?)(?: (?:performance|is|are|doing|looking|up|down|leading|lagging|the most|the best|the worst|most|today|right now|this week|moving|hot|strongest|weakest|best|worst|performing|heat ?map|rotation))*", text) and re.search(r"sector|industr", text, re.I) and not re.search(r"\betf\b|\bin the\b.*sector", text, re.I):
@@ -299,16 +301,29 @@ def in_the_news(text):
     return None
 
 
+AT_A_GLANCE = "https://finance.yahoo.com/markets/"  # the S&P, the Dow and the Nasdaq are at the top, and tells.py reads them out
+AN_INDEX = r"(?:(?:the )?(?:nasdaq|dow(?: jones)?|s ?(?:&|and|n) ?p(?: 500| five hundred)?|russell(?: 2000)?))"
+WAY = r"(?:up|down|green|red|higher|lower|mixed|flat|rallying|tanking|crashing|selling off|in the (?:green|red))"
+
+
 def how_is_it(text):
-    """"How's the market doing?": every stock in the S&P 500 at a glance, green and red."""
-    if full(rf"{ASK}(?:how|what)(?:'s|s| is| are|'re)(?: the)? (?:overall )?{MARKET} (?:doing|looking(?: like)?|holding up|been doing|performing|moving)(?: {WHEN})*|{ASK}(?:are|is) (?:we|the market|stocks|everything) (?:green|red|up or down|green or red|in the (?:green|red))(?: (?:or (?:red|green)))?(?: {WHEN})*", text):
-        return "url", "https://finviz.com/map.ashx"
-    if full(rf"{ASK}(?:how|where) did(?: the)? {MARKET} (?:do|close|end|finish|end up|end the day|look)(?: {WHEN})*", text):
-        return "url", "https://finviz.com/map.ashx"
+    """"How's the market doing?": the big indexes, and she says how far they're up or down."""
+    ago = re.search(r"\b(?:yesterday|last (?:week|month|year|night)|monday|tuesday|wednesday|thursday|friday)\b", text, re.I)
+    if full(rf"{ASK}(?:how|what)(?:'s|s| is| are|'re)(?: the)? (?:overall )?{MARKET} (?:doing|looking(?: like)?|holding up|been doing|performing|moving|at)(?: {WHEN})*|{ASK}how(?:'s|s| is| are|'re| bad is| good is| bad are| green is| red is)(?: the)? (?:overall |stock )?markets?(?: {WHEN})*|{ASK}did(?: the)? (?:{MARKET}|{AN_INDEX}) (?:close|end|finish|go|do)(?: the day)? (?:{WAY}|well|good|bad|okay|ok)(?: {WHEN})*|{ASK}(?:are|is) (?:we|the market|the markets|stocks|everything|{AN_INDEX}) {WAY}(?: (?:or {WAY}|a lot|a little|much|big|bad|hard|a ton))?(?: {WHEN})*", text) and not ago:
+        return "url", AT_A_GLANCE
+    if full(rf"{ASK}what(?:'s|s| is| does)(?: the)? (?:overall |stock )?market look like(?: {WHEN})*|{ASK}how (?:much|far)(?:'s|s| is| are) (?:the )?(?:{MARKET}|{AN_INDEX}) (?:up|down|off)(?: {WHEN})*", text) and not ago:
+        return "url", AT_A_GLANCE
+    if full(rf"{ASK}(?:how|where|what) did(?: the)? (?:{MARKET}|{AN_INDEX}) (?:do|close|end|finish|end up|end the day|look)(?: at)?(?: {WHEN})*", text):
+        return "url", "https://finviz.com/map.ashx" if ago else AT_A_GLANCE
     best = full(rf"{ASK}(?:(?:what|who|which)(?: stocks| ones)?(?: are| were|'s|s| is)|show me|pull up|give me|open|see|find(?: me)?|let me see|bring up)?(?: (?:the|today's|this morning's))*(?: ?(?:top|biggest|best|worst|largest|big))+ (?:(?:stock )?(?P<w>gainers?|winners?|movers?|losers?|decliners?|performers?|performing stocks|stocks))(?: (?:on the (?:day|market)|in the (?:market|s&p|nasdaq)|so far|{WHEN}))*", text)
+    if full(rf"{ASK}(?:what(?:'s|s| is| are)|show me|which is|which are)(?: the)? (?:most active|most traded|busiest)(?: (?:stocks?|names?|ones?|tickers?))?(?: {WHEN})*", text):
+        return "url", f"{AT_A_GLANCE}stocks/most-active/"
+    most = full(rf"{ASK}(?:(?:what|which)(?:'s| is| are)?(?: (?:stocks?|names|ones|tickers))|who(?:'s| is)?)(?: (?:is|are|went|have gone|moved|has))? (?P<w>up|down|dropped|fell|gained|lost|fallen|climbed|jumped)(?: the)? (?:most|biggest|the most)(?: {WHEN})*", text)
+    if most:
+        return "url", f"{AT_A_GLANCE}stocks/{'losers' if re.match('down|dropped|fell|lost|fallen', most['w'], re.I) else 'gainers'}/"
     if best and not (best["w"].lower() == "stocks" and not re.search(r"today|right now|this morning|on the day", text, re.I)):
         down = re.search(r"\bworst\b|loser|decliner", text, re.I)
-        return "url", f"https://finviz.com/screener.ashx?v=110&s=ta_top{'losers' if down else 'gainers'}"
+        return "url", f"https://finance.yahoo.com/markets/stocks/{'losers' if down else 'gainers'}/"
     if full(rf"{ASK}(?:turn on|put on|watch|play|show me|pull up)(?: some| the)? (?:live |tv |cable )?news(?: channel| on tv| live)?(?: {WHEN})*", text) and not re.search(r"pull up|show me", text, re.I):
         return "url", "https://www.youtube.com/results?search_query=live+news"
     return None
@@ -396,8 +411,8 @@ CME_HOURS = "https://www.cmegroup.com/trading-hours.html"
 
 def futures(text, now=None):
     """Futures trade nearly around the clock: Sunday at 6 PM to Friday at 5 PM, with an hour off each day at 5. Around holidays they don't, and CME has a page for that."""
-    if full(rf"{ASK}(?:how|what|where)(?:'s|s| is| are|'re)?(?: the)? (?:stock |index |overnight |market )*futures?(?: markets?)?(?: (?:doing|looking|look|trading|at|up to|moving|like))*(?: {WHEN})*|{ASK}(?:are|is)(?: the)? (?:stock |index |overnight )*futures?(?: markets?)? (?:up|down|green|red|higher|lower)(?: or (?:up|down|green|red))?(?: {WHEN})*", text):
-        return "url", "https://finviz.com/futures.ashx"
+    if full(rf"{ASK}(?:how|what) do(?: the)? (?:stock |index |overnight |market )*futures look(?: like)?(?: {WHEN})*|{ASK}(?:how|what|where)(?:'s|s| is| are|'re)?(?: the)? (?:stock |index |overnight |market )*futures?(?: markets?)?(?: (?:doing|looking|look|trading|at|up to|moving|like))*(?: {WHEN})*|{ASK}(?:are|is)(?: the)? (?:stock |index |overnight )*futures?(?: markets?)? (?:up|down|green|red|higher|lower)(?: or (?:up|down|green|red))?(?: {WHEN})*", text):
+        return "url", "https://www.cnbc.com/markets/pre-markets/"  # ten minutes behind. Yahoo's are more like forty
     match = full(rf"{ASK}(?:when|what time|until when)(?: do| does| is| are|'s|s)?(?: the)? {FUTURES} (?P<w>opens?|closes?|reopens?|start|stop|halt)(?: (?:trading|back up|up|again))*(?: (?P<d>{DAY}))?", text) or full(
         rf"{ASK}(?:are|is|do|does)(?: the)? {FUTURES} (?P<w>open|closed|trading|trade)(?: (?:right now|now|still|yet))*(?: (?P<d>{DAY}))?", text)
     now = now or new_york()
@@ -603,4 +618,4 @@ def look_up(text, company=lambda name: False, now=None):
     other = full(rf"{ASK}(?:when|what day)(?: does| do| is| are|'s| will)(?: the)? (?P<n>{OTHER_FUTURES}) (?:expir\w*|roll\w*)(?: over)?(?: (?:next|again|date|day))*", text) or full(rf"{ASK}(?:what(?:'s| is)|show me|check|look up) (?:the )?(?:(?:initial|day|intraday|maintenance|overnight) )*margins?(?: requirements?)? (?:on|for|to trade) (?P<n>{OTHER_FUTURES}|{INDEX_FUTURES})", text)
     if other:
         return google(f"{other['n']} futures {'margin requirement' if 'margin' in text.lower() else 'expiration date'}")
-    return futures(text, now) or how_is_it(text) or on_tv(text) or on_the_calendar(text) or weather(text) or traffic(text) or sun_and_tide(text) or sports(text) or coming_out(text, company) or exchanged(text) or trading_days(text) or language(text) or words(text)
+    return futures(text, now) or econ.asked(text) or how_is_it(text) or on_tv(text) or on_the_calendar(text) or weather(text) or traffic(text) or sun_and_tide(text) or sports(text) or coming_out(text, company) or exchanged(text) or trading_days(text) or language(text) or words(text)

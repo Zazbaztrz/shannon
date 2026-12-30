@@ -108,8 +108,8 @@ def touches(spot, room):
     return left < room[0] + room[2] and left + wide > room[0] and top < room[1] + room[3] and top + tall > room[1]
 
 
-def walk(top, room=None, most=4000, seconds=2.5):
-    """Everything under this element, in reading order. With a room, only what you can see."""
+def walk(top, room=None, most=4000, seconds=2.5, backwards=False):
+    """Everything under this element, in reading order. With a room, only what you can see. backwards: from the end, where pages put the menus that pop up."""
     waiting, seen, stop = [top], 0, time.time() + seconds
     while waiting and seen < most and time.time() < stop:
         facts = Facts(waiting.pop())
@@ -117,7 +117,7 @@ def walk(top, room=None, most=4000, seconds=2.5):
         if room and facts.spot and facts.spot[2] > 0 and facts.spot[3] > 0 and not touches(facts.spot, room):
             continue
         yield facts
-        waiting.extend(reversed(facts.inside))
+        waiting.extend(facts.inside if backwards else reversed(facts.inside))
 
 
 # ---------------------------------------------------------------- what's in the window
@@ -333,6 +333,18 @@ def web_page(app):
     return next((facts.element for facts in walk(main, room, most=800, seconds=1.5) if facts.role == "AXWebArea"), None) if main else None
 
 
+def page_area(app):
+    """The part of a browser's window that shows the page: (left, top, width, height). The page itself can be much longer. None if there isn't one."""
+    main, room = window(app)
+    seen = None
+    for facts in walk(main, room, most=800, seconds=1.5) if main else ():
+        if facts.role == "AXScrollArea" and facts.spot:
+            seen = facts.spot
+        if facts.role == "AXWebArea":
+            return seen or facts.spot and room and (max(facts.spot[0], room[0]), max(facts.spot[1], room[1]), min(facts.spot[2], room[2]), min(facts.spot[3], room[3]))
+    return None
+
+
 def outline(app, everything=False, top=None, most=180, letters=12_000, enough=lambda: False):
     """The window in reading order: its words, with a number in front of everything you can press or type in.
 
@@ -384,6 +396,18 @@ def scrolled(app):
             value, = ask(bar, "AXValue") if bar else (None,)
             if isinstance(value, (int, float)):
                 return value > 0.01
+    return False
+
+
+def to_the_top(app):
+    """Goes back to the top of the page, by its own scroll bar. False when it doesn't have one."""
+    from ApplicationServices import AXUIElementSetAttributeValue
+
+    main, _ = window(app)
+    for facts in walk(main, most=200, seconds=0.8) if main else ():
+        if facts.role == "AXScrollArea":
+            bar, = ask(facts.element, "AXVerticalScrollBar")
+            return bool(bar) and AXUIElementSetAttributeValue(bar, "AXValue", 0.0) == 0
     return False
 
 
@@ -448,7 +472,27 @@ def press(thing):
     return click_at(thing.spot)
 
 
-def click_at(spot):
+def is_on(thing):
+    """True or False for a switch, or for something on a menu that gets a check mark. None when it isn't that kind."""
+    value, mark = ask(thing.element, "AXValue", "AXMenuItemMarkChar")
+    return bool(mark) if isinstance(mark, str) and mark else value in (1, True, "1") if isinstance(value, (int, bool)) or value in ("0", "1") else None
+
+
+def pass_over(spot):
+    """Moves the pointer across a spot and puts it back, for things that only show when it's there."""
+    from pynput.mouse import Controller
+
+    mouse = Controller()
+    before = mouse.position
+    middle = spot[0] + spot[2] / 2, spot[1] + spot[3] / 2
+    for away in (0, 4, 8):
+        mouse.position = (middle[0] + away, middle[1] + away)
+        time.sleep(0.03)
+    time.sleep(0.12)
+    mouse.position = before
+
+
+def click_at(spot, right=False):
     if not spot or spot[2] <= 0 or spot[3] <= 0:
         return False
     from pynput.mouse import Button, Controller
@@ -457,7 +501,7 @@ def click_at(spot):
     before = mouse.position
     mouse.position = (spot[0] + spot[2] / 2, spot[1] + spot[3] / 2)
     time.sleep(0.08)
-    mouse.click(Button.left)
+    mouse.click(Button.right if right else Button.left)
     time.sleep(0.08)
     mouse.position = before
     return True

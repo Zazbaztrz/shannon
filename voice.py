@@ -84,6 +84,8 @@ import scripts
 import shortcuts
 import spots
 import spotify
+import inside
+import videos
 import vocab
 import voice_test
 from hud import tell
@@ -105,7 +107,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "econ", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "videos", "inside", "tells", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -180,7 +182,11 @@ def pick_up():
 def run_command(kind, target):
     """Does one thing on this computer. Returns False if it couldn't."""
     if kind == "steps":
-        return run_steps(target)
+        try:
+            return run_steps(target)
+        finally:
+            if IS_MAC:
+                mac.MORE_TO_DO = False
     if kind == "checkup":
         tell("Checking everything. This takes a few seconds.")
         return checkup.tell(lambda audio: ears.hear(MODEL, audio, commands.how_sure))
@@ -197,7 +203,17 @@ def run_command(kind, target):
     if kind == "define":  # not in the Mac's dictionary? Then it's one for Claude
         return IS_MAC and mac.define(target) or deliver(f"What does \"{target}\" mean?", True, SEND)
     if kind == "fact":  # "how much is it?", "what's the next step?". The page doesn't say? Then Claude gets the question, and the page's words
-        return IS_MAC and facts.do(target) or deliver(target[-1], True, SEND, extra=screen.page_for_claude() if IS_MAC else "")
+        return IS_MAC and facts.do(target) or deliver(target[-1], True, SEND, extra=screen.page_for_claude(videos.about_it(target[-1])) if IS_MAC else "")
+    if kind == "video" and target[0] == "part" and IS_MAC:  # "skip to the part about risk". Nobody says it in so many words? Then Claude gets all of it, to say where
+        there = mac.video(target)
+        if there == "ask":
+            return mac.OUT_LOUD and deliver(f"Where in this video is the part about {target[1]}? Tell me the time it starts, in one short sentence.", True, SEND, extra=screen.page_for_claude(True))
+        return bool(there)
+    if kind == "mine" and IS_MAC:  # "go to my trips". No link says so? Then Claude gets it, and the page's words
+        there = inside.go_to_yours(target)
+        if there == "ask":
+            return mac.OUT_LOUD and deliver(target[1], True, SEND, extra=screen.page_for_claude())
+        return bool(there)
     if kind == "say no":  # "don't allow". Nothing asking? Then it was for Claude
         return IS_MAC and screen.say_no() or deliver(target, True, SEND)
     if kind == "nothing yet":  # "um, hold on"
@@ -410,7 +426,7 @@ def ask_for_hands():
         buttons.ask_for_it()
 
 
-ON_THE_PAGE = {"in app", "click", "click each", "press", "press any", "part", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
+ON_THE_PAGE = {"in app", "click", "click each", "press", "press any", "part", "mine", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
 
 
 WORKING = threading.Event()  # set while something you said is being done
@@ -445,6 +461,8 @@ def run_steps(actions):
     for number, (kind, target) in enumerate(actions):
         waiting = kind in ("url", "urls", "click", "this one", "back to") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE and not (kind == "url" and spotify.takes(target))
         ahead = bool(begun) and not number  # this one is under way already
+        if IS_MAC:
+            mac.MORE_TO_DO = number + 1 < len(actions)
         before = begun["before"] if ahead else safari.looking_at() if waiting else ("", "")
         if not ahead and not run_command(kind, target):
             if number:
@@ -787,7 +805,7 @@ def respond(text, args, send):
         opened = ME.pop("opened", None)
         if opened and time.time() - opened[0] < 4 and steps[0][0] in ON_THE_PAGE:  # the page you asked for a moment ago may still be on its way
             safari.wait_for_page(opened[1], ("", ""), 5, settle=0.1)
-        aware.NOW["said"] = commands.own_words(text)
+        aware.NOW["said"] = following.MADE.get(commands.BY_NAME.sub("", text)) or commands.own_words(text)  # "what about CPI?" stands for "when's CPI?"
         safari.INSTEAD.clear()
         worked = run_command(*action)
         aware.NOW.clear()
@@ -1067,6 +1085,8 @@ def main():
     if IS_MAC:
         threading.Thread(target=wake_quick, args=(testing,), daemon=True).start()
     heard = queue.Queue()
+    if IS_MAC:
+        mac.SAID_NEXT[:] = [heard]
     threading.Thread(target=record, args=(events, heard), daemon=True).start()
     if IS_MAC:
         hands.open_door(heard)

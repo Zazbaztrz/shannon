@@ -178,7 +178,7 @@ for said, want in {
 got = does("Pull up Investopedia's options page")
 check("someone's page: the tab if it's open, and otherwise it's looked up", got and got[0] == "tab" and got[1][0] == "find" and got[1][2] == SEARCH + "Investopedia+options+page", got)
 got = does("Go to CNBC's markets page")
-check("and theirs, on a site she knows", got and got[0] == "tab" and got[1][2] == SEARCH + "CNBC+markets+page", got)
+check("and theirs, on a site she knows", got == ("url", "https://www.cnbc.com/markets/"), got)
 
 for said, want in {
     "Hide everything else": ("key", "hide others"), "Hide all the other apps": ("key", "hide others"), "Force quit Spotify": ("key", "force quit"),
@@ -265,6 +265,12 @@ for said in (
 ):
     got = does(said)
     check(f"for Claude: {said}", got is None or got[0] == "look", got)
+
+for said, symbol in {"What's the S&P at?": "SP:SPX", "What's the VIX?": "TVC:VIX", "What's the ten year at?": "TVC:US10Y"}.items():
+    got = does(said)
+    check(f"{said}: and the price is said", got and got[0] == "url" and commands.PRICE_OF.get(got[1]) == symbol, (got, dict(commands.PRICE_OF)))
+for said in ("What's the market doing right now?", "What's the market at?"):
+    check(said, does(said) == ("url", "https://finance.yahoo.com/markets/"), does(said))
 
 print(f"{checked} ways of putting it checked, {wrong} wrong")
 sys.exit(bool(wrong))

@@ -49,8 +49,7 @@ for wanted, questions in {
     ("url", CHART + "TVC%3AGOLD"): "What's gold at|Where's gold at|How's gold doing",
     ("url", CHART + "CME_MINI%3AMNQ1%21"): "What's MNQ at|How's MNQ doing",
     ("url", GOOGLE + "Nvidia+next+earnings+date"): "When does Nvidia report earnings|When does Nvidia report|Is Nvidia reporting this week|Nvidia earnings date",
-    ("url", GOOGLE + "next+CPI+release+date"): "When is CPI|When's the next CPI report|Is there CPI this week",
-    ("url", GOOGLE + "next+Fed+meeting+date"): "When is the next Fed meeting|When does the Fed meet",
+    ("url", "https://www.forexfactory.com/calendar?month=this"): "When is CPI|When's the next CPI report|When is the next Fed meeting|When does the Fed meet", ("url", "https://www.forexfactory.com/calendar?week=this"): "Is there CPI this week",
     ("url", GOOGLE + "earnings+calendar+this+week"): "Who's reporting this week|What earnings are coming out this week|Show me the earnings calendar",
     ("url", "https://translate.google.com/?sl=auto&tl=es&text=thank+you&op=translate"): "How do you say thank you in Spanish|What's thank you in Spanish|Translate thank you to Spanish",
     ("define", "contango"): "Define contango|What's the definition of contango",
@@ -90,11 +89,11 @@ market(datetime(2027, 1, 9, 12, 0), **{"Is the market open": "No, it's closed to
 market(datetime(2027, 1, 13, 17, 30), **{"Are futures open": "Futures are closed. They open today at 6 PM.", "When do futures open": "Futures are closed. They open today at 6 PM."})
 market(datetime(2027, 1, 14, 20, 0), **{"Are futures open": "Futures are open. They stop at 5 PM tomorrow for the weekend.", "Is the market open on Monday": "No, it's closed Monday for Martin Luther King Jr. Day. It opens Tuesday at 9:30 AM."})
 market(datetime(2028, 12, 1, 12, 0), **{"Is the market open": None})  # past the end of the list, so it's Claude's
-MOVERS, CALENDAR = "https://finviz.com/screener.ashx?v=110&s=ta_top", "https://www.forexfactory.com/calendar?"
+MOVERS, CALENDAR, MARKETS = "https://finance.yahoo.com/markets/stocks/", "https://www.forexfactory.com/calendar?", "https://finance.yahoo.com/markets/"
 for text, when in {"Pull up the economic calendar for this week": "week=this", "Show me the economic calendar for tomorrow": "day=tomorrow", "Check the econ calendar for next week": "week=next"}.items():
     check(text, ask(text), ("url", CALENDAR + when))
 for text in ("Any big movers", "What stocks are moving today", "Any movers this morning", "What names are in play", "Anything moving in the market", "Are any stocks ripping today"):
-    check(text, "market-movers" in str(right_now.in_the_news(text)) or "ta_topgainers" in str(right_now.in_the_news(text)), True)
+    check(text, "market-movers" in str(right_now.in_the_news(text)) or "stocks/gainers" in str(right_now.in_the_news(text)), True)
 for text, want in {"How's the traffic": "https://www.google.com/maps/@?api=1&map_action=map&layer=traffic", "What's traffic like on the Golden Gate Bridge": "https://www.google.com/search?q=Golden+Gate+Bridge+traffic", "How's traffic on 405": "https://www.google.com/search?q=I-405+traffic", "Is there traffic on 17 right now": "https://www.google.com/search?q=Highway+17+traffic",
                    "How's the traffic to work": "https://www.google.com/maps/dir/?api=1&destination=work&travelmode=driving"}.items():
     check(text, ask(text), ("url", want))
@@ -103,8 +102,9 @@ for text in ("How's traffic on our website", "Drive traffic to the site", "How a
 for text in ("What's moving today", "What's popping", "What's popping tonight", "What's running", "Find me movers near Denver", "I need movers for Saturday", "What's moving to the right", "What's hot right now"):
     check(f"{text} (not stocks)", right_now.in_the_news(text), None)
 for text, wanted in {
-    "What are the biggest movers": MOVERS + "gainers", "Show me the top gainers today": MOVERS + "gainers", "What are the biggest losers today": MOVERS + "losers", "Who are the top gainers": MOVERS + "gainers", "Worst performers today": MOVERS + "losers", "What are the best performing stocks today": MOVERS + "gainers",
-    "How did the market close": "https://finviz.com/map.ashx", "How did stocks do today": "https://finviz.com/map.ashx", "How did the market do today": "https://finviz.com/map.ashx",
+    "What are the biggest movers": MOVERS + "gainers/", "Show me the top gainers today": MOVERS + "gainers/", "What are the biggest losers today": MOVERS + "losers/", "Who are the top gainers": MOVERS + "gainers/", "Worst performers today": MOVERS + "losers/", "What are the best performing stocks today": MOVERS + "gainers/",
+    "How did the market close": MARKETS, "How did stocks do today": MARKETS, "How did the market do today": MARKETS, "How's the market doing": MARKETS, "What's the market look like": MARKETS, "How are the indexes doing": MARKETS, "Is the market down a lot": MARKETS, "Is the market up much today": MARKETS, "What's the most active stock": MOVERS + "most-active/", "What are the most active stocks today": MOVERS + "most-active/", "What do futures look like": "https://www.cnbc.com/markets/pre-markets/", "How much is the Dow down": MARKETS, "How much is the market down today": MARKETS, "Who's up the most today": MOVERS + "gainers/", "Which stock dropped the most today": MOVERS + "losers/", "What stock is up the most": MOVERS + "gainers/", "What are futures doing": "https://www.cnbc.com/markets/pre-markets/", "How are futures looking": "https://www.cnbc.com/markets/pre-markets/", "Are futures up": "https://www.cnbc.com/markets/pre-markets/", "Where are futures at": "https://www.cnbc.com/markets/pre-markets/",
+    "How bad is the market today": MARKETS, "Did the market close green": MARKETS, "Did stocks close up today": MARKETS, "What stocks are down the most": MARKETS + "stocks/losers/", "Which stocks are up the most today": MARKETS + "stocks/gainers/", "How's the market": MARKETS, "How are the markets today": MARKETS, "Is the market up": MARKETS, "Is the market up or down today": MARKETS, "Are stocks down": MARKETS, "Is the Nasdaq red today": MARKETS, "What did the Nasdaq do today": MARKETS, "Are we green today": MARKETS,
     "What news is coming out today": CALENDAR + "day=today", "Any economic data today": CALENDAR + "day=today", "What reports are coming out this week": CALENDAR + "week=this", "Any red folder news today": CALENDAR + "day=today", "What data comes out tomorrow": CALENDAR + "day=tomorrow", "Is there any news at 10": CALENDAR + "day=today",
     "Any big news before the open": CALENDAR + "day=today", "What's on the economic calendar this week": CALENDAR + "week=this", "Are there any high impact news events tomorrow": CALENDAR + "day=tomorrow", "What economic events are there next week": CALENDAR + "week=next",
     "Watch CNBC": "https://www.cnbc.com/live-tv/", "Turn on CNBC": "https://www.cnbc.com/live-tv/", "Put CNBC on": "https://www.cnbc.com/live-tv/", "Put on Bloomberg TV": "https://www.bloomberg.com/live/us", "Turn on ESPN": "https://www.espn.com/watch/", "Watch Fox Business": "https://www.youtube.com/results?search_query=fox+business+live",
@@ -112,7 +112,7 @@ for text, wanted in {
 }.items():
     check(text, ask(text), ("url", wanted))
 for text in ("What are the best stocks to buy", "Any news today", "Any news", "What events are there this weekend", "What's the news today", "What numbers do you need", "Is there any data in this file", "What reports do you want", "Watch out for the dog", "Turn on the light", "Who are the top losers in history"):
-    check(f"{text} (none of those)", (ask(text) or ("", ""))[1] in (MOVERS + "gainers", MOVERS + "losers") or "forexfactory" in str(ask(text)), False)
+    check(f"{text} (none of those)", (ask(text) or ("", ""))[1] in (MOVERS + "gainers/", MOVERS + "losers/") or "forexfactory" in str(ask(text)), False)
 for text, wanted in {"Find movers near me": "https://www.google.com/maps/search/?api=1&query=movers+near+me", "Find me some movers in Denver": "https://www.google.com/maps/search/?api=1&query=movers+in+Denver"}.items():
     check(text, ask(text), ("url", wanted))
 for text in ("What news is coming out today", "How did the market close"):  # in Claude's window it's for Claude

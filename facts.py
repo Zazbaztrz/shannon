@@ -604,6 +604,7 @@ def do(target):
     """Answers it. False when the page doesn't say, and then it's one for Claude."""
     import safari
     import spots
+    import videos
 
     what, number, _ = target
     tab = safari.front_tab()
@@ -612,6 +613,8 @@ def do(target):
         return False
     said, source = "", safari.page_source(tab)
     if kind == "video":
+        if what == "left":
+            videos.where_it_is()  # its clock is only right once she's been to the bar
         seen = {**from_youtube(source, tab["address"]), **a_video([thing.name for thing in spots.look(lambda thing: re.search(r"^more actions$", thing.name, re.I) and what not in ("left", "length"), 2.0)], tab["title"])}
         said = say_video(what, seen)
     elif kind == "item":

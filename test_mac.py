@@ -265,13 +265,14 @@ def pretend(name, **parts):
 
 
 class Mouse:
-    position = property(lambda self: MAC.pointer, lambda self, spot: (MAC.did.append(("point", tuple(round(n) for n in spot))), setattr(MAC, "pointer", spot)))
+    position = property(lambda self: MAC.pointer, lambda self, spot: (MAC.did.append(("point", tuple(round(n) for n in spot))), setattr(MAC, "pointer", spot), getattr(MAC, "when_pointing", lambda spot: None)(spot)))
 
     def scroll(self, across, down):
         MAC.did.append(("wheel", down))
 
     def click(self, button):
-        MAC.did.append(("click", tuple(round(n) for n in MAC.pointer)))
+        MAC.did.append(("click" if button != "right" else "right click", tuple(round(n) for n in MAC.pointer)))
+        getattr(MAC, "when_pressed", lambda name: None)("") if button == "right" else None
 
 
 def facts(node, names, _, __):
@@ -288,6 +289,9 @@ def pressed(node, action):
 
 
 def set_to(node, name, value):
+    if node.role == "AXScrollBar":
+        MAC.did.append(("scrolled to", value))
+        getattr(MAC, "when_scrolled", lambda value: None)(value)
     if name == "AXFocused":
         MAC.did.append(("cursor in", node.hint or node.title or node.about))
     if name == "AXFrontmost":
@@ -310,7 +314,7 @@ class Item:
 
 
 pretend("pyperclip", copy=lambda words: setattr(MAC, "clipboard", words), paste=lambda: None if MAC.clipboard.startswith("<") else MAC.clipboard)
-pretend("pynput", keyboard=pretend("pynput.keyboard", Controller=lambda: Bag(tap=lambda key: MAC.did.append(("media key", key))), Key=Bag(media_play_pause="play", media_next="next", media_previous="previous")), mouse=pretend("pynput.mouse", Controller=Mouse, Button=Bag(left="left")))
+pretend("pynput", keyboard=pretend("pynput.keyboard", Controller=lambda: Bag(tap=lambda key: MAC.did.append(("media key", key))), Key=Bag(media_play_pause="play", media_next="next", media_previous="previous")), mouse=pretend("pynput.mouse", Controller=Mouse, Button=Bag(left="left", right="right")))
 pretend(
     "ApplicationServices", AXUIElementCopyMultipleAttributeValues=facts, AXUIElementCopyAttributeValue=lambda node, name, _: (0, node.get(name)), AXUIElementPerformAction=pressed, AXIsProcessTrusted=lambda: True, AXUIElementCreateApplication=lambda pid: MAC.dock if pid == 77 else MAC.program,
     AXUIElementSetMessagingTimeout=lambda *_: 0, AXUIElementSetAttributeValue=set_to, AXValueGetType=lambda value: value.kind, AXValueGetValue=lambda value, kind, _: (True, value.pair))
@@ -596,6 +600,30 @@ check("showtime.com isn't time.com", not safari.is_a({"address": "https://www.sh
 MAC.reset(page="https://www.cnbc.com/markets/")
 MAC.tabs = [["1", "1", True, "https://www.cnbc.com/markets/", "Markets - CNBC"]]
 check("the title of this page, copied", tell_shannon("Copy the title of this page") and MAC.clipboard == "Markets - CNBC" and "Copied" in said(), (MAC.clipboard, said()))
+LOOKALIKES = {"Gmail": ("https://mail.google.com/mail/u/0/#inbox", "Inbox - Gmail"), "Docs": ("https://docs.google.com/document/d/1/edit", "My essay - Google Docs"), "Maps": ("https://www.google.com/maps/place/Second+Cup/", "Second Cup - Google Maps"), "Search": ("https://www.google.com/search?q=putters", "putters - Google Search"),
+    "Netflix": ("https://www.netflix.com/browse", "Home - Netflix"), "X": ("https://x.com/home", "Home / X"), "Singapore": ("https://www.bbc.com/news/singapore-markets", "Markets in Asia"), "Flights": ("https://www.google.com/travel/flights", "Google Flights")}
+
+
+def with_lookalikes(words, *names):
+    """The tabs that are left after saying that, with these ones open, and the one you end up in."""
+    MAC.reset(page=LOOKALIKES[names[0]][0])
+    MAC.tabs = [["1", str(n), n == 1, *LOOKALIKES[name]] for n, name in enumerate(names, 1)]
+    tell_shannon(words)
+    left = {address: name for name, (address, _) in LOOKALIKES.items()}
+    return " ".join(left.get(tab[3], "new") for tab in MAC.tabs), next((left.get(tab[3], "new") for tab in MAC.tabs if tab[2]), "")
+
+
+for words, names, left in (("Close the Google Maps tab", ("Gmail", "Docs"), "Gmail Docs"), ("Close the Google Maps tab", ("Gmail", "Maps", "Search"), "Gmail Search"), ("Close the Google tab", ("Gmail", "Search"), "Gmail"), ("Close all the Google tabs", ("Gmail", "Docs", "Search"), "Gmail Docs"),
+        ("Close the Twitter tab", ("Gmail", "Netflix"), "Gmail Netflix"), ("Close the Twitter tab", ("Netflix", "X"), "Netflix"), ("Close the Gap tab", ("Gmail", "Singapore"), "Gmail Singapore"), ("Close the Gmail tab", ("Maps", "Gmail"), "Maps"), ("Close the Google Flights tab", ("Maps", "Flights"), "Maps"),
+        ("Close the Google Docs tab", ("Gmail", "Docs"), "Gmail"), ("Close the Netflix tab", ("X", "Netflix"), "X")):
+    got = with_lookalikes(words, *names)
+    check(f"{words}, with {' and '.join(names)} open", got[0] == left, (got, said()))
+for words, names, there in (("Go to the Google Maps tab", ("Gmail", "Docs", "Maps"), "Maps"), ("Go to the Twitter tab", ("Gmail", "Netflix", "X"), "X"), ("Go to the Gmail tab", ("Maps", "Gmail"), "Gmail"), ("Go to the Google tab", ("Docs", "Gmail", "Search"), "Search")):
+    got = with_lookalikes(words, *names)
+    check(f"{words}, with {' and '.join(names)} open", got[1] == there, (got, said()))
+got = with_lookalikes("Go to the Google Maps tab", "Gmail", "Docs")
+check("no map open: it isn't Gmail", got[1] == "Gmail" and "Switched" not in said() or got[1] == "new", (got, said(), MAC.did[-2:]))
+
 for words in ("Close the deal", "Get rid of the first bullet", "Drop the last two sentences", "Lose the second paragraph", "Clear the cache", "Close the first position", "Shut the front door", "Go back to sleep"):
     got = with_tabs(words)
     check(f"{words}: that's not about tabs", got == ("", "Fed", True), got)
@@ -1256,6 +1284,163 @@ on_a_page("https://www.cnbc.com/2026/12/29/stock-market-today-live-updates.html"
 check("who wrote it", tell_shannon("Who wrote this?") and spoken() == "It's by Pat Rivers." and not sent, (spoken(), sent))
 voice.deliver = real_deliver
 
+# working the video that's up: its own menus, and what's said in it
+import videos as the_player  # noqa: E402
+
+the_player.time = clock
+
+SAID_IN_IT = (("Chapter 1: What a bond is", ""), ("0 seconds", "In this video I want to give you an idea of what a bond is"), ("9 seconds", "a bond is a way to lend money to a company"), ("Chapter 2: Paying for it with equity", ""), ("1 minute, 10 seconds", "it could sell more shares, so now there are 1.5 million"),
+    ("2 minutes, 25 seconds", "what I just described is issuing equity"), ("Chapter 3: Paying for it with debt", ""), ("2 minutes, 44 seconds", "the other way is to borrow it"), ("4 minutes, 10 seconds", "they get paid interest before the owners get any profit"), ("1 hour, 1 minute, 5 seconds", "and the coupon is what gets paid every six months"))
+MARKS = [(0, "What a bond is"), (70, "Paying for it with equity"), (164, "Paying for it with debt")]
+WITH_CHAPTERS = '{"videoDetails":{"videoId":"aB3dE5gH7jK","title":"How Bonds Work"}},' + ",".join('"macroMarkersListItemRenderer":{"title":{"simpleText":"%s"},"timeDescription":{"simpleText":"%s"}}' % (title, the_player.on_the_clock(at)) for at, title in MARKS)
+
+
+def a_lesson(best=2160, looping=0, saved=False, autoplay=True, transcript=True, source="", now="2 Minutes 40 Seconds", really="3 Minutes 5 Seconds", more=(), scrolled=0, menu_up=False, ad=""):
+    """A lesson on YouTube, with menus that open when they're pressed. Its clock only moves on when the pointer passes over the picture."""
+    at, spot = [0], lambda: (at.__setitem__(0, at[0] + 1), (80, 100 + 3 * at[0], 380, 22))[1]
+    button = lambda words, role="AXButton", **more: Node(role, about=words, spot=spot(), **more)
+    bar = button(f"{now} of 1 Hours 8 Minutes 41 Seconds")
+    play, full = button("Pause (k)"), button("Full screen (f)")
+    play.spot, full.spot = (80, 560 - scrolled, 40, 36), (700, 560 - scrolled, 40, 36)
+    top = [button("Guide"), button("Settings", "AXPopUpButton"), play, button("Mute (m)"), bar, button("What a bond is"), button(f"Autoplay is {'on' if autoplay else 'off'}"), button("Settings", "AXPopUpButton"), button("AirPlay"), full]
+    under = [button("How Bonds Work", "AXHeading"), button("Oak Road Finance", "AXLink"), button("Share"), button("Save to playlist"), button("More actions"), button("more"), *more, button("Another Video 12 minutes, 3 seconds", "AXLink")]
+    web = Node("AXWebArea", "How Bonds Work", (0, 60 - scrolled, 1400, 9000), [*top, *under])  # the whole page, however much of it shows
+    MAC.reset(page=WATCHING, program=Program(Node("AXWindow", "How Bonds Work - YouTube", (0, 25, 1400, 800), [Node("AXScrollArea", "", (0, 60, 1400, 765), [web], bar=Node("AXScrollBar", "", (1390, 60, 10, 765), value=0.4))])))
+    MAC.tabs[0][4], MAC.sources[WATCHING] = "How Bonds Work - YouTube", source or "<html><body>nothing here</body></html>"
+    the_player.HEARD.clear()
+    the_player.SILENT.clear()
+    the_player.LOOKED.clear()
+    parts = {"menu": [], "said": [], "about": [], "lists": [], "ad": [button("Sponsored", "AXHeading"), button("My Ad Center"), *([button("Skip")] if ad == "skip" else [])] if ad else []}
+
+    def show(**changed):
+        parts.update(changed)
+        web.inside = [*parts["ad"], *parts["menu"], *top, *parts["said"], *under, *parts["about"], *parts["lists"]]
+
+    def when_pressed(name):
+        if MAC.did[-1][0] == "right click" and menu_up and sum(did[0] == "right click" for did in MAC.did) == 1:
+            pass  # its own menu was up already, so this one brought up Safari's
+        elif MAC.did[-1][0] == "right click":
+            show(lists=[*(button(f"Comment {n}") for n in range(400)), button("Loop", "AXMenuItem", value=looping), button("Copy video URL", "AXMenuItem")])
+        elif name == "Skip":
+            show(ad=[])
+        elif name == "Settings":
+            show(menu=[] if parts["menu"] else [button(words, "AXMenuItem") for words in ("Sleep timer Off", "Playback speed Normal", "Quality Auto (480p)")])
+        elif name.startswith("Quality"):
+            show(menu=[button("Back to previous menu"), *(button(f"{size}p{' 4K' if size == 2160 else ' HD' if size > 720 else ''}", "AXMenuItem") for size in (2160, 1440, 1080, 720, 480, 360, 240, 144) if size <= best), button("Auto", "AXMenuItem")])
+        elif name == "Save to playlist":
+            show(lists=[button("Save to...", "AXHeading"), button(f"Watch later, Private, {'Selected' if saved else 'Not selected'}", "AXMenuItem"), button("Create new playlist")])
+        elif name == "more" and transcript:
+            show(about=[button("Show transcript")])
+        elif name == "Show transcript":
+            show(said=[button("Transcript", "AXHeading"), button("Transcript settings"), button("Close"), Node("AXTextField", about="Search transcript", spot=spot()), *(button(f"{when} {words}".strip()) for when, words in SAID_IN_IT)])
+        elif name == "Close":
+            show(said=[])
+        elif name in ("Loop", "Auto") or name[:3].isdigit() and "p" in name[:6]:
+            show(menu=[])
+
+    def when_scrolled(value):
+        play.spot, full.spot = (80, 560, 40, 36), (700, 560, 40, 36)
+
+    MAC.when_pressed, MAC.when_scrolled = when_pressed, when_scrolled
+    if ad:
+        show()
+    if ad == "wait":
+        over, usual_look = CLOCK[0] + 12, the_player.look
+        the_player.look = lambda *a, **more: (show(ad=[]) if parts["ad"] and CLOCK[0] > over else None) or usual_look(*a, **more)
+    MAC.when_pointing = lambda spot: setattr(bar, "about", f"{really} of 1 Hours 8 Minutes 41 Seconds") if 80 < spot[0] < 740 and 189 < spot[1] < 560 else None
+
+
+presses = lambda: [did[1] for did in MAC.did if did[0] == "AXPress"]
+a_lesson()
+check("on repeat, from its right-click menu", tell_shannon("Put this on repeat") and ("right click", (410, 374)) in MAC.did and presses() == ["Loop"] and "over and over" in said(), (MAC.did[-4:], said()))
+a_lesson(scrolled=700)
+check("scrolled down past it", tell_shannon("Loop this") and ("scrolled to", 0.0) in MAC.did and ("right click", (410, 374)) in MAC.did and presses() == ["Loop"], (MAC.did[-6:], said()))
+a_lesson(menu_up=True)
+check("its menu was up already, so once more", tell_shannon("Loop this") and [did[0] for did in MAC.did if did[0] in ("right click", "AXPress") or did == ("key", 53)] == ["right click", "key", "right click", "AXPress"], (MAC.did[-8:], said()))
+a_lesson(looping=1)
+check("on repeat already", tell_shannon("Loop this") and not presses() and ("escape",) not in MAC.did and "already on repeat" in said(), (MAC.did[-4:], said()))
+a_lesson(looping=1)
+check("off again", tell_shannon("Stop looping it") and presses() == ["Loop"] and "no more" in said(), (MAC.did[-4:], said()))
+for words, line in {"Put it in 1080p": "1080p HD", "Make it 4K": "2160p 4K", "This is blurry": "2160p 4K", "Lower the quality": "360p", "Put the quality on auto": "Auto", "Play this at the lowest quality": "144p"}.items():
+    a_lesson()
+    check(words, tell_shannon(words) and presses() == ["Settings", "Quality Auto (480p)", line], (presses(), said()))
+a_lesson(best=720)
+check("as good as it gets", tell_shannon("Make it 4K") and presses()[-1] == "720p" and "720p is the best this one has" in said(), (presses(), said()))
+a_lesson()
+check("for later", tell_shannon("Watch this later") and presses() == ["Save to playlist", "Watch later, Private, Not selected"] and ("key", 53) in MAC.did and "Saved to Watch later" in said(), (MAC.did[-4:], said()))
+a_lesson(saved=True)
+check("saved already", tell_shannon("Save this for later") and presses() == ["Save to playlist"] and "already in Watch later" in said(), (presses(), said()))
+a_lesson(saved=True)
+check("off the list", tell_shannon("Take this off my watch later") and presses()[-1] == "Watch later, Private, Selected" and "Took it off" in said(), (presses(), said()))
+a_lesson()
+check("stop after this one", tell_shannon("Turn off autoplay") and presses() == ["Autoplay is on"], (presses(), said()))
+a_lesson(autoplay=False)
+check("it stops already", tell_shannon("Don't play the next one") and not presses() and "stop when this one ends" in said(), (presses(), said()))
+a_lesson()
+check("the TV", tell_shannon("Play this on the TV") and presses() == ["AirPlay"] and "Pick your TV" in said(), (presses(), said()))
+a_lesson()
+check("the end of the video, not of the page", tell_shannon("Skip to the end") and MAC.keys() == [("9",), ("l", "x40"), (124,)], (MAC.keys(), said()))
+a_lesson()
+check("the last five minutes", tell_shannon("Go to the last five minutes") and MAC.keys() == [("9",), ("l", "x11")], (MAC.keys(), said()))
+a_lesson()
+check("the part about something", tell_shannon("Skip to the part about debt") and presses() == ["more", "Show transcript", "2 minutes, 44 seconds the other way is to borrow it", "Close"] and "2:44" in said(), (presses(), said()))
+a_lesson()
+check("where he talks about it", tell_shannon("Where does he talk about the coupon?") and presses()[-2:] == ["1 hour, 1 minute, 5 seconds and the coupon is what gets paid every six months", "Close"] and "1:01:05" in said(), (presses(), said()))
+MAC.did.clear()
+check("another, without reading it all again", tell_shannon("Go to the part where he explains interest") and not presses() and MAC.keys() == [("0",), ("l", "x25")] and "4:10" in said(), (presses(), MAC.keys(), said()))
+a_lesson()
+tell_shannon("Where does he talk about bonds?")
+MAC.did.clear()
+check("where else?", tell_shannon("Where else does he talk about it?") and "only place I found about bonds" in said(), said())
+a_lesson()
+seen = hands.look()[0]
+check("Claude hears how to get at what's said", "show me the transcript" in seen, seen[-300:])
+check("and can", hands.do("show me the transcript", voice.understand, voice.run_command)[1] and "[" in hands.look(find="equity")[0] and "issuing equity" in hands.look(find="equity")[0] and "show me the transcript" not in hands.look()[0], hands.look(find="equity")[0][-300:])
+a_lesson(ad="skip")
+check("an ad's on: she skips it first", tell_shannon("Skip to the part about debt") and presses()[0] == "Skip" and "2 minutes, 44 seconds the other way is to borrow it" in presses(), (presses(), said()))
+usual_look = the_player.look
+a_lesson(ad="wait")
+check("one she can't skip: she waits, and says so", tell_shannon("Go to the last five minutes") and "There's an ad on" in said() and MAC.keys() == [("9",), ("l", "x11")], (MAC.keys(), said()))
+the_player.look = usual_look
+a_lesson(source=WITH_CHAPTERS)
+check("a chapter named for it needs no transcript", tell_shannon("Skip to the part about equity") and not presses() and MAC.keys() == [("0",), ("l", "x7")] and "1:10" in said(), (presses(), MAC.keys(), said()))
+a_lesson()
+sent, real_deliver = [], voice.deliver
+voice.deliver = lambda text, *rest, **more: sent.append((text, more)) or True
+check("not in so many words: Claude gets all of it, to say where", tell_shannon("Skip to the part about seniority") and presses() == ["more", "Show transcript", "Close"] and "don't see anything about seniority" in said() and "seniority" in sent[0][0] and "[4:10] they get paid interest" in sent[0][1]["extra"], (presses(), said(), sent))
+a_lesson()
+sent.clear()
+check("Claude asking isn't sent to Claude", not hands.do("skip to the part about seniority", voice.understand, voice.run_command)[1] and not sent, sent)
+voice.deliver = real_deliver
+a_lesson(transcript=False)
+check("no transcript", tell_shannon("Skip to the part about debt") and "doesn't come with a transcript" in said(), (presses(), said()))
+MAC.did.clear()
+check("and she doesn't go looking for one again", tell_shannon("Skip to the part about equity") and "doesn't come with a transcript" in said() and not presses(), (presses(), said()))
+a_lesson(source=WITH_CHAPTERS)
+check("its chapters", tell_shannon("What are the chapters?") and "2. Paying for it with equity, 1:10" in said() and not presses(), (presses(), said()))
+for words, keys in {"Next chapter": [("0",), ("l", "x16")], "Go back a chapter": [("0",), ("l", "x7")], "Go to chapter 3": [("0",), ("l", "x16")], "Skip to the first chapter": [("0",)], "Start this chapter over": [("0",), ("l", "x16")]}.items():
+    a_lesson(source=WITH_CHAPTERS, really="2 Minutes 0 Seconds" if words == "Next chapter" else "3 Minutes 5 Seconds")
+    check(f"{words}, by the clock as it really is", tell_shannon(words) and not presses() and MAC.keys() == keys, (presses(), MAC.keys(), said()))
+a_lesson(source=WITH_CHAPTERS)
+check("past the last one", not tell_shannon("Next chapter") and "That was the last one" in said(), (presses(), said()))
+a_lesson(source=WITH_CHAPTERS)
+check("which one this is", tell_shannon("What chapter is this?") and spoken() == "Paying for it with debt. That's number 3 of 3.", (spoken(), said()))
+a_lesson(transcript=False)
+check("skip the intro, with no chapters", tell_shannon("Skip the intro") and MAC.keys() == [("l", "x3")] and "skipped 30 seconds" in said(), (MAC.keys(), said()))
+a_lesson()
+check("how much is left, by the clock as it really is", tell_shannon("How much is left?") and spoken() == "1 hour and 5 minutes left.", (spoken(), said()))
+a_lesson()
+tell_shannon("Pause")
+MAC.did.clear()
+controls.FRONT.update(app="com.apple.Safari", page=WATCHING, title="How Bonds Work - YouTube")
+told = screen.for_claude("What does he say about equity?")
+check("Claude gets what's said in it", "How Bonds Work" in told and "I'm at 3:05" in told and "[2:25] what I just described is issuing equity" in told and "## Paying for it with debt (2:44)" in told, told[:400])
+check("and it's put away again", presses() == ["more", "Show transcript", "Close"], presses())
+MAC.did.clear()
+check("once is enough", "issuing equity" in screen.for_claude("Summarize this video") and not presses(), presses())
+check("not for something else", screen.for_claude("What's the weather like?") == "", screen.for_claude("What's the weather like?"))
+MAC.when_pressed = MAC.when_pointing = lambda _: None
+
 
 def page_check():
     """What the self-check says about the page that's up."""
@@ -1272,6 +1457,12 @@ on_a_page(LASAGNA, "Weeknight Lasagna Recipe", ("AXHeading", "Weeknight Lasagna"
 check("and a recipe", page_check()[0] is True and page_check()[1].startswith("a recipe: "), page_check())
 on_a_page("https://en.wikipedia.org/wiki/Putter", "Putter - Wikipedia", ("AXHeading", "Putter"))
 check("a page she isn't asked about is skipped", page_check()[0] is None, page_check())
+
+MAC.reset(page="busy")
+MAC.did.clear()
+check("Safari is stuck with a menu open: nothing's typed or pressed", not do("type", "hello") and not MAC.keys() and "isn't answering" in said(), (MAC.did, said()))
+check("but Escape closes the menu", do("key", "escape") and MAC.keys() == [(53,)], MAC.keys())
+check("and she knows it", mac.front().get("stuck") and mac.front()["page"] == "" and mac.front()["name"] == "Safari", mac.front())
 
 SHELVES = "https://www.target.com/s?searchTerm=air+fryers"  # a store that fills its shelves in after the page has opened
 MAC.reset(page=SHELVES, program=Program(Node("AXWindow", "Target", (0, 25, 1400, 800), [Node("AXWebArea", "Target", (0, 60, 1400, 760), [Node("AXLink", "Weekly Ad", (10, 70, 80, 20), url="https://www.target.com/weekly-ad"), *(

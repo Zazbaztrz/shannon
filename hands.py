@@ -36,6 +36,7 @@ import safari
 import screen
 import scripts
 import spotify
+import videos
 
 HERE = Path(__file__).resolve().parent
 DOOR = HERE / ".door"
@@ -47,7 +48,7 @@ PATIENCE = 50  # seconds before a request is dropped, so nothing happens long af
 
 MAY_DO = {  # the rest has to come from your own voice: quitting Shannon, adding shortcuts, running your Mac's own Shortcuts, the clipboard
     "in app",
-    "url", "urls", "back to", "tab", "close", "close tabs", "click", "click each", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
+    "url", "urls", "back to", "tab", "close", "close tabs", "click", "click each", "press", "part", "mine", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
     "volume", "media", "space", "playing", "video", "brightness", "brightness to", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch", "spotify", "fill",
 }
 YOURS_ALREADY = {"fact", "define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself
@@ -218,6 +219,8 @@ def look(everything=False, find="", picture=False):
         more = False
     if more:
         lines.append("(There's more than this. Use find to look for something in particular.)")
+    elif videos.A_VIDEO.search(place["page"] or "") and not find and not any("Transcript settings" in line for line in lines):
+        lines.append("(What's said in the video isn't on the page yet. do: \"show me the transcript\", then look with find, or with everything: true.)")
     elif not everything and not find:
         lines.append("(That's what's showing. everything: true reads the whole page.)")
     return "\n".join([*top, "", *lines]), True
@@ -288,12 +291,13 @@ def do(say, understand, run_command):
         return "Something that repeats has to come from them. Ask them to hold the key and say it to Shannon, like: \"Every weekday at 9:15, pull up MNQ.\"", False
     if not {kind for kind, what in steps if not only_reads(kind, what)} <= MAY_DO or {("key", "paste"), ("key", "paste plain"), ("key", "record screen")} & {(kind, what) for kind, what in steps if isinstance(what, str)} or not all(may_put_off(words_for_then(*step)) for step in steps):
         return "That one has to come from their own voice, so tell them what to say to Shannon.", False
-    before = safari.looking_at() if action[0] in ("url", "urls", "click") and not spotify.takes(action[1]) else None
-    mac.OUT_LOUD = False
+    before = safari.looking_at() if action[0] in ("url", "urls", "click", "mine", "part") and not spotify.takes(action[1]) else None
+    mac.OUT_LOUD, aware.NOW["said"] = False, following.MADE.get(say) or say
     try:
         worked = run_command(*action)
     finally:
         mac.OUT_LOUD = True
+        aware.NOW.clear()
     if worked:
         lessons.did(say, kinds)
         aware.by_claude(action)
@@ -302,7 +306,7 @@ def do(say, understand, run_command):
             following.did(say, action)  # "what about by train?", said out loud, goes on from here
             onward.heard(say, action)
     if worked and before is not None:
-        page = action[1] if action[0] == "url" else action[1][-1] if action[0] == "urls" else safari.VISITED[-1] if safari.VISITED else ""
+        page = action[1] if action[0] == "url" else action[1][-1] if action[0] == "urls" else (safari.TRAIL or [("", "")])[-1][1] if action[0] in ("mine", "part") else safari.VISITED[-1] if safari.VISITED else ""
         safari.wait_for_page(page, before, 6, lambda: bool(mac.HOLDING))
     more = ""
     if worked and lessons.ready() and not lessons.ASKED.get("hinted") and not lessons.an_order(lessons.ASKED["said"]) and len(lessons.pieces(lessons.ASKED["said"])) <= lessons.MOST_WORDS:

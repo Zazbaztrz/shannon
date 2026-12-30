@@ -64,7 +64,37 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - An article: "who wrote this?", "when was this published?", "how long would this take to read?"
 - If the page doesn't say, your question goes to Claude along with what's on the page
 
+## A video on YouTube, and what's said in it
+- "Skip to the part about interest rates", "go to where he shows the grip", "where does she talk about taxes?", "go to the last drill": she reads what's said in it and goes there. Then "where else?" for the next place
+- "What are the chapters?", "next chapter", "go to chapter 3", "skip the intro", "what chapter is this?", "start this chapter over"
+- "What did he say about bonds?", "summarize this video", "quiz me on this video", "what did I miss?", "what does she mean by that?": Claude gets everything that's said in it, with the times, and where you are
+- "Loop this", "put it on repeat", "stop looping it"
+- "Put it in 1080p", "make it 4K", "this is blurry", "lower the quality"
+- "Watch this later", "take it off my watch later", "stop after this one", "don't play the next one", "play something like this"
+- "Play this on the TV" opens AirPlay for you to pick your TV. "Put it in the corner" keeps it playing while you look around YouTube, and "make it big again" brings it back
+- "Go to the last five minutes", "skip to the middle", "skip to the end"
+- With an ad on, she skips it as soon as YouTube lets her, and then does what you asked
+
+## The sites you live in
+With the site up, the short way is enough. From anywhere else, say its name: "go to my LinkedIn notifications". Ask it as a question and she tells you the answer once the page is up: "3,204 impressions in the last 7 days."
+- LinkedIn: "check my notifications", "who viewed my profile?", "how's my post doing?", "go to my posts", "see who sent me requests", "show me my saved posts", "find finance internships in Boston"
+- "Start a post that says we hit 3,000 views" writes it out on LinkedIn or X. Posting it is yours to press
+- GitHub: "go to my repos", "make a new repo", "what's trending?". On a project: "go to the issues", "did the tests pass?", "how many people have looked at it?", "who starred it?"
+- Forex Factory: "what's coming out tomorrow?", "show me next week", "go back to today"
+- Google Calendar: "switch to the month view", "show me this week", "new event". Google Drive: "show me my recent files", "go to shared with me"
+- Yahoo Finance: "show me the top gainers", "what's most active?", "go to my portfolio". CNBC: "go to premarkets", "go to my watchlist"
+- Netflix: "go to my list", "what's new?". Reddit, X, Facebook and Instagram: "check my notifications", "go to my saved posts", "go to my DMs", "open Marketplace"
+- Any other site: "go to my trips", "open my cart", "show me my grades", "go to my account" follows the page's own link. If there isn't one, Claude gets it, with what's on the page
+
+## The numbers that move the market
+Shannon opens Forex Factory's calendar, reads it there, and tells you. The times are the ones you've set on that site.
+- "Any red folder news tomorrow?", "what's left today?", "what came out this morning?", "what's coming out next week?"
+- "When's CPI?", "when's the next Fed meeting?", then "what about the jobs report?"
+- "What did jobless claims come in at?", "did CPI beat?": "Jobless claims came in at 203K. They expected 190K, and last time it was 188K"
+- "What are they expecting for CPI?"
+
 ## Stocks and charts
+- "How's the market doing?", "is the Nasdaq up?", "what are the biggest gainers today?", "how are futures looking?", "what's the VIX at?": she opens the page and says it. "The S&P 500's down 0.64%, the Dow's down 0.71%, and the Nasdaq's up 0.73%"
 - "What's the price?", "how's it doing?", "is it up or down?" reads it off the chart in front of you, out loud. "What's IonQ at?" does the same when its chart is open in any tab, and opens it when it isn't
 - "Let me see the daily on this", "what does this look like on the weekly", "the four hour", "go to the 30 second", "do the same for Apple", "same time frame on MCL", "go back to the last chart", "next chart", "full screen the chart"
 - How far back: "show me Nvidia over the last five years", "year to date", "show me this week", "zoom out to ten years", "go back to 2008" switches to candles that fit it

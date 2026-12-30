@@ -170,7 +170,7 @@ def alike(old, new, sort):
     if new and old == new == ("app", "Weather") and sort == "day":
         return True  # it's all in there
     if new and sort in ("unit", "report"):
-        return new != old and new[0] == old[0]
+        return new[0] == old[0] and (new != old or str(new[1]).startswith(right_now.CALENDAR))  # "when's the Fed meeting?", then "what about CPI?": the same page, and another answer off it
     if new and sort == "media":  # "what about videos?", after pictures
         return new != old and new[0] == "url"
     if new and sort == "thing":  # "and the chart", after the news

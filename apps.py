@@ -40,7 +40,7 @@ SEE = r"(?:(?:go|take me|get me|switch|jump)(?: back)? to|show(?: me)?|open(?: u
 
 def day_week_month(day, week, month, today, on, back):
     """The same for every calendar: what shows a day, a week, a month and today, and what goes on and back."""
-    way = rf"(?:(?:{SHOW}|see|pull up) )?(?:the |my |this )?"
+    way = rf"(?:(?:{SHOW}|see|pull up|give me|(?:change|switch|set|make) (?:it|this)(?: back)?(?: to)?|zoom out to|just show me) )?(?:the |my |this |one |a )?(?:(?:whole|full|entire) )?"
     return [
         (rf"{way}(?:day(?: view)?|daily view)|show me (?:just )?(?:the|one) day", day), (rf"{way}(?:week(?: view)?|weekly view)", week), (rf"{way}(?:month(?: view)?|monthly view)", month),
         (r"(?:go (?:back )?to |jump to |show me |back to )?today", today),
@@ -103,7 +103,7 @@ APPS = {  # the app: (its code or its page, [(what you'd say, what to press)])
         (rf"(?:open |{ADD} )(?:finder )?window|new (?:finder )?window", "command+n"), (rf"{SHOW} (?:the )?preview(?: pane)?", "command+shift+p"), (rf"{SHOW} (?:the )?path(?: bar)?", {"menu": "show path bar"}),
     ]),
     "Calendar": (r"com\.apple\.iCal", [*day_week_month("command+1", "command+2", "command+3", "command+t", "command+right", "command+left"), (rf"(?:{SHOW} )?(?:the |my )?year(?: view)?", "command+4")]),
-    "Google Calendar": (r"calendar\.google\.com", day_week_month("d", "w", "m", "t", "n", "p")),
+    "Google Calendar": (r"calendar\.google\.com", [*day_week_month("d", "w", "m", "t", "n", "p"), (rf"(?:(?:{SHOW}|give me|(?:change|switch|set|make) (?:it|this)(?: to)?|zoom out to) )?(?:the |my |this )?(?:(?:whole|full|entire) )?year(?: view)?", "y"), (rf"(?:{SHOW} )?(?:the |my |a )?(?:schedule|agenda|list)(?: view)?", "a")]),
     "Photos": (r"com\.apple\.Photos", [
         (rf"{NEXT} (?:photo|picture|pic|one|image)|next", "right"), (rf"{BACK} (?:photo|picture|pic|one|image)|previous", "left"), (rf"(?:favorite|like|heart) (?:{IT}|{THE}(?:photo|picture|one))", "."), (rf"rotate (?:{IT}|{THE}(?:photo|picture))", "command+r"),
     ]),
