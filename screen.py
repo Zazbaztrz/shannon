@@ -7,13 +7,15 @@ Nothing on your screen goes to Claude unless you ask about it, and never a banki
 import re
 import subprocess
 import time
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote
 
+import aware
 import buttons
 import controls
 import hud
 import links
 import mac
+import onward
 import replies
 import safari
 import stocks
@@ -94,7 +96,7 @@ def press(what, quiet=False):
     if choice:
         if not fine_to_press(app, choice, place):
             return False
-        tell(f"Pressing \"{choice.name[:60]}\"" if choice.name else "Putting the cursor there")
+        tell(f"Pressing \"{re.sub(r'Fetching results ?| *Learn more .*', '', buttons.apart(choice.name, said))[:60]}\"" if choice.name else "Putting the cursor there")
         if place["page"]:
             safari.PRESSED.append((time.time(), place["page"]))
             del safari.PRESSED[:-10]
@@ -107,8 +109,75 @@ def press(what, quiet=False):
         return use_menu(item, place)
     if quiet:
         return None
+    if blocked():
+        return False
     names = list(dict.fromkeys(t.name[:28] for t in found if t.role in buttons.PRESS and 0 < len(t.name) < 40))
     tell(f"I don't see \"{said}\" here." + (" I can see: " + ", ".join(names[:6]) if names else "") + " Say \"show numbers\" to number everything.", 7)
+    return False
+
+
+def in_the_way():
+    """What Safari or an app wants to know before anything else works: ("\u201chomedepot.com\u201d would like to use your current location.", the button that says no). ("", None) when nothing does."""
+    place = mac.front()
+    app = buttons.program(place["pid"], place["name"]) if place["pid"] and buttons.allowed() and not mac.private(place) else None
+    said = buttons.warning(app) if app else ""
+    return said, next((thing for thing in buttons.things(app) if thing.role in buttons.PRESS and buttons.SAYS_NO.fullmatch(thing.name.strip())), None) if said else None
+
+
+def say_no(_=None):
+    """"Don't allow": turns down what's being asked. None when nothing is. Saying yes is always yours."""
+    said, no = in_the_way()
+    if not no:
+        return None
+    tell(f"Said no to this: {said[:110]}")
+    return buttons.press(no)
+
+
+def blocked():
+    """Says what's in the way, when that's why something didn't work."""
+    said, no = in_the_way()
+    if said:
+        tell(f"This has to be answered first: {said[:130]}" + (" Say \u201cdon't allow\u201d to turn it down. Yes is yours to press." if no else ""), 9)
+    return bool(said)
+
+
+def press_when_there(what, tries=16):
+    """Presses something on a page that's still filling itself in. Says nothing if it never shows up."""
+    for _ in range(tries):
+        if mac.HOLDING:  # you're saying something else already
+            return False
+        if press(what, quiet=True):
+            return True
+        time.sleep(0.4)
+    return False
+
+
+def the_way_there(page, seconds=9):
+    """Directions are up: says how long it takes. When Google Maps found several and asks which one, it goes with the first, which is one near you, and says so. The rest are kept for "the second one"."""
+    another = onward.still_these(page)  # "the second one"
+    if not another:
+        onward.SEVERAL.clear()
+    asked = {name: values[0] for name, values in parse_qs(page.partition("?")[2]).items()}
+    start = time.time()
+    for _ in range(24):
+        if mac.HOLDING or time.time() - start > seconds:
+            return False
+        place = mac.front()
+        app = buttons.program(place["pid"], place["name"]) if place["pid"] and "/maps/dir" in place["page"] and buttons.allowed() else None
+        typed, rows = buttons.asks_which(app) if app else ("", [])
+        said = aware.the_way([thing.name for thing in buttons.things(app)], page) if app and not rows else ""
+        if said:
+            took = onward.SEVERAL and not another and onward.name_of_each()[0]
+            said = f"{took}. {said} For another one, say \u201cwhat are the others?\u201d" if took else said
+            return mac.speak(said) if aware.HOW_FAR.match(aware.NOW.get("said", "")) else tell(said, 7) or True
+        if rows and not onward.SEVERAL and not mac.HOLDING:
+            words = onward.in_short(typed)
+            which = next((name for name in ("waypoints", "origin", "destination") if any(onward.in_short(part) == words for part in asked.get(name, "").split("|"))), "destination")
+            onward.SEVERAL.update(rows=[row.name for row in rows], taken=0, asked=which, said=typed, time=time.time())
+            tell(f"There are {len(rows)}, so I'm going with the first: {onward.name_of_each()[0]}", 6)
+            mac.wait_for_your_hand()
+            buttons.press(rows[0])
+        time.sleep(0.35)
     return False
 
 

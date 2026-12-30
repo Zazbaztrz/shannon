@@ -53,6 +53,7 @@ from pathlib import Path
 
 import apps
 import asking
+import aware
 import buttons
 import checkup
 import choices
@@ -60,6 +61,7 @@ import commands
 import controls
 import ears
 import everyday
+import facts
 import filling
 import flow
 import following
@@ -69,6 +71,7 @@ import hud
 import lessons
 import mac
 import mic
+import onward
 import pages
 import pointing
 import price_watch
@@ -79,6 +82,7 @@ import safari
 import screen
 import scripts
 import shortcuts
+import spots
 import spotify
 import vocab
 import voice_test
@@ -101,7 +105,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -192,6 +196,10 @@ def run_command(kind, target):
         return IS_MAC and pointing.do(target) or deliver(target[-1], True, SEND, extra=screen.for_claude(target[-1]) if IS_MAC else "")
     if kind == "define":  # not in the Mac's dictionary? Then it's one for Claude
         return IS_MAC and mac.define(target) or deliver(f"What does \"{target}\" mean?", True, SEND)
+    if kind == "fact":  # "how much is it?", "what's the next step?". The page doesn't say? Then Claude gets the question, and the page's words
+        return IS_MAC and facts.do(target) or deliver(target[-1], True, SEND, extra=screen.page_for_claude() if IS_MAC else "")
+    if kind == "say no":  # "don't allow". Nothing asking? Then it was for Claude
+        return IS_MAC and screen.say_no() or deliver(target, True, SEND)
     if kind == "nothing yet":  # "um, hold on"
         tell("Take your time.", 2)
         return True
@@ -232,7 +240,7 @@ def run_command(kind, target):
         return all([webbrowser.open(page or "https://www.google.com") for page in ([target] if kind == "url" else target)])
     if controls.NUMBERS and kind not in ("numbers", "press number"):
         screen.numbers(False)  # they're about to be in the wrong place
-    for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands, spotify, filling, flow, apps):
+    for part in (mac, screen, safari, shortcuts, lessons, everyday, pages, routines, quiz, replies, hands, spotify, filling, flow, apps, aware, spots):
         if kind in part.DOES:
             return bool(part.DOES[kind](target))
     tell(f"Opening {target}" if kind == "app" else f"Opening your {Path(target).name} folder")
@@ -435,7 +443,7 @@ def run_steps(actions):
         begun = dict(EARLY) if EARLY.get("step") == tuple(actions[0]) and time.time() - EARLY["when"] < 45 else {}
         EARLY.pop("step", None)
     for number, (kind, target) in enumerate(actions):
-        waiting = kind in ("url", "urls", "click", "this one") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE and not (kind == "url" and spotify.takes(target))
+        waiting = kind in ("url", "urls", "click", "this one", "back to") and number + 1 < len(actions) and actions[number + 1][0] in ON_THE_PAGE and not (kind == "url" and spotify.takes(target))
         ahead = bool(begun) and not number  # this one is under way already
         before = begun["before"] if ahead else safari.looking_at() if waiting else ("", "")
         if not ahead and not run_command(kind, target):
@@ -443,7 +451,7 @@ def run_steps(actions):
                 tell(f"I did the first {'part' if number == 1 else f'{number} parts'}, then got stuck.")
             return False
         if waiting:
-            page = target if kind == "url" else target[-1] if kind == "urls" else safari.VISITED[-1] if safari.VISITED else ""
+            page = target if kind in ("url", "back to") else target[-1] if kind == "urls" else safari.VISITED[-1] if safari.VISITED else ""
             safari.wait_for_page(page, before)
             if actions[number + 1][0] in ("video", "media", "ask about"):
                 time.sleep(1.5 if actions[number + 1][0] != "ask about" else 3)  # players and charts take a moment longer than the page
@@ -610,11 +618,19 @@ def understand(text):
         return None
 
 
+def happened(text, did=None, went="done"):
+    """For "what did you just do?", and so she knows who "he" is in what you say next. did: None when it went to Claude."""
+    aware.note(text, did, went)
+    if went in ("done", "claude"):
+        onward.heard(commands.BY_NAME.sub("", text), did)
+
+
 def ask_claude(text, send):
     """Sends it to Claude just as you said it."""
     worked = deliver(text, True, send)
     if worked:
         lessons.asked(text)
+        happened(text, None, "claude")
     return worked
 
 
@@ -629,7 +645,7 @@ def take_it_back():
     sorry = "Okay, I took that back." if undone else "Sorry about that."
     heard = ME.get("heard") or said
     ME["turned down"] = [*ME.get("turned down", []), choices.comes_to(action)]
-    options = choices.others(heard, action, ears.what_else(heard), without=ME["turned down"], fits=lambda phrases: ears.how_well(heard, phrases))
+    options = choices.others(heard, action, could_have_been(heard), without=ME["turned down"], fits=lambda phrases: ears.how_well(heard, phrases))
     if options:
         return ask_you(asking.which(options, heard, sorry))
     tell(f"{sorry} Say it another way, or start with \u201cClaude\u201d to send it there.", 5)
@@ -650,15 +666,24 @@ def notice_what_you_meant(text):
         tell(f"Got it. When I hear \u201c{pair[0]},\u201d I'll know you mean {pair[1]}.", 5)
 
 
+def could_have_been(text):
+    """Everything both ears made of it, and of the time before if you'd just said it already."""
+    before = ears.the_time_before(text)
+    return ears.what_else(text) + (ears.what_else(before) if before and choices.again(text, before) else [])
+
+
 def ask_you(question):
     """Puts a question on the screen. The next thing you say is the answer."""
     ME["did"], ME["action"] = "asked", None
+    if asking.NOW.get("about"):
+        happened(asking.NOW["about"], None, "asked")
     print(question)
     hud.SAID.append(question)
     hud.show(question, asking.PATIENCE, lines="\n" in question)
     return True
 
 
+ON_PURPOSE = re.compile(r"\b(?:again|more|once|twice|times|repeat)\b", re.I)  # "do that again" isn't you putting her right
 CALLED_OFF = ("later", "timer", "every", "price watch", "reminder", "reminder moved", "list")  # "cancel that" right after one of these is about it
 
 
@@ -743,8 +768,8 @@ def respond(text, args, send):
         print(f"That's your shortcut for: {longer}")
         text = longer
     action = None if args.here else understand(text)
-    if talking and IS_MAC and action and not reply and not picked and not commands.MEANT_IT and choices.the_same_again(action, ME.get("action"), ears.TOOK.get("alone", False)):
-        options = choices.others(text, action, ears.what_else(text), fits=lambda phrases: ears.how_well(text, phrases))
+    if talking and IS_MAC and action and not reply and not picked and not commands.MEANT_IT and not ON_PURPOSE.search(text) and choices.the_same_again(action, ME.get("action"), ears.TOOK.get("alone", False)):
+        options = choices.others(text, action, could_have_been(text), fits=lambda phrases: ears.how_well(text, phrases))
         if options:  # it's already there, so that wasn't it
             return ask_you(asking.which(options, text, "That's what I just did."))
     if not picked and was.get("kind") != "which":
@@ -755,13 +780,18 @@ def respond(text, args, send):
         already_open = IS_MAC and commands.one_thing(text, action)
         if already_open and safari.open_if_there(already_open, elsewhere=True):  # "go to the MrBeast video"
             ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", already_open, None)))
+            happened(text, ME["action"][2])
             following.did(text, action)
             return True
         steps = action[1] if action[0] == "steps" else [action]
         opened = ME.pop("opened", None)
         if opened and time.time() - opened[0] < 4 and steps[0][0] in ON_THE_PAGE:  # the page you asked for a moment ago may still be on its way
             safari.wait_for_page(opened[1], ("", ""), 5, settle=0.1)
+        aware.NOW["said"] = commands.own_words(text)
+        safari.INSTEAD.clear()
         worked = run_command(*action)
+        aware.NOW.clear()
+        action = safari.INSTEAD.pop("action", action)
         if worked and IS_MAC and steps[-1][0] == "url" and steps[-1][1] and not spotify.takes(steps[-1][1]):
             ME["opened"] = time.time(), steps[-1][1]
         if not worked:
@@ -779,6 +809,8 @@ def respond(text, args, send):
             lessons.count(action, text)
         ME["before"] = time.time(), text
         ME["action"] = (time.time(), text, action) if worked else None
+        if not mac.DICTATING:
+            happened(text, action, "done" if worked else "failed")
         following.did(text, action) if worked else following.forget()  # "what about London?" can come next
         if worked and IS_MAC and talking and ears.SHAKY and not commands.MEANT_IT and not reply and not picked and steps[-1][0] in choices.ONCE:  # it went ahead, and says what else it could have been
             short = choices.hint(text, choices.others(text, action, ears.what_else(text), fits=lambda phrases: ears.how_well(text, phrases), near=True))
@@ -789,13 +821,16 @@ def respond(text, args, send):
     looking_for = None if action or args.here or not IS_MAC or mac.DICTATING else commands.maybe_open(text)
     if looking_for and safari.open_if_there(looking_for):  # "go back to my practice test"
         ME["did"], ME["before"], ME["action"] = "tab", (time.time(), text), (time.time(), text, ("tab", ("find", looking_for, None)))
+        happened(text, ME["action"][2])
         return True
     closing = None if action or args.here or not IS_MAC or mac.DICTATING else commands.maybe_close(text)
     closed = safari.close_if_there(closing) if closing else None
     if closed is not None:  # "close my practice test"
         ME["did"], ME["before"], ME["action"] = "close", (time.time(), text), None
+        happened(text, ("close", ("", 1, "")), "done" if closed else "failed")
         return closed
     if IS_MAC and not action and not args.here and 2 <= len(text.split()) <= 6 and not text.endswith("?") and screen.menu_named(text):
+        happened(text, ("press", (text.strip(" ."), "")))
         return True  # "New Private Window": a command in the menus of the app you're in
     question = asking.not_sure(text, ears.PLAIN) if talking and not action and not reply else ""
     if question:
@@ -805,12 +840,15 @@ def respond(text, args, send):
         note_miss(text, "went to Claude")
     picture = bool(action) and IS_MAC
     extra = screen.for_claude(text) if IS_MAC and not picture and not args.here else ""
+    extra = extra or (aware.just_before(text) if IS_MAC and not picture and not args.here and not mac.DICTATING else "")
     done = deliver(text, to_claude=not args.here, send=send, extra=extra, picture=picture)
     ME["before"], ME["action"] = (time.time(), text), None
+    if not mac.DICTATING:
+        happened(text, None, "claude" if done else "failed")
     if done and not args.here and IS_MAC:
         lessons.asked(text, attached=bool(extra) or picture)
     if done and not args.here:
-        with_it = " with a picture of your screen" if picture else " with what you have selected" if extra.startswith("What I have selected") else " with the page you're on" if extra else ""
+        with_it = " with a picture of your screen" if picture else " with what you have selected" if extra.startswith("What I have selected") else " with the page you're on" if extra and not extra.startswith("(Just before") else ""
         tell(f"Sent to Claude{with_it}." + (" Say \u201cgo back\u201d when you're done here." if ME.get("stayed") else "") if send else "In Claude. Press Enter to send.")
     return done
 
@@ -1015,7 +1053,10 @@ def main():
     key = TalkKey(talk_keys, holding, tell, IS_MAC)
     key.start()
     print(f"Ready. Hold {talk_name} and talk. Ctrl+C quits.")
-    hud.show(f"Shannon is ready. Hold {talk_name} and talk.", 4)
+    if IS_MAC and aware.something_new():
+        hud.show("Shannon is ready, with something new. Hold right Option and say \u201cwhat's new with you?\u201d", 8)
+    else:
+        hud.show(f"Shannon is ready. Hold {talk_name} and talk.", 4)
     if IS_MAC:
         ask_for_hands()
 

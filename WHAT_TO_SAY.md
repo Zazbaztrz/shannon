@@ -31,9 +31,15 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - You don't need the ticker, or even the company: "a chart of whoever makes Ozempic", "what about Taco Bell?", "the January power buffer", "homebuilders"
 - Rates, futures and the economy: "a chart of the yield curve", "micro gold", "house prices", "jobless claims". Ratios too: "gold to silver", "Nvidia over AMD"
 - "Pull up pictures of dogs", "search Safari for buffer ETFs", "look up a good workout for my back", "find me a recipe for shrimp and grits", "find out when the next Clemson game is"
+- Names of people, places, shows, songs, brands, teams, dishes, and school and money terms: "look up Bryson DeChambeau's driver", "play Tennessee Whiskey", "find hotels in Gatlinburg", "find a recipe for jambalaya". It knows about 9,000 by ear, and your recording decides when two sound alike
+- "Find a Mexican restaurant with a patio", "a coffee shop that's open late", "search for golf courses that are walkable" near you, or in a town you name
+- "When does the PGA Tour start back up?", "when do the clocks go back?", "see what Lululemon has on sale", "watch the highlights from the Panthers game"
 - "Go to Target and look for lamps" ... then "what about Costco?", "in black", "under 50 dollars"
 - "Find me a flight to Denver on Friday", "I'm hungry for pizza", "book a table for four at a steakhouse in Savannah" opens the page, and the booking is yours to make
-- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium"
+- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "how far is Atlanta from Charlotte?", "take me to the closest gas station", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium"
+- "What time does Costco close?", "is Target open on Sunday?", "what's the number for Domino's?", "call Pizza Hut": she finds the nearest one and tells you. A call only gets as far as your Mac asking you
+- With a place up on Google Maps: "what time do they close?", "what about Saturday?", "are they any good?", "do they have outdoor seating?", "do they take reservations?", "how expensive is it?", "how far is it?", "show me the menu", "go to their website", "call them"
+- With a list of places up: "which one has the best reviews?", "which ones are open?", "what are my options?", "is the first one open?", "take me to the best one", "the cheapest one", "directions to the second one". Then "take me there" is the one she just told you about
 - "What are the movie times nearby?", "is Wicked still in theaters?", "what's playing at Regal?", "where can I watch The Bear?", "get me the trailer for Top Gun"
 - "Find me the book called Project Hail Mary", "look up the song Tennessee Whiskey", "find the TV show The Bear"
 - "Play Drake on Apple Music", "use Spotify to play some jazz", "let me hear some Drake". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too, and without a name it's YouTube
@@ -50,6 +56,13 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - On Amazon and other stores: "go to my orders", "where's my package?", "read the reviews", "today's deals"
 - "Put on some Morgan Wallen", "find me a tee time at Bethpage", "go to YouTube for golf tips", "open two tabs, one for ESPN and one for CNBC"
 - "Go to my charts", "put on some lofi", "put on something relaxing", "turn on CNBC", "log into Schwab" (your password stays yours to type)
+
+## Ask what the page says
+- A video on YouTube: "how long is this?", "how much is left?", "who made this?", "how many views does it have?", "when was this posted?"
+- Something in a store: "how much is it?", "is it on sale?", "how are the reviews?", "is it in stock?", "when would it get here?", "who makes it?", "can I return it?". Then "is it cheaper at Walmart?", "does Target have it?" or "show me video reviews of it" looks for the same thing there
+- A recipe, for when your hands are full: "what are the ingredients?", "how long does it take?", "what do I set the oven to?", "what's the first step?", then "next", "say that again" and "go back a step"
+- An article: "who wrote this?", "when was this published?", "how long would this take to read?"
+- If the page doesn't say, your question goes to Claude along with what's on the page
 
 ## Stocks and charts
 - "What's the price?", "how's it doing?", "is it up or down?" reads it off the chart in front of you, out loud. "What's IonQ at?" does the same when its chart is open in any tab, and opens it when it isn't
@@ -89,22 +102,35 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Set a timer for 5 minutes" ... "Make it 10"
 - "What's 20 points on MNQ?" ... "And 50 points?" ... "What about on ES?"
 - "How far is Savannah?" ... "What about Charlotte?" ... "And walking?" ... "Get me directions there"
+- "Directions to Chick-fil-A" goes to one near you and says how long it takes ... "What are the others?" ... "The second one" ... "The one on Oak Avenue"
 - "Find me a flight to Denver on Friday" ... "Coming back Monday" ... "Nonstop"
 - "Who won the Panthers game?" ... "When do they play next?"
 - "Two bedroom apartments in Denver" ... "What about one bedroom?" ... "Under 1800" ... "And Capitol Hill?" ... "Pet friendly"
-- "Search YouTube for golf tips" ... "What about putting?"
+- "Search YouTube for golf tips" ... "What about putting?" ... "Something longer" ... "Newest first"
 - "Find me golf shoes on Amazon" ... "What about on Dick's?" ... "And FootJoy ones"
 - With a stock's chart in front of you: "What about earnings?", "and the options", "and the news on it"
-- "Add milk to my grocery list" ... "And eggs"
+- "Add milk to my grocery list" ... "And eggs" ... "What's on it?"
+- The same thing somewhere else: "look up the best putters" ... "now on YouTube" ... "try eBay" ... "same thing on Amazon"
+- More of it, or back: "next tab" ... "three more times". "Turn it down" ... "put it back". "Skip this song" ... "go back"
+- "He", "her" and "it" are who or what you were just talking about: "look up Scottie Scheffler" ... "pictures of him" ... "how tall is he?". Questions like the last one go to Claude with the name in them
+- "Look up the Biltmore Estate" ... "is it open today?" ... "how do I get there?"
+- "What's the weather in Denver?" ... "This weekend". "Remind me at 5 to call Katie" ... "actually tomorrow"
+- "Directions to Savannah" ... "from Columbia instead" ... "stop at Buc-ee's on the way" ... "avoid tolls" ... "how long will it take?" reads it off the map
+- "Find me the cheapest flight to Denver on Friday" ... "make it two people" ... "nonstop only". "Flights to Denver January 15 to January 18 for four people" works in one go
+- "Find a Mexican restaurant near me" ... "something cheaper" ... "which ones are open now?" ... "with outdoor seating"
+- "Search Amazon for running shoes" ... "in size 11" ... "only the Nikes" ... "used ones"
+- "Look up the Durham Bulls" ... "how do I get tickets?" ... "the schedule". "Look up Tesla" ... "pull up the chart"
+- "Set a timer for 20 minutes" ... "add another 5" ... "how much is left?"
 
 ## Move around
-- "Click the first video", "click the second one", "click on Alex Warren Ordinary", "open the first link in a new tab"
+- With a list of results up, just say which: "the second one", "go to the first one", "the one from Golf Digest", "the Rick Shiels one". After that, "the next one" or "go back to the first one"
+- "Click the first video", "click on Alex Warren Ordinary", "open the first link in a new tab"
 - "Go back to the YouTube tab", "next tab", "go two tabs over", "the tab on the far right", "reopen that tab", "duplicate this tab"
-- "Close this tab", "close the two YouTube tabs", "close the first two tabs", "close the tabs to the right", "close all the tabs but YouTube", "close my practice test", "close the chart"
+- "Close this tab", "close the two YouTube tabs", "close the first two tabs", "close the tabs to the right", "close all the tabs but YouTube", "close my practice test", "close the chart", "close all the shopping tabs" (or news, video, stock, music or social media tabs)
 - "Find the tab with the practice test", "which tab has my email", "where's my IonQ tab"
 - "Go back to my practice test", "open that article about Nvidia I was reading": if you have it open, that's where you go. If you don't, it's a question for Claude
 - "Go to the scores", "open the markets page", "pull up the leaderboard": a part of the site you're on
-- "Next page", "page three" (of search results), "load more", "next article", "go to the home page", "save this for later", "translate this page"
+- "Next page", "page three" (of search results), "load more", "next article", "go to the home page", "save this for later", "translate this page", "copy the page title", "scroll halfway down"
 - "Accept the cookies", "reject the cookies", "get rid of this pop-up"
 - "Scroll down", "scroll to the bottom", "scroll to the reviews"
 - "Scroll slowly" keeps going by itself while you read. Tap the key or move the mouse to stop
@@ -186,11 +212,12 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 ## Remember things
 - "Remind me at 5 to call Katie", "remind me tomorrow morning to send the memo" (goes in Reminders, so it reaches your phone)
 - "I gotta call the landlord, remind me at six" and "don't let me forget to pay rent" work too
+- "Remind me on the first to pay rent", "remind me on the 15th at noon to call the bank"
 - "Set a reminder for 12:25 PM" is enough on its own. Then say what it's for: "to call Katie", or "it's for lunch"
 - "Remind me 5 minutes before the close to check my position", "set a timer for the close", "let me know when the market opens"
 - "Wake me up at 6:30 tomorrow", "set an alarm for 6 and another for 6:30", "remind me to call mom at 5 and email Keith at 6"
 - "Set a timer for ten minutes", "set a pasta timer for 9 minutes", "how much time is left?", "add 5 minutes to the timer", "set a timer for 5 minutes and another for 10", "start a pomodoro", "snooze"
-- "Take a note that the audit is due Friday", "new note", "make a note called golf and write down keep your head still". "Save this to my notes" keeps what you have selected, with the page it came from
+- "Take a note that the audit is due Friday", "new note", "open a new note and call it trip ideas", "make a note called golf and write down keep your head still". "Save this to my notes" keeps what you have selected, with the page it came from
 - "Make a list called road trip", "add milk and eggs to my grocery list", "what's on my to-do list?", "cross off milk", or just "add milk to my list". These are lists in Reminders, so they're on your phone too
 - "Put lunch with Katie on my calendar tomorrow at noon", "schedule a 30 minute call with Keith Thursday at 2" fill in Google Calendar's form. You press Save
 - "Email Katie" starts a new Gmail message to them, with the address from your Contacts. "Write an email to Katie about Friday" is for Claude
@@ -256,7 +283,12 @@ With a practice test in front of you in Safari:
 - "Run my movie mode shortcut" runs one you made in the Mac's own Shortcuts app
 
 ## Shannon itself
-- "Shannon, help" shows this page. "Shannon, run a checkup" tests everything. "Shannon, finish setting up" does whatever is left, one step at a time. "Shannon, how fast are you?" tells you. "Shannon, start when I log in" saves you from starting it yourself. "Restart Shannon" and "stop listening" do what they say
+- "What did you just do?", "what did you hear?", "why did you do that?", "did that work?"
+- "What have I asked you today?" It's only kept until Shannon restarts, and never written down
+- "How often do you get it right?", "what do you keep getting wrong?", "how fast are you?", "what can't you do?", "what's new with you?"
+- "What do you know about me?", "are you recording me?", "which mic are you using?"
+- "What app am I in?", "what's this page called?", "is Spotify open?", "are my AirPods connected?", "do I have any timers running?"
+- "Shannon, help" shows this page. "Shannon, run a checkup" tests everything. "Shannon, finish setting up" does whatever is left, one step at a time. "Shannon, start when I log in" saves you from starting it yourself. "Restart Shannon" and "stop listening" do what they say
 - "Hey Shannon, how are you?", "introduce yourself", "say hi to everyone"
 - End with "scratch that" and nothing is sent
 

@@ -14,8 +14,11 @@ import buttons
 import commands
 import links
 import mac
+import outings
+import picking
 import price_watch
 import scripts
+import spots
 import spotify
 from hud import tell
 
@@ -120,6 +123,26 @@ def shows(tab, looks):
     return any(look.lower() in tab["address"].lower() or re.search(rf"(?<!\w){re.escape(look)}(?!\w)", tab["title"], re.I) for look in looks)
 
 
+KINDS = {  # what makes a tab a shopping tab
+    "shopping": ("amazon.com", "walmart.com", "target.com", "ebay.com", "etsy.com", "bestbuy.com", "costco.com", "samsclub.com", "homedepot.com", "lowes.com", "wayfair.com", "ikea.com", "westelm.com", "potterybarn.com", "crateandbarrel.com", "nordstrom.com", "macys.com", "kohls.com", "nike.com", "adidas.com",
+                 "lululemon.com", "gap.com", "jcrew.com", "patagonia.com", "rei.com", "dickssportinggoods.com", "pgatoursuperstore.com", "golfgalaxy.com", "titleist.com", "callawaygolf.com", "taylormadegolf.com", "stockx.com", "goat.com", "temu.com", "shein.com", "aliexpress.com", "sephora.com", "ulta.com",
+                 "chewy.com", "petsmart.com", "publix.com", "kroger.com", "instacart.com", "facebook.com/marketplace", "craigslist.org", "offerup.com", "poshmark.com", "mercari.com", "depop.com", "apple.com/shop", "google.com/shopping", "udm=28"),
+    "news": ("cnn.com", "foxnews.com", "nytimes.com", "wsj.com", "washingtonpost.com", "bbc.com", "bbc.co.uk", "reuters.com", "apnews.com", "cnbc.com", "bloomberg.com", "npr.org", "usatoday.com", "politico.com", "axios.com", "theguardian.com", "nypost.com", "news.google.com", "news.yahoo.com", "abcnews.go.com",
+             "cbsnews.com", "nbcnews.com", "msnbc.com", "marketwatch.com", "businessinsider.com", "barrons.com", "ft.com", "thehill.com", "newsweek.com", "time.com", "theatlantic.com", "forbes.com"),
+    "social": ("facebook.com", "instagram.com", "x.com", "twitter.com", "tiktok.com", "reddit.com", "linkedin.com", "snapchat.com", "threads.net", "threads.com", "pinterest.com", "discord.com", "bsky.app", "tumblr.com"),
+    "video": ("youtube.com", "netflix.com", "hulu.com", "disneyplus.com", "max.com", "primevideo.com", "peacocktv.com", "paramountplus.com", "tv.apple.com", "twitch.tv", "vimeo.com", "tiktok.com"),
+    "market": ("tradingview.com", "finviz.com", "finance.yahoo.com", "stocktwits.com", "investing.com", "barchart.com", "stockanalysis.com", "seekingalpha.com", "morningstar.com", "koyfin.com", "marketwatch.com", "unusualwhales.com", "optionstrat.com", "google.com/finance"),
+    "music": ("open.spotify.com", "music.apple.com", "music.youtube.com", "soundcloud.com", "pandora.com", "bandcamp.com", "tidal.com"),
+}
+
+
+def is_a(tab, kind):
+    """Whether this tab is a shopping tab, a news tab and so on, by the site it's on."""
+    address = re.sub(r"^https?://(?:www\.|m\.)?", "", tab["address"].lower())
+    host = address.partition("/")[0]
+    return any(host == site or host.endswith("." + site) or "/" in site and address.startswith(site) or "=" in site and site in address for site in KINDS[kind]) or kind == "news" and bool(re.search(r"\bnews\b", tab["title"], re.I)) and not is_a(tab, "video")
+
+
 def close_some(how, what):
     """Closes tabs by their place ("first", "last", "numbers", "right", "left"), by what's in them ("each"), or all "but" some."""
     tabs = read_tabs()
@@ -143,6 +166,11 @@ def close_some(how, what):
     elif how in ("right", "left"):
         side = row[spot + 1 :] if how == "right" else row[:spot][::-1]
         found = side[:1] if what else side
+    elif how == "kind":
+        found = [tab for tab in tabs if is_a(tab, what)]
+        if not found:
+            tell(f"I don't see any {what} tabs open.")
+            return False
     elif how == "but":
         keep = [tab for tab in row if shows(tab, what)]
         if not keep:
@@ -255,6 +283,11 @@ def without_www(address):
     return re.sub(r"^https?://(?:www\.)?", "", address).rstrip("/")
 
 
+def came_from(address, site):
+    """True when this page was picked off a list on that site, so another search there can go in the same tab."""
+    return any(without_www(after).split("&")[0] == without_www(address).split("&")[0] and without_www(before).split("/")[0] == site for before, after in TRAIL)
+
+
 def tab_to_reuse(page, tabs, exact=False):
     """Finds an open tab for this page. Returns (tab, the address to load there), or None for a new tab.
 
@@ -282,14 +315,14 @@ def tab_to_reuse(page, tabs, exact=False):
             if without_www(tab["address"]).split("/")[0].split("?")[0] == home:
                 return tab, page
         for tab in tabs:  # another search, or the site's front page. Never a video or a form you're in the middle of.
-            if without_www(tab["address"].partition("?")[0]) in (path, home):
+            if without_www(tab["address"].partition("?")[0]) in (path, home) or tab["current"] and came_from(tab["address"], home):
                 return tab, page
         return None
     for base in commands.SITE_SEARCH.values():  # stores with addresses like homedepot.com/s/drills
         if base.endswith("/") and page.startswith(base):
             for tab in tabs:
                 same_site = without_www(tab["address"]).split("/")[0] == without_www(base).split("/")[0]
-                if tab["address"].startswith(base) or (exact and same_site):
+                if tab["address"].startswith(base) or (exact and same_site) or tab["current"] and came_from(tab["address"], without_www(base).split("/")[0]):
                     return tab, page
             return None
     if page in commands.SITES.values() and "/" not in path and path != "google.com":
@@ -400,13 +433,13 @@ def same_chart(tab):
     return page.replace(commands.CHART_PAGE, tab["address"].partition("?")[0], 1)
 
 
-def in_view(tab):
-    """The links you can see in Safari right now, or [] if the Mac won't say."""
+def in_view(tab, whole=False):
+    """The links you can see in Safari right now, or [] if the Mac won't say. whole: the ones you'd have to scroll to as well."""
     try:
         place = mac.front()
         if place["name"] != "Safari" or not place["pid"] or not buttons.allowed():
             return []
-        return links.in_view(tab["address"], buttons.links_in_view(buttons.program(place["pid"], "Safari")))
+        return links.in_view(tab["address"], buttons.links_in_view(buttons.program(place["pid"], "Safari"), "/maps/search" in tab["address"], whole))
     except Exception as error:  # reading the page's own code still works
         print(f"I couldn't look at the links on the screen: {error}")
         return []
@@ -422,20 +455,32 @@ def scrolled_down():
 
 def read_page(tab):
     """The links on the page in front of you. If you've moved around inside the site since it opened, it goes by what's on the screen, or loads the page again."""
+    only_links = []
     for attempt in range(9):
         source = page_source(tab)
         if source and (links.up_to_date(tab["address"], source) or attempt > 5):  # by then it has loaded again
             on_page = links.on_page(tab["address"], source)
-            if on_page:
+            if any(link.kind != "link" for link in on_page):
                 return on_page
-        if attempt == 1:
-            on_screen = in_view(tab)
+            only_links = on_page or only_links
+            on_screen = in_view(tab, True)  # some stores only fill their shelves in once the page is open
             if any(link.kind != "link" for link in on_screen):
                 return on_screen
-        if attempt == 2 and not go_to(tab, tab["address"]):
-            break
+            if only_links and attempt >= (8 if picking.a_list(tab["address"]) else 0):
+                return only_links
+        if not only_links:
+            if attempt == 1:
+                on_screen = in_view(tab)
+                if any(link.kind != "link" for link in on_screen):
+                    return on_screen
+            if attempt == 2 and not go_to(tab, tab["address"]):
+                break
         time.sleep(0.5)
-    return []
+    return only_links
+
+
+
+INSTEAD = {}  # {"action": what it came to in the end}, for "directions to the second one"
 
 
 def click(said, number, kind, skip=0, where=""):
@@ -458,7 +503,8 @@ def click(said, number, kind, skip=0, where=""):
         pressed = screen.press((said, ""), quiet=True)
         if pressed is not None:
             return pressed
-    on_page = in_view(tab) if number and scrolled_down() else []  # "the first one" is the first one you can see
+    places = "google." in links.host(tab["address"]) and "/maps/search" in tab["address"]
+    on_page = in_view(tab) if places or number and scrolled_down() else []  # "the first one" is the first one you can see
     choice = links.pick(on_page, said, number, kind, skip)
     if not choice:
         on_page = read_page(tab)
@@ -468,20 +514,33 @@ def click(said, number, kind, skip=0, where=""):
     if choice and links.hands_off(choice.address):
         tell("That goes to a trading or banking site, so I'll leave it to you.")
         return False
+    if choice and where.startswith("directions"):
+        INSTEAD["action"] = "url", picking.way_to(choice.address, choice.title, where[11:])
+        return open_page(INSTEAD["action"][1])
+    if choice:
+        picking.picked(("click", ("", number or links.place_of(on_page, choice), choice.kind)), tab["address"], choice.address)
     if choice and where == "new tab":
         return open_page(choice.address, new_tab=True)
     if choice and go_to(tab, choice.address):
-        tell(f"Opening {choice.title[:80]}")
+        name = choice.title.partition(" \u00b7 ")[0] if places else choice.title
+        because = places and said.startswith("best ") and spots.why(choice.title, said[5:])
+        tell(f"Opening {name[:80]}" + (f": {because}" if because else ""))
         TRAIL.append((tab["address"], choice.address))
         del TRAIL[:-20]
         VISITED.append(choice.address)
         return True
+    whose = said and not choice and re.match(r"(?:from|by) (?=\S)", said)
+    if whose and "youtube.com" not in tab["address"]:
+        tell(f"I don't see one {said} here." + (" I can see: " + "; ".join(link.title[:45] for link in on_page if link.kind == "result")[:240] if any(link.kind == "result" for link in on_page) else ""), 7)
+        return False
     if said and not choice:
         pressed = screen.press((said, ""), quiet=links.host(tab["address"]).endswith("youtube.com"))
         if pressed is not None:
             return pressed
         tell("I don't see that one here, so I'm searching YouTube for it.")
-        return open_page(commands.search_site("youtube", said))
+        return open_page(commands.search_site("youtube", re.sub(r"^(?:by|from) ", "", said)))
+    if screen.blocked():
+        return False
     listed = [link for link in on_page if link.kind != "link"] or on_page
     tell("I couldn't find that on this page." + (" I can see: " + "; ".join(link.title[:45] for link in listed[:5]) if listed else ""))
     return False
@@ -627,6 +686,25 @@ def switch_tab(how, looks, page):
     return False
 
 
+def back_to(page):
+    """Back to the list you picked something from: its own tab if it's still there, or else the one you're in."""
+    parts = links.urlsplit(page)
+    about = lambda address: (links.host(address), links.urlsplit(address).path.rstrip("/"), commands.search_words(("url", address)))
+    tabs = read_tabs() or []
+    there = next((tab for tab in tabs if tab["address"] == page), None) or (next((tab for tab in tabs if about(tab["address"]) == about(page)), None) if parts.query else None)
+    here = next((tab for tab in tabs if tab["current"]), None)
+    if there:
+        return there["current"] or go_to(there)
+    if here and TRAIL and TRAIL[-1][0] == page and without_www(TRAIL[-1][1]).split("/")[0] == without_www(here["address"]).split("/")[0] and go_to(here) and mac.press("[", "command"):
+        for _ in range(12):  # one page away, so Safari still has it the way it was
+            time.sleep(0.12)
+            now = front_tab()
+            if now and about(now["address"]) == about(page):
+                return True
+            here = now or here
+    return go_to(here, page) if here and not links.hands_off(here["address"]) else open_page(page)
+
+
 def open_in_same_tab(page):
     """Uses a tab you already have open. Returns False if there isn't one."""
     tabs = read_tabs()
@@ -653,9 +731,19 @@ def open_page(page, new_tab=False):
     tell(note or (f"Opening {without_www(page)[:90]}" if page else "Opening Safari"))
     if page == commands.CHART_PAGE and not note:
         tell("Which chart? Hold the key and just say the name, like Nvidia or MCL.")
-    if page and not new_tab and open_in_same_tab(page):
-        return True
-    return subprocess.run(["open", "-a", "Safari"] + ([page] if page else []), capture_output=True).returncode == 0
+    page, button = outings.fares(page)
+    before = looking_at() if button else ("", "")
+    opened = bool(page) and not new_tab and open_in_same_tab(page) or subprocess.run(["open", "-a", "Safari"] + ([page] if page else []), capture_output=True).returncode == 0
+    if opened and button:  # "the cheapest flight to Denver"
+        import screen
+
+        wait_for_page(page, before, 8, lambda: bool(mac.HOLDING))
+        screen.press_when_there((button, ""))
+    elif opened and not new_tab and "google.com/maps/dir/" in page:
+        import screen
+
+        screen.the_way_there(page)
+    return opened
 
 
 def open_pages(pages):
@@ -688,5 +776,5 @@ def wait_for_page(address, before, limit=9.0, enough=lambda: False, settle=0.4):
 
 
 DOES = {
-    "url": open_page, "urls": open_pages, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "close tabs": lambda what: close_some(*what), "click": lambda what: click(*what), "click each": lambda what: click_each(*what),
+    "url": open_page, "urls": open_pages, "back to": back_to, "tab": lambda what: switch_tab(*what), "close": lambda what: close_tabs(*what), "close tabs": lambda what: close_some(*what), "click": lambda what: click(*what), "click each": lambda what: click_each(*what),
 }

@@ -21,6 +21,11 @@ It's named after Claude Shannon, who worked out how to measure information.
 Tap the key twice and you don't have to hold it: say one thing after another, and each one happens as you pause.
 Stop halfway and it asks for the rest: "Open the..." gets "Open what?". When it hears you wrong, say "no": it takes that back and lists what else you could have said, "two" picks one, and it knows that one from then on.
 
+It follows along, too: "look up Scottie Scheffler", then "pictures of him", then "now on YouTube", then "the second one", then "the next one".
+Or "find coffee near me", "which one has the best reviews?", "take me there", and it reads you the answers off the map. "What time does Costco close?" gets you the time, not a page to look for it on.
+With a video, something in a store, a recipe or an article up, ask what you'd ask a person: "how long is this?", "how much is it?", "what's the next step?", "who wrote this?".
+Ask "what did you just do?" or "why did you do that?" and it tells you.
+
 Speech is turned into text on your own computer, so there's nothing to pay for beyond the Claude app you already use.
 Things Shannon knows how to do happen right away. It starts working out what you said while you're still holding the key, so there's less to wait for
 when you let go, and with several things in one go, the first one opens while you're still talking. Everything else goes to Claude, along with the page, the words you've highlighted
@@ -113,9 +118,12 @@ Measured with computer voices in American, British and other accents, some with 
 
 | Test | Result |
 |---|---|
-| 190 everyday requests it hadn't been tried on, each said by 3 voices it hadn't heard | the right thing for 531 of 570 (93%). 16 went to Claude or nowhere, 23 did the wrong thing, mostly a search for a word it misheard. It has since been taught those |
+| 125 everyday requests it hadn't been tried on, each said by 2 voices it hadn't heard | the right thing the first time for 236 of 250 (94%) |
+| 135 more, typed | right for 117 (87%). 9 went to Claude when they didn't need to, and 9 did the wrong thing. It has since been taught those |
 | "Open...", "go to..." and "pull up..." for 109 websites it hadn't been tried on, each said by 2 voices | the right site for 195 of 218 (89%) |
 | 329 names of sites, apps, YouTube channels, podcasts, golf courses and money terms it had been taught, in voices it hadn't heard | right for 308 (94%). Before that it was 88% |
+| 215 names of people, songs, shows, places, brands and dishes, each said by 2 voices it hadn't heard | right for 382 of 430 (89%). Before it knew names by ear it was 80% |
+| 78 things said right after another one, typed: "newest ones", "who's his caddie?", "from Greenville", "make it 4" | right for 66 (85%). Before it followed along it was half. It has since been taught the rest |
 | "Pull up a chart of..." for 260 S&P 500 companies picked at random | the right chart for 209 (80%). The speech model on its own spelled 141 of the names right (54%) |
 | 2,000 requests written for other assistants, typed: songs, weather, movies, restaurants, things by their name | about 70% right, 9% wrong, and the rest went to Claude |
 | 553 messages people sent to chatbots | acted on 1 by mistake |
@@ -155,13 +163,21 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `right_now.py` | questions with a live answer: the weather, scores, prices, when the market closes |
 | `pointing.py` | what "this" and "that" are: the words you've highlighted, the page you're on, the last thing you looked up |
 | `following.py` | "what about London?", "and Friday?", "make that 6": the last thing you said, with one part changed |
+| `onward.py` | "same thing on Amazon", "three more times", "put it back", "how tall is he?": what goes on from the last thing |
+| `spots.py` | answers about places, read off Google Maps: "what time do they close?", "do they have outdoor seating?", "which one has the best reviews?", "take me to the best one", "call them" (the last press is yours) |
+| `facts.py` | what the page in front of you says about itself: "how long is this video?", "how much is it?", "when would it get here?", "who wrote this?", and a recipe one step at a time |
+| `picking.py` | "the second one", "the one from Golf Digest", "the next one": picks out of what's on the page. "Directions to the first one", with places on a map |
+| `aware.py` | "what did you just do?", "why did you do that?", "how often do you get it right?", "is Spotify open?" |
 | `plainly.py` | takes off what people say around a request: "hold on, do me a favor and..." |
+| `wording.py` | the same request put another way: "I gotta call my mom, remind me at six", "if I make 22 an hour, how much is that a year" |
+| `choices.py` | what else it could have been, when you say "no" or say the same thing again |
 | `meaning.py`, `meanings.json` | understands ways of asking that no rule covers |
 | `mac.py`, `safari.py`, `screen.py`, `buttons.py`, `links.py` | does it |
 | `scripts.py` | talks to your apps without starting a program each time |
 | `hands.py`, `extension/` | lets Claude do it: the rules and the private door on Shannon's side, and the extension for Claude's app |
 | `replies.py`, `shortcuts.py`, `hud.py`, `checkup.py` | brings you Claude's answers, your own phrases, messages on the screen, the self-check |
 | `vocab.py`, `companies.py`, `sounds.py`, `shop_names.py`, `people.py` | names of sites, markets, companies and what they make, stores, places, artists, players and shows, and how they get misheard |
+| `names.py`, `known_names.py` | about 9,000 more names of people, places, shows, brands, teams and subjects, found by how they sound. The recording decides whether you said one of them |
 
 Run any `test_*.py` to check it. They use a pretend Mac, so nothing on yours is touched.
 

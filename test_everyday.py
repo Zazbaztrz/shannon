@@ -307,7 +307,7 @@ for text in ("Did you stop listening", "Did you lock my screen", "Did you close 
              "I was going to close this tab", "I closed the tab", "I'm about to lock my screen", "Who closed my tabs", "Are you going to mute it", "Has it stopped", "Was it muted", "Did you skip the ad", "Is the brightness down", "Did you refresh the page", "Have you opened a new tab"):
     fresh()
     got = commands.parse(text)
-    check(f"{text}  (only asking)", bool(got) and got[0] not in ("answer", "timers", "help"), False)
+    check(f"{text}  (only asking)", bool(got) and got[0] not in ("answer", "timers", "help", "aware"), False)
 for text in ("Are you there", "Start my day", "Get me ready for the open"):  # said in Claude's window, it's for Claude
     does(text, None, "claude")
 

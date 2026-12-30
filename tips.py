@@ -8,6 +8,7 @@ import time
 
 import apps
 import controls
+import facts
 
 SO = r"(?:(?:ok|okay|so|hey|yo|now|and|alright|please|shannon|well|wait|um+|uh+)[\s,]+)*"
 SHOW_ME = r"(?:show|tell|give|list)(?: me)?(?: (?:some of|all))?"
@@ -21,15 +22,19 @@ ASKED = re.compile(
 WHAT_ELSE = re.compile(rf"^{SO}(?:what else(?: (?:can|could|do) (?:i|you) {SAY})?|anything else|(?:(?:show|give|tell) me )?(?:some |a few |any )?more(?: (?:ideas|examples|things|of (?:those|them)))?|(?:any|got any) (?:more|other) (?:ideas|examples))[\s.!?]*$", re.I)
 
 EXAMPLES = {
-    "YouTube": ["click the first video", "skip the ad", "skip ahead 30 seconds", "play it at 1.5 speed", "full screen", "turn on captions", "search for Rick Shiels", "next video", "go to Shorts", "go to my subscriptions", "like this video", "read the comments", "go to watch later", "copy the link", "go back 10 seconds"],
+    "YouTube": ["how long is this video?", "click the first video", "skip the ad", "who made this?", "how much is left?", "skip ahead 30 seconds", "play it at 1.5 speed", "full screen", "turn on captions", "search for Rick Shiels", "next video", "go to Shorts", "go to my subscriptions", "like this video", "read the comments", "go to watch later", "copy the link", "go back 10 seconds"],
     "TradingView": ["make it the 5 minute", "now Nvidia", "what's the price?", "let me know when it hits 22,000", "compare it with SPY", "show me the news on it", "go back to the last chart", "switch to the daily", "what about gold?", "zoom in", "is this bullish?", "how's it doing?"],
     "Gmail": ["show me my unread emails", "search my email for Fidelity", "compose", "make the subject lunch tomorrow", "reply", "archive this", "next email", "go to my drafts", "back to my inbox", "go to my sent mail", "forward this", "mark this as unread"],
     "Spotify": ["play Last Night by Morgan Wallen", "play my liked songs", "skip this", "what song is this?", "turn on shuffle", "go to my library", "show me my queue", "like this song", "set the volume to 40", "search for Drake", "repeat this song", "start from the first song", "play some jazz", "turn it down"],
-    "Google Maps": ["make it walking", "what about Pinehurst?", "how far is it to Hilton Head?", "what's the weather there?", "find coffee near there", "by train", "directions home", "zoom in"],
-    "a store": ["search for golf shoes", "sort by price", "under 50 dollars", "click the first one", "read the reviews", "what about Walmart?", "next page", "open the first three", "go to my orders", "now headcovers", "go to my cart", "compare it with Best Buy", "go back"],
-    "Google": ["click the first result", "open the first three", "images", "just the news", "only from this week", "what about Pebble Beach?", "next page", "show it on the map", "click the second link", "search that on YouTube", "scroll down", "make the text bigger", "go back"],
+    "Google Maps": ["directions to the nearest gas station", "avoid tolls", "from Atlanta instead", "make it walking", "what about Pinehurst?", "how far is it to Hilton Head?", "what's the weather there?", "find coffee near there", "by train", "directions home", "zoom in"],
+    "a place on the map": ["what time do they close?", "what's their number?", "call them", "how are the reviews?", "how far is it?", "do they have outdoor seating?", "show me the menu", "are they open on Sunday?", "go to their website", "how expensive is it?", "take me there", "show me pictures", "is it busy right now?", "do they take reservations?", "copy the address"],
+    "a list of places": ["which one has the best reviews?", "which ones are open?", "take me to the best one", "the second one", "what are my options?", "is the first one open?", "which one is the cheapest?", "directions to the second one", "only the ones open now", "the most popular one", "which one's open the latest?", "something closer"],
+    "a store": ["search for golf shoes", "sort by price", "under 50 dollars", "the first one", "read the reviews", "what about Walmart?", "next page", "open the first three", "go to my orders", "now headcovers", "go to my cart", "compare it with Best Buy", "go back"],
+    "something in a store": ["how much is it?", "how are the reviews?", "when would it get here?", "is it in stock?", "is it on sale?", "read the reviews", "is it cheaper at Walmart?", "who makes it?", "show me video reviews of it", "can I return it?", "add it to my cart", "go back"],
+    "a recipe": ["what are the ingredients?", "how long does it take?", "read me the first step", "what do I set the oven to?", "how many does it serve?", "read me the steps", "how many calories are in it?", "set a timer for 25 minutes", "how are the reviews?", "scroll down"],
+    "Google": ["the first one", "the one from ESPN", "open the first three", "images", "just the news", "only from this week", "what about Pebble Beach?", "next page", "show it on the map", "search that on YouTube", "scroll down", "make the text bigger", "go back"],
     "a video": ["pause", "go back 10 seconds", "skip the intro", "next episode", "full screen", "turn on captions", "skip ahead a minute", "start it over", "turn it up"],
-    "a page": ["read this to me", "find revenue on this page", "click the first link", "scroll down", "summarize this page", "reader mode", "press Subscribe", "show me numbers", "make the text bigger", "reopen the tab I just closed", "bookmark this", "copy the link", "close the other tabs", "go back"],
+    "a page": ["who wrote this?", "how long would this take to read?", "read this to me", "find revenue on this page", "click the first link", "scroll down", "summarize this page", "reader mode", "press Subscribe", "show me numbers", "make the text bigger", "reopen the tab I just closed", "bookmark this", "copy the link", "close the other tabs", "go back"],
     "Google Docs": ["add a comment", "word count", "make this a heading", "page break", "find revenue", "suggesting mode", "download it as a PDF", "make it bold", "add a footnote", "back to editing mode", "clear the formatting", "undo that", "start dictation"],
     "Google Sheets": ["insert a row", "go to cell B12", "make these dollars", "next sheet", "select this column", "find revenue", "fill down", "add a column to the right", "new sheet", "hide this column", "make it a percent", "undo that", "download it as a PDF"],
     "Google Slides": ["start the slideshow", "next slide", "new slide", "duplicate this slide", "show my speaker notes", "present from the beginning", "end the slideshow", "previous slide", "find revenue", "undo that"],
@@ -60,7 +65,7 @@ ALSO = {"a chart": "TradingView", "chart": "TradingView", "charts": "TradingView
         "vscode": "VS Code", "vs code": "VS Code", "visual studio code": "VS Code", "cursor": "VS Code", "docs": "Google Docs", "sheets": "Google Sheets", "slides": "Google Slides", "power point": "PowerPoint", "netflix": "a video", "hulu": "a video", "a web page": "a page", "a website": "a page", "safari": "a page", "chrome": "a page", "imessage": "Messages",
         "google meet": "Google Meet", "meet": "Google Meet", "claude": "Claude"}
 WHERE = [(re.compile(where, re.I), name) for where, name in (
-    (r"tradingview\.com/(?:chart|symbols)", "TradingView"), (r"mail\.google\.com", "Gmail"), (r"youtube\.com|youtu\.be", "YouTube"), (r"com\.spotify\.client|open\.spotify\.com", "Spotify"), (r"google\.com/maps|maps\.google|com\.apple\.Maps", "Google Maps"),
+    (r"tradingview\.com/(?:chart|symbols)", "TradingView"), (r"mail\.google\.com", "Gmail"), (r"youtube\.com|youtu\.be", "YouTube"), (r"com\.spotify\.client|open\.spotify\.com", "Spotify"), (r"google\.com/maps/place/", "a place on the map"), (r"google\.com/maps/search", "a list of places"), (r"google\.com/maps|maps\.google|com\.apple\.Maps", "Google Maps"),
     (r"(?:www|smile)\.amazon\.|walmart\.com|target\.com|bestbuy\.com|ebay\.com|homedepot\.com|lowes\.com|costco\.com|etsy\.com|wayfair\.com|nike\.com|dickssportinggoods\.com|golfgalaxy\.com|pgatoursuperstore\.com", "a store"),
     (r"netflix\.com/watch|hulu\.com/watch|disneyplus\.com/(?:play|video)|(?:play\.|www\.)?(?:hbo)?max\.com/(?:video|play)|primevideo\.com|peacocktv\.com/watch|vimeo\.com/\d|twitch\.tv/\w|com\.apple\.(?:TV|QuickTimePlayerX)|org\.videolan\.vlc", "a video"),
     (r"google\.com/search", "Google"), (r"com\.apple\.MobileSMS", "Messages"), (r"com\.apple\.reminders", "Reminders"), (r"anthropic\.claude|claude\.ai", "Claude"))]
@@ -72,7 +77,9 @@ NOT_ONE_TO_SUGGEST = re.compile(r"\b(?:delete|remove|erase|clear|trash|quit|log 
 
 def place(app, page):
     """What the lists call the place you're in: "YouTube", "Excel", "a page", "an app"."""
-    where = f"{app} {page}"
+    where, up = f"{app} {page}", facts.kind_of(page)
+    if up in ("item", "recipe"):
+        return "something in a store" if up == "item" else "a recipe"
     for pattern, name in WHERE:
         if pattern.search(where):
             return name
@@ -102,6 +109,10 @@ def asked(text, by_name=False):
 
 
 def title(name):
+    if name in ("a place on the map", "a list of places"):
+        return f"With {name.replace(' on the map', '')} up, you can say"
+    if name in ("something in a store", "a recipe"):
+        return f"With {name.replace(' in a store', ' to buy')} up, you can say"
     if name in ("a page", "a video", "a store"):
         return f"On {name if name != 'a page' else 'this page' if place(controls.FRONT['app'], controls.FRONT['page']) == name else name}, you can say"
     if name == "an app":

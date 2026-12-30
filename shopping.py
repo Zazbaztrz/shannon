@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, quote, quote_plus, unquote, unquote_plus, url
 
 import shop_names as known
 import sounds
-from outings import FOR_ASSISTANT
+from outings import CITIES, FOR_ASSISTANT
 
 STORES, RESTAURANTS, PLACES, ORDINARY = known.STORES, known.RESTAURANTS, known.PLACES, known.ORDINARY
 NAMES = {**{n: n for n in STORES}, **known.SAME_STORE}
@@ -71,11 +71,20 @@ def maps(query):
 BY = re.compile(r"(?P<p>(?!(?:the|a|an|my)\b[^ ]*$).+?),? (?:(?:by|on|via|using|taking) (?:the |a |public )?(?P<m>train|rail|bus|subway|metro|transit|public transport(?:ation)?|transportation|car|bike|bicycle|foot)|(?P<m2>walking|driving|biking|cycling))", re.I)
 
 
+A_CITY_TOO = ("columbia",)  # also the name of a lot of stores
+
+
+def town(place):
+    """"Columbia" -> "city of Columbia". On its own, Google Maps only offers the stores called that."""
+    return f"city of {place[:1].upper()}{place[1:]}" if place.lower() in A_CITY_TOO else place
+
+
 def directions(place, way=""):
+    place = re.sub(r" (?:from|near) (?:here|me)$", "", place, flags=re.I)
     by = BY.fullmatch(place)  # "to Charlotte by train"
     way = way.lower() or (by["m"] or by["m2"]).lower() if way or by else ""
     way = "walking" if way in ("foot", "walking", "walk", "run") else "bicycling" if way.startswith(("bik", "bicy", "cycl")) else "driving" if way in ("car", "driving", "drive") else "transit" if way else ""
-    return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": by["p"] if by else place, **({"travelmode": way} if way else {})})
+    return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": town(by["p"] if by else place), **({"travelmode": way} if way else {})})
 
 
 # The best-known names can also be used by the "go to X" rules in commands.py.
@@ -686,7 +695,10 @@ def named_any(text, found):
         if match and mention.sure is not False and not any(m is not mention and m.kind == "store" for m in found):
             if re.match(r"where", said, re.I):
                 return maps(name + (match["where"] or " near me"))
-            return directions(name + (match["where"] or ""))
+            start = re.match(r" from (?!(?:here|me|my (?:house|place|apartment|location)|home)$)(?P<p>.+)", match["where"] or "", re.I)
+            if start and not (re.fullmatch(CITIES, start["p"], re.I) or a_real_place(start["p"]) or re.fullmatch(r"(?:the |my )?(?:airport|office|beach|mall|campus|hotel|train station|bus station)|work|school|downtown(?: \w+)?", start["p"], re.I)):
+                return None  # "how far is Tesla from its all-time high?"
+            return directions(name) + "&" + urlencode({"origin": town(start["p"])}) if start else directions(name + (match["where"] or ""))
         match = STORE_INFO.match(said) or INFO_FOR.match(said)
         if trusted and len(said.split()) <= 9 and (re.search(r"^which [\x01\x02\x03](?:'s)? (?:is|are)? ?(?:the )?(?:closest|nearest|near)|\b(?:closest|nearest) (?:one|to me)\b|\bparking\b", said, re.I) or CALL.match(said) or CONTACT.match(said)):
             return maps(re.sub(r"\s+", " ", re.sub(r"^.*?(?=[\x01\x02\x03])", "", said).replace(MARK[mention.kind], name)) if re.search(r"[\x01\x02\x03](?:'s)? (?:on|in|near|by|downtown|at)\b", said) else name + " near me")
@@ -989,7 +1001,7 @@ def _shop(text, symbols, on_chart):
     if re.match(r"^what(?:'s| is| restaurants? (?:is|are)| places? (?:is|are))? open\b", text, re.I) and re.search(r"\b(?:late|now|right now|tonight|around here|near me|nearby|food|eat|sunday|christmas|early)\b", text, re.I) and not re.search(r"\b(?:tab|tabs|file|files|position|positions|issue|issues|window|market|markets)\b", text, re.I):
         return maps("restaurants open " + ("late" if "late" in text.lower() else "now") + " near me")
     # "Barbecue near me", "what bookstores are near me"
-    match = re.match(r"^(?:(?:what|which|any|show me|find|are there any|a|an|the|good|best|some|is there|are there)\s+)*(?P<q>(?!(?:will|would|should|can|could|if|may|might|how|why|should|i|we|he|she|they|it|what|tell|who|when|where|do|does|did|is|are)\b).{2,50}?)(?: (?:is|are|that are|that's)?(?: ?(?:going on|happening|playing|located))?)? (?:near me|nearby|around here|close to me|close by|near here|around me|in my area)(?: (?:right now|open now|that's open|that are open|tonight|today))?$", text, re.I)
+    match = re.match(r"^(?:(?:what|which|any|show me|find(?: me)?|look up|look for|looking for|search for|search|google|pull up|get me|are there any|a|an|the|good|best|some|is there|are there)\s+)*(?P<q>(?!(?:will|would|should|can|could|if|may|might|how|why|should|i|we|he|she|they|it|what|tell|who|when|where|do|does|did|is|are)\b).{2,50}?)(?: (?:is|are|that are|that's)?(?: ?(?:going on|happening|playing|located))?)? (?:near me|nearby|around here|close to me|close by|near here|around me|in my area)(?: (?:right now|open now|that's open|that are open|tonight|today))?$", text, re.I)
     if match and not NOT_ITEMS.match(match["q"]) and not re.search(r"\b(?:chart|code|file|tab|window|text|button|weather|news)\b", match["q"], re.I):
         return maps(("best " if re.match(r"(?:the )?best\b", text, re.I) else "") + item(match["q"]) + " near me")
     match = re.match(r"^(?:(?:find|show|get|look for|look up|any|are there|is there|me|some|a|an|good|good places for)\s+)*(?P<q>(?!(?:will|would|should|can|could|if|may|might|how|why|should|i|we|he|she|they|it|what|tell|who|when|where|do|does|did|is|are)\b)[\w'\- ]{3,40}?) (?P<w>(?:near|around|close to) (?!me\b|here\b)(?:the )?(?-i:[A-Z])[\w' ]+|near the [\w' ]+)$", text, re.I) or re.match(
@@ -1129,7 +1141,7 @@ def last_search(page):
     if not base:
         return None
     rest = page[len(base):]
-    rest = re.sub(r"&(?:s|sort|sortBy|order|_sop)=[\w\-]+$", "", rest)
+    rest = rest.partition("&")[0] if "?" in base else re.sub(r"[?&].*$", "", rest)  # the site adds its own things when you type a search yourself
     return BASES[base], unquote(rest) if base.endswith("/") else unquote_plus(rest)
 
 

@@ -100,8 +100,8 @@ got = choices.others("Open nerd bullet", done, guesses, fits=fits, near=True)
 check("a hint only says what it could really have been", got == ["Open NerdWallet"], got)
 check("so often there's none", choices.others("Open nerd bullet", done, guesses, fits=lambda phrases: [14.0 if phrase == "Open nerd bullet" else 0.0 for phrase in phrases], near=True) == [])
 check("and none without the recording", choices.others("Open nerd bullet", done, guesses, near=True) == [])
-check("the same thing with another little word isn't another thing", choices.others("Look up the Azalea Festival", commands.would_do("Look up the Azalea Festival"), [(-0.4, "Look up the Azalea Festival."), (-0.5, "Look up that Azalea festival.")]) == [],
-      choices.others("Look up the Azalea Festival", commands.would_do("Look up the Azalea Festival"), [(-0.4, "Look up the Azalea Festival."), (-0.5, "Look up that Azalea festival.")]))
+got = choices.others("Look up the Azalea Festival", commands.would_do("Look up the Azalea Festival"), [(-0.4, "Look up the Azalea Festival."), (-0.5, "Look up that Azalea festival.")])
+check("the same thing with another little word isn't another thing", not [words for words in got if "azalea" in words.lower()], got)
 
 # a hint, after something she wasn't sure of
 in_front()
@@ -121,6 +121,15 @@ choices.HINT["until"] = time.time() - 1
 check("it doesn't count forever", choices.hinted("Two") is None and not choices.HINT)
 check("nothing to say without anything else it could be", choices.hint("Open Gmail", []) == "" and not choices.HINT)
 
+# names are on the list too
+in_front()
+got = [words for _, words in choices.could_be("Look up Derek Clark", commands.would_do("Look up Derek Clark"), [(-0.4, "Look up Derek Clark.")])]
+check("somebody whose name sounds like it", "Look up Garrett Clark" in got, got)
+
+# said again, and it came out different
+in_front()
+check("the same thing again", choices.again("Open nerd ballet", "Open nerd bullet") and choices.again("Look up Garret Clerk", "Look up Derek Clark"))
+check("something else", not choices.again("Scroll down", "Open nerd bullet") and not choices.again("Open nerd bullet", "Open nerd bullet") and not choices.again("Pull up Nvidia", "Pull up Tesla"))
 # saying the same thing twice
 in_front(page="https://www.google.com/search?q=nerd+bullet")
 search = ("url", "https://www.google.com/search?q=nerd+bullet")

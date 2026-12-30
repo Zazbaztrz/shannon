@@ -476,6 +476,19 @@ def browser(what):
         pyperclip.copy(place["page"])
         tell(f"Copied {place['page'][:80]}")
         return True
+    if what == "copy title":
+        import safari
+
+        to_browser()
+        tab = safari.front_tab()
+        if not (tab and tab.get("title")):
+            tell("Open the page in Safari and I'll copy its title.")
+            return False
+        import pyperclip
+
+        pyperclip.copy(tab["title"])
+        tell(f"Copied \u201c{tab['title'][:80]}\u201d")
+        return True
     place = to_browser()
     if what == "reload" and "tradingview.com/chart" in place["page"]:
         import safari

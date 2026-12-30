@@ -25,6 +25,16 @@ RISKY_ADDRESS = re.compile(r"/(?:log-?out|sign-?out|check-?out|cart/add|add-to-c
 PRODUCT = re.compile(r"/(?:dp|gp/product|ip|itm|listing|pd|p|products?|item|prod|shop/product)/[\w\-%.]+", re.I)
 
 
+STORY = re.compile(r"/20\d\d[/-]\d{1,2}[/-]|/(?:story|stories|articles?|news|videos?)/.*\w-\w+-\w+-\w|/\w+(?:-\w+){4,}(?:\.\w+)?/?$", re.I)  # what a headline's address looks like
+A_SHELF = re.compile(r"/(?:b|c|s|cat|category|categories|browse|collections?|dept|departments?|search|tags?|topics?|filters?)/", re.I)
+NOT_A_STORY = re.compile(r"terms|privacy|polic(?:y|ies)|cookies?|careers?|advertis|accessib|contact|subscri|newsletter|sign-?(?:in|up)|log-?in|about-us|help-?cent|copyright", re.I)
+
+
+def a_story(title, parts):
+    """True for a headline that isn't marked as one: CNBC's front page is made of plain links."""
+    return len(title.split()) >= 4 and bool(STORY.search(parts.path)) and not NOT_A_STORY.search(parts.path) and not A_SHELF.search(parts.path)
+
+
 def host(address):
     return re.sub(r"^www\.", "", urlsplit(address).netloc.lower())
 
@@ -177,28 +187,43 @@ def in_view(address, seen):
     return [Link(kind, title[:200], to) for (kind, to), title in names.items() if title]
 
 
+NOT_ITS_NAME = re.compile(r"^(?:rating|rated)\b|\bout of 5\b|\bstars?\b.*\breviews?\b|^[(\[]?[\d,.:]+[)\]]?$|^\$|^(?:now|was|from|save|sale|current price)\b.*\$|^\W*[\d,]+ (?:ratings?|reviews?)\W*$", re.I)
+
+
+def worth(title):
+    """How good a name that is. "(886)" and "4.4 out of 5 stars" are links too, and they aren't what it's called."""
+    return 0 if NOT_ITS_NAME.search(title) else len(tokens(title))
+
+
 def sort_out(address, listed):
-    """Drops ads and anything risky. Headlines and products are marked as results."""
-    found, seen, here = [], set(), host(address)
+    """Drops ads and anything risky. Headlines and products are marked as results. Two links to one thing (its picture and its name) are one."""
+    found, at, here = [], {}, host(address)
     google = here == "google.com"
     for link in listed:
         title = re.sub(r"\s+", " ", unescape(" ".join(link["text"]) or link["label"])).strip()
+        title = re.sub(r"\s*\(?opens? in (?:a )?new (?:window|tab)\b.*$", "", title, flags=re.I)
         href = unescape(link["href"]).strip()
         if google and href.startswith("/url?"):
             href = parse_qs(href.partition("?")[2]).get("q", parse_qs(href.partition("?")[2]).get("url", [""]))[0]
         full = urljoin(address, href)
         parts = urlsplit(full)
-        if parts.scheme not in ("http", "https") or not title or full.partition("#")[0] == address.partition("#")[0] or full in seen:
+        if parts.scheme not in ("http", "https") or not title or full.partition("#")[0] == address.partition("#")[0]:
             continue
-        if link.get("ad") or re.search(r"/aclk\?|googleadservices|doubleclick|/sspa/click|[?&]ad_id=", full) or re.match(r"(?:sponsored|ad)\b", title, re.I):
+        if link.get("ad") or re.search(r"/aclk\?|googleadservices|doubleclick|/sspa/click|[?&]ad_id=", full) or re.match(r"(?:sponsored|ad)\b|shop on ebay$", title, re.I):
             continue
         if RISKY_ADDRESS.search(parts.path) or len(title.split()) <= 4 and RISKY.search(title):
             continue
-        outside = host(full) != here
-        product = bool(PRODUCT.search(parts.path)) and not google
-        kind = "result" if (google and link["headline"] and outside) or product or (link["headline"] and not google) else "link"
-        seen.add(full)
-        found.append(Link(kind, title[:200], full))
+        product = PRODUCT.search(parts.path) if not google else None
+        place = google and parts.path.startswith("/maps/place/")
+        kind = "result" if (google and link["headline"] and host(full) != here) or product or place or not google and (link["headline"] or a_story(title, parts)) else "link"
+        most = 500 if place else 200  # a place has its hours and what people say in there too
+        same = product[0].lower() if product else full  # a product's picture, its name, "(886)" reviews and its price go to different spots on one page
+        if same not in at:
+            at[same] = len(found)
+            found.append(Link(kind, title[:most], full))
+        elif worth(title) > worth(found[at[same]].title):
+            was = found[at[same]]
+            found[at[same]] = Link("result" if "result" in (kind, was.kind) else kind, title[:most], full)
     return found
 
 
@@ -242,6 +267,20 @@ def same_word(a, b):
     return bool(x and y) and sounds.distance(x, y, 99) <= 0.2 * max(len(x), len(y))
 
 
+SHORT = {"avenue": "ave", "street": "st", "road": "rd", "drive": "dr", "highway": "hwy", "boulevard": "blvd", "lane": "ln", "court": "ct", "parkway": "pkwy", "place": "pl", "circle": "cir", "square": "sq", "north": "n", "south": "s", "east": "e", "west": "w"}
+
+
+def in_short(text):
+    """The words of an address the way a map writes them: "Oak Avenue" -> ["oak", "ave"]."""
+    return [SHORT.get(word, word) for word in re.findall(r"[a-z0-9]+", text.lower())]
+
+
+def is_from(name, link):
+    """True when that's whose page it is: "Golf Digest" and golfdigest.com."""
+    name = re.sub(r"^the|[^a-z0-9]", "", name.lower())
+    return len(name) >= 4 and link.kind != "link" and name in re.sub(r"[^a-z0-9]", "", host(link.address))
+
+
 def likeness(said, title):
     """How much of what you said is in this title, from 0 to 1. Misheard names still count."""
     title_words = tokens(title)
@@ -256,20 +295,41 @@ def likeness(said, title):
 
 def pick(found, said="", number=0, kind="", skip=0):
     """The link you mean, or None. number is 1 for the first one, -1 for the last. skip passes over the ones you said no to."""
+    best = re.fullmatch(r"best (rated|reviewed|cheapest|priciest|open|latest)", said)
+    if best:  # "the one with the best reviews", on a map
+        import spots
+
+        return spots.pick([link for link in found if "/maps/place/" in link.address], best[1])
     if said.lower().startswith("by "):  # "play the one by Rick Shiels": whose it is, then what it's called
         theirs = [link for link in found if link.by and likeness(said[3:], link.by) >= 0.8]
         if len(theirs) > skip:
             return theirs[skip]
         said = said[3:]
+    if said.lower().startswith("from "):  # "the one from Golf Digest"
+        theirs = [link for link in found if is_from(said[5:], link)]
+        if len(theirs) > skip:
+            return theirs[skip]
+        said = said[5:]
     if said:
+        mapped = any("/maps/place/" in link.address for link in found)  # "the one on Oak Avenue"
+        said, called = (" ".join(in_short(said)), lambda link: " ".join(in_short(link.title))) if mapped else (said, lambda link: link.title)
         shorts = re.search(r"\b(?:shorts?|reels?)\b", said, re.I)
-        ranked = sorted(((likeness(said, link.title) - (0.05 if link.kind == "short" and not shorts else 0), -place, link) for place, link in enumerate(found)), reverse=True)
-        return ranked[skip][2] if len(ranked) > skip and ranked[skip][0] >= 0.58 else None
-    pool = [link for link in found if link.kind == kind]
-    if not pool and kind in ("video", "result", ""):  # "the first one": videos on YouTube, headlines and products elsewhere
+        ranked = sorted(((likeness(said, called(link)) - (0.05 if link.kind == "short" and not shorts else 0), -place, link) for place, link in enumerate(found)), reverse=True)
+        if len(ranked) > skip and ranked[skip][0] >= 0.58:
+            return ranked[skip][2]
+        theirs = [link for link in found if is_from(said, link)]  # "the Reddit one"
+        return theirs[skip] if len(theirs) > skip else None
+    pool = [link for link in found if link.kind == kind and kind != "link"]
+    if not pool and kind in ("video", "result", "link", ""):  # "the first one": videos on YouTube, headlines and products elsewhere. On Google the first link is the first result, not "Accessibility help"
         pool = [link for link in found if link.kind == "video"] or [link for link in found if link.kind == "result"]
     if not pool and kind == "link":
         pool = found
     if not pool or not number or number > len(pool):
         return None
     return pool[-1] if number < 0 else pool[number - 1]
+
+
+def place_of(found, choice):
+    """Which one that was, counted from 1 among the results. 0 when it isn't one."""
+    pool = [link.address for link in found if link.kind == choice.kind]
+    return pool.index(choice.address) + 1 if choice.kind != "link" and choice.address in pool else 0

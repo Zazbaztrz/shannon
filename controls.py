@@ -358,6 +358,8 @@ def browser(text):
         return "browser", "zoom reset"
     if full(rf"(?:copy|grab|get)(?: me)? (?:the |this )?(?:link|url|address|web address)(?: (?:to|of|for|from) (?:{IT}|(?:this|the|that) (?:{PAGE}|video)))?|copy (?:this|the) (?:page|video|site|website)(?:'s)? (?:link|url|address)", text):
         return "browser", "copy link"
+    if full(rf"(?:copy|grab|get)(?: me)? (?:(?:the |this )?(?:{PAGE}|site|article|video)(?:'s)? (?:title|name|headline)|the (?:title|name|headline) of (?:this|the)(?: {PAGE}| site| article| video)?)", text):
+        return "browser", "copy title"
     if full(rf"(?:find|search|look)(?: (?:for )?something)? (?:on|in|through) (?:(?:the|this|that) )?{PAGE}|search (?:the|this) {PAGE}|(?:open|show|bring up)(?: the)? find(?: bar| box)?|(?:command|control|press command) f", text) and FRONT["app"] and not CLAUDE_APP.search(FRONT["app"]):
         return "find", ""
     match = full(rf"(?:find|highlight|locate|look for|where does it (?:say|mention|talk about)|does (?:it|this page) (?:say|mention)|command f|control f) (?:the words? |the phrase |where it (?:says|mentions) )?(?P<q>.+?)(?: (?:on|in) (?:this|the|that) (?:page|article|post|web ?page|website|site))", text)
@@ -964,10 +966,11 @@ def moment(found, now):
             hour = hour + 12 if hour < 7 else hour
         elif hour <= 12:  # "at 5": the next one that isn't in the middle of the night
             options = [now.replace(hour=h % 24, minute=minute, second=0, microsecond=0) for h in (hour % 12, hour % 12 + 12)]
-            coming = [o for o in options if o > now and o.hour >= 6]
+            early = 4 if get("up") else 6  # an alarm for 5:45, set in the evening, is for getting up
+            coming = [o for o in options if o > now and o.hour >= early]
             if coming:
                 return coming[0]
-            day, hour = day + timedelta(days=1), hour if hour >= 7 else hour + 12 if hour < 12 else 12
+            day, hour = day + timedelta(days=1), hour if hour >= (4 if get("up") else 7) else hour + 12 if hour < 12 else 12
     elif part or named_day:
         hour, minute = {"morning": 9, "afternoon": 14, "evening": 18, "night": 20}.get(part, 9), 0
         if get("today") and not part:
@@ -1058,7 +1061,7 @@ def reminders(text, now=None):
     if match["n"] and not re.match(r"(?:to|about)\b", rest, re.I):  # "make sure I call Katie at 5"
         rest = "to " + rest
     found, words = when_and_what(rest)
-    when = moment(found, now) if found else None
+    when = moment({**found, "up": waking}, now) if found else None
     if match["n"] and not when:  # "make sure I understand gamma" isn't a reminder
         return None
     if match["n"] and re.match(r"(?:don't|do not) forget", match["n"], re.I) and (not {"h", "named", "len"} & found.keys() or CLAUDE_APP.search(FRONT["app"])):

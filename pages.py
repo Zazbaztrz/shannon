@@ -230,24 +230,25 @@ NEXT = ("next page", "next", "next \u2192", "next \u00bb", "next \u203a", "older
 
 def anywhere(text, page):
     several = SEVERAL.fullmatch(text)
-    if several and (several["k"] or not re.search(r"\bpull up|show me\b", text, re.I) or re.search(r"\btabs?\b", text, re.I)):
+    if several and several["n"].lower() not in ("one", "1") and (several["k"] or not re.search(r"\bpull up|show me\b", text, re.I) or re.search(r"\btabs?\b", text, re.I)):
         many = several["n"].lower()
         kind = {"video": "video", "link": "link"}.get(re.sub(r"s$", "", (several["k"] or "").lower()), "result" if several["k"] and several["k"].lower() != "ones" else "")
         return "click each", (min(6, COUNT.get(many) or (int(many) if many.isdigit() else 2 if many.startswith("couple") else 3 if many == "few" else 6)), kind)
     said = full(r"(?:(?:let me|i want to|i wanna|can you|can i) )?(?:read|see|look at|check(?: out)?|go through)(?: me)? (?:the |some |some of the |its |their )?(?:customer |product |user )?(?P<w>reviews?|comments?|ratings)", text)
     if said:
         return "reveal", said["w"].lower()
-    match = full(rf"(?:{GO} )?(?:the )?(?P<w>next|previous|last|following|prior) page(?: of (?:the )?(?:results|search|this|items|products|videos))?|(?:{GO} )?(?:the )?(?P<w2>next|previous) (?:results?|set|batch|10|ten)", text) or full(rf"(?:{GO} )?page (?:number )?(?P<n>\d{{1,2}}|{'|'.join(COUNT)})(?: of (?:the )?(?:results|search))?", text)
+    match = full(rf"(?:{GO} )?(?:the )?(?P<w>next|previous|last|following|prior) page(?: of (?:the )?(?:results|search|this|items|products|videos))?|(?:{GO} )?(?:the )?(?P<w2>next|previous) (?:results?|set|batch|10|ten)", text) or full(rf"(?:{GO} )?page (?:number )?(?P<n>\d{{1,2}}|{'|'.join(COUNT)})(?: of (?:the )?(?:results|search))?", text) or full(rf"(?:(?:{GO}|take me to) )?(?:the )?(?P<n>{'|'.join(name for name in NTH if NTH[name] > 0)}) page(?: of (?:the )?(?:results|search))?", text)
     if match:
         found = match.groupdict()
-        number = COUNT.get((found.get("n") or "").lower()) or int(found.get("n") or 0)
+        said_as = (found.get("n") or "").lower()
+        number = COUNT.get(said_as) or NTH.get(said_as) or int(said_as or 0)
         back = re.match(r"previous|last|prior", found.get("w") or found.get("w2") or "", re.I)
         there = another_page(page, -1 if back else 1 if not number else 0, number)
         if there:
             return "url", there
         if number and number > 1:
             return "click", (str(number), 0, "")
-        if not back and not found.get("w2") and page.startswith("http"):
+        if not number and not back and not found.get("w2") and page.startswith("http"):
             return "press any", (*NEXT, "<next tab>")
     if full(r"(?:turn|flip) (?:the |to the next )?page|(?:go )?(?:on )?to the page after(?: this)?", text):
         return "press any", (*NEXT, "<down>")

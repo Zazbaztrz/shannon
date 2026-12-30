@@ -10,6 +10,13 @@ The names and products in `shop_names.py` and `companies.py` were put together f
 | Names of funds, from Nasdaq's symbol directory | [nasdaq-listings](https://github.com/datasets/nasdaq-listings) and [nyse-other-listings](https://github.com/datasets/nyse-other-listings) | PDDL |
 | Names of companies, from Nasdaq's stock screener | [US-Stock-Symbols](https://github.com/rreichel3/US-Stock-Symbols) | none stated |
 
+The names in `known_names.py` were written for Shannon, except these:
+
+| Used for | List | License |
+|---|---|---|
+| What people looked up most in 2026 | [Most-read Wikipedia articles, January to October 2026](https://datahub.io/core/wikipedia-most-read-2026) | CC0 1.0 |
+| U.S. cities, and countries | [Corpora](https://github.com/dariusk/corpora) | CC0 1.0 |
+
 Who makes what, who runs what and the everyday names of funds were written for Shannon. Companies change hands, so some of it will go out of date.
 
 `meanings.json` is what Shannon learned from about 44,000 ways of asking for something and 98,000 messages that weren't for it. It holds words and

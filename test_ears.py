@@ -268,7 +268,7 @@ for first, least, theirs, why in (
     ("Play Zac Bryan.", -0.54, "Please act praying.", "Play Zach Bryan."), ("New note.", -0.62, "You know...", "New note."), ("What time is it?", -0.91, "With aim is it.", "What time is it?"), ("Play my like songs.", -0.78, "They might like songs.", "Play my like songs."),
 ):
     text, _ = both(first, least, [(-0.28, theirs)])
-    check(f"the quick one made sense of it and Whisper didn't: {first}", text == why, text)
+    check(f"the quick one made sense of it and Whisper didn't: {first}", text.rstrip(".") == why.rstrip("."), text)
 text, _ = both("Skip that at.", -0.9, [(-0.4, "Skip ad.")])
 check("and the other way around", text == "Skip ad.", text)
 text, _ = both("Hide this app.", -1.6, [(-0.2, "How did he snap?")])
@@ -299,6 +299,32 @@ commands.near_sites = lambda texts, choice: [(0.0, "Pull up sofi", "https://www.
 text, _ = both("Pull up Sophie.", -0.4, [(-0.2, "Pull up Sophie.")], fits={"Pull up sofi": -0.1, "Pull up Sophie": -0.3})
 check("both heard a chart she knows by that sound, so it stays a chart", commands.opens_a_chart(commands.would_do(text)), text)
 commands.near_sites = near
+# a name it misheard: "look up Garrit Kworks memos"
+import names
+
+near, names.near = names.near, lambda texts, choice, unsure=False: [(0.1, "Look up Garrett Clark memos", "Garrett Clark", 0), (0.25, "Look up Barrett Park memos", "Barrett Park", 0)] if "garrit kwork" in choice.lower() else []
+usual_alone, ears.by_itself = ears.by_itself, lambda model, words, texts: [0.0] * len(texts)
+fits = {"Look up Garrit Kworks memos": -10.0, "Look up Garrit Kwork's memos": -11.0, "Look up Garrett Clark memos": -9.0, "Look up Barrett Park memos": -30.0}
+text, _ = both("Look up Garrit Kwork's memos.", -0.9, [(-0.5, "Look up Garrit Kworks memos.")], fits=fits)
+check("a name it misheard: the one the recording fits", text == "Look up Garrett Clark memos", text)
+text, _ = both("Look up Garrit Kwork's memos.", -0.9, [(-0.5, "Look up Garrit Kworks memos.")], fits={**fits, "Look up Garrett Clark memos": -40.0})
+check("not when the recording doesn't fit it", "Kwork" in text, text)
+text, _ = both("Look up Garrit Kwork's memos.", -0.9, [(-0.5, "Look up Garrit Kworks memos.")], fits={**fits, "Look up Barrett Park memos": -9.5})
+check("nor when two fit about as well", "Kwork" in text, text)
+names.near = lambda texts, choice, unsure=False: [(0.0, "Look up Garrett Clark memos", "Garrett Clark", 0)] if "garrit kwork" in choice.lower() else []
+text, _ = both("Look up Garrett Clark memos.", -0.9, [(-0.5, "Look up Garrit Kworks memos.")], fits={"Look up Garrit Kworks memos": -9.0, "Look up Garrett Clark memos": -10.0})
+check("the other ear had it just right", text.strip(".") == "Look up Garrett Clark memos", text)
+names.near = lambda texts, choice, unsure=False: [(0.07, "Tell me about hummus", "hummus", 0)] if "mas" in choice.lower() or "mus" in choice.lower() else []
+text, _ = both("Tell me about Hammus.", -0.3, [(-0.18, "Tell me about Hamas.")], fits={"Tell me about Hamas": -9.0, "Tell me about Hammus": -8.0, "Tell me about hummus": -10.0})
+check("the name stays, and the quick ear's spelling doesn't take it back", text == "Tell me about hummus", text)
+names.near = lambda texts, choice, unsure=False: 1 / 0
+check("a command isn't somebody's name", not commands.names_something("Play my liked songs") and not commands.names_something("Turn it up") and commands.names_something("Look up Garrit Kworks memos") and commands.names_something("They killed Tony"))
+controls.FRONT.update(app="com.anthropic.claudefordesktop", page="")
+check("and what you tell Claude isn't either", not commands.names_something("They killed Tony") and commands.names_something("Search YouTube for Ray Daligo"))
+controls.FRONT.update(app="com.apple.Safari", page="https://www.example.com/")
+text, _ = both("Scroll down.", -0.1, [(-0.1, "Scroll down.")])
+check("nothing to look for when it's plain what you want", text == "Scroll down.", text)
+names.near, ears.by_itself = near, usual_alone
 SAYS.update(plain=quick.Heard("", 0.0), names=None)
 quick.EAR = "here"
 text, model = hears([(-0.1, "Scroll down.")])

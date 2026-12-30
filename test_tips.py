@@ -61,6 +61,8 @@ for (app, page), name in {
 
 # every example works where it's shown, and does something there rather than just searching for the words
 IN = {"YouTube": (SAFARI, "https://www.youtube.com/watch?v=abc"), "TradingView": (SAFARI, "https://www.tradingview.com/chart/?symbol=CME_MINI%3AMNQ1%21"), "Gmail": (SAFARI, "https://mail.google.com/mail/u/0/#inbox"), "Spotify": ("com.spotify.client", ""), "Google Maps": (SAFARI, "https://www.google.com/maps/dir/?api=1&destination=Catalina+Island"),
+      "a place on the map": (SAFARI, "https://www.google.com/maps/place/Second+Cup/@39.7,-89.6,17z/data=!19sChIJ2abc"), "a list of places": (SAFARI, "https://www.google.com/maps/search/coffee+shops/@39.7,-89.6,12z"),
+      "something in a store": (SAFARI, "https://www.amazon.com/Odyssey-Putter/dp/B0DHSYMYKR/ref=sr_1_4"), "a recipe": (SAFARI, "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/"),
       "a store": (SAFARI, "https://www.amazon.com/s?k=golf+gloves"), "Google": (SAFARI, "https://www.google.com/search?q=pinehurst"), "a page": (SAFARI, NEWS), "a video": (SAFARI, "https://www.netflix.com/watch/81"), "Google Slides": (SAFARI, "https://docs.google.com/presentation/d/1/edit"), "Google Sheets": (SAFARI, "https://docs.google.com/spreadsheets/d/1/edit"),
       "Google Docs": (SAFARI, "https://docs.google.com/document/d/1/edit"), "Google Calendar": (SAFARI, "https://calendar.google.com/calendar/u/0/r/week"), "Google Meet": (SAFARI, "https://meet.google.com/abc-defg-hij"), "Keynote": ("com.apple.iWork.Keynote", ""), "PowerPoint": ("com.microsoft.Powerpoint", ""), "Excel": ("com.microsoft.Excel", ""), "Numbers": ("com.apple.iWork.Numbers", ""),
       "Word": ("com.microsoft.Word", ""), "Pages": ("com.apple.iWork.Pages", ""), "Finder": ("com.apple.finder", ""), "Calendar": ("com.apple.iCal", ""), "Photos": ("com.apple.Photos", ""), "Preview": ("com.apple.Preview", ""), "Notes": ("com.apple.Notes", ""), "Mail": ("com.apple.mail", ""), "VS Code": ("com.microsoft.VSCode", ""), "Zoom": ("us.zoom.xos", ""),
@@ -71,7 +73,7 @@ for name, examples in tips.EXAMPLES.items():
     check(f"{name}: the place is known", tips.place(app, page) == name, tips.place(app, page))
     check(f"{name}: between 5 and 24 examples, none of them twice", 5 <= len(examples) <= 24 and len(set(examples)) == len(examples), len(examples))
     for said in examples:
-        go_to(app, page, "MNQ1! 22,014.25 \u25b2 +0.4%" if name == "TradingView" else "")
+        go_to(app, page, "MNQ1! 22,014.25 \u25b2 +0.4%" if name == "TradingView" else "Amazon.com: Odyssey DFX Putter : Sports" if name == "something in a store" else "")
         got = understood(said)
         if said in tips.FOR_CLAUDE:
             check(f"{name}: {said}  (goes to Claude)", got is None, got)

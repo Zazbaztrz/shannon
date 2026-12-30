@@ -29,7 +29,8 @@ NEVER = (  # you press these yourself
     r"reset|clear (?:all |my |the )?(?:history|data|everything)|restart|reboot|shut ?down|uninstall|install|format|reveal|show password|upgrade|renew|start (?:my |your )?(?:free )?trial|add (?:a )?(?:card|payment)|cancel (?:my |your )?(?:subscription|membership|order|plan|trip|reservation)|call|facetime")
 STARTS = re.compile(rf"^(?:{NEVER})\b", re.I)
 HOLDS = re.compile(rf"\b(?:{NEVER})\b", re.I)
-FINE = re.compile(r"^(?:order(?:ed)? by|sort|short(?:s|cuts?|er)\b|post(?:s|ed)\b|orders\b|comments\b|bookmarks?\b|place ?holder|places\b|call log|formatting|book club|tips\b|trade ?marks?|trending|log in|sign in|add a comment|(?:post|order|purchase|payment|trade|call|booking|transfer) (?:history|status|details|summary|number|tracking|info)\b|(?:view|see|show|read|open|sort|hide|track|find|search|filter)\b)", re.I)
+FINE = re.compile(r"^(?:(?:don['\u2019]?t|do not|never) allow\b|deny\b|order(?:ed)? by|sort|short(?:s|cuts?|er)\b|post(?:s|ed)\b|orders\b|comments\b|bookmarks?\b|place ?holder|places\b|call log|formatting|book club|tips\b|trade ?marks?|trending|log in|sign in|add a comment|(?:post|order|purchase|payment|trade|call|booking|transfer) (?:history|status|details|summary|number|tracking|info)\b|(?:view|see|show|read|open|sort|hide|track|find|search|filter)\b)", re.I)
+SAYS_NO = re.compile(r"(?:(?:don['\u2019]?t|do not|never) allow|deny|block|decline|never for this website|not now|no,? thanks|no)", re.I)  # on the buttons of something that's asking for your location, your camera, notifications
 UNDONE = re.compile(r"\b(?:delet\w+|eras\w+|permanent\w*|can(?:'|’)?t be undone|cannot be undone|undo this|lose|lost|discard\w*|purchas\w+|charged?|pay(?:ment)?|buy|order|send|submit\w*|remov\w+|sign(?:ed)? out|log(?:ged)? out|replace|overwrit\w+)\b", re.I)
 WAY_OUT = re.compile(r"^(?:cancel|close|no\b|not now|don(?:'|’)?t (?!save)\w*|go back|back|keep|dismiss|later|maybe later|stay)", re.I)
 MAILS = re.compile(r"mail|outlook|spark|superhuman", re.I)
@@ -236,6 +237,26 @@ def things(app, everything=False):
     return found
 
 
+def dropped(box, deep=2):
+    """The rows of the list that's dropped down under a box: [Thing]. [] when there isn't one."""
+    for part in map(Facts, box.inside if deep else ()):
+        if part.role in ("AXTable", "AXOutline"):
+            rows = [Thing("AXRow", row.name(2), row.spot, row.element) for row in map(Facts, part.inside) if row.role == "AXRow"]
+            return [row for row in rows if row.name]
+    return []
+
+
+def asks_which(app):
+    """(what's in the box, the rows under it) when a page wants to know which one you mean: "Did you mean Chick-fil-A, 12 Main St ...". ("", []) otherwise."""
+    main, room = window(app)
+    for facts in walk(main, room, most=2500, seconds=1.5) if main else ():
+        rows = dropped(facts) if facts.role == "AXComboBox" else []
+        if rows:
+            typed = next((words(part.value) or part.name(0) for part in map(Facts, facts.inside) if part.role in FIELDS), "")
+            return typed, rows
+    return "", []
+
+
 PLAYS = re.compile(r"(play|pause|replay)(?: keyboard shortcut k| \(k\))$", re.I)
 CAPTIONS = re.compile(r"subtitles/closed captions(?: keyboard shortcut c| \(c\))?$", re.I)
 
@@ -250,9 +271,17 @@ def in_the_player(app, called, seconds=0.35):
     return None
 
 
-def links_in_view(app):
-    """[(what it says, its address, True for a headline)] for every link you can see right now, in reading order."""
+def web_address(element):
+    """Where a link goes. "" when it isn't a page."""
+    address, = ask(element, "AXURL")
+    address = str(address.absoluteString() if hasattr(address, "absoluteString") else address or "")
+    return address if address.startswith("http") else ""
+
+
+def links_in_view(app, places=False, whole=False):
+    """[(what it says, its address, True for a headline)] for every link you can see right now, in reading order. places: the whole list beside a map, with the address and hours under each name. whole: what you'd have to scroll to as well."""
     main, room = window(app)
+    room = None if places or whole else room
     waiting, found, stop = [(main, False)] if main else [], [], time.time() + 2.5
     while waiting and time.time() < stop:
         element, headline = waiting.pop()
@@ -263,12 +292,18 @@ def links_in_view(app):
         if facts.role in PRESS and re.match(r"why this ad\b", facts.name(4), re.I):  # Google puts that right after an ad, so the headline before it was one
             while found and not found.pop()[2]:
                 pass
+        if places and facts.kind == "AXDocumentArticle":
+            parts = list(walk(element, most=90, seconds=0.6))
+            link = next((part for part in parts if part.role == "AXLink"), None)
+            address = web_address(link.element) if link else ""
+            if address:
+                found.append((" \u00b7 ".join(dict.fromkeys(filter(None, [link.name(4), *(words(part.value) or part.name(0) for part in parts if part.role in ("AXStaticText", "AXImage"))]))), address, True))
+            continue
         if facts.role != "AXLink":
             waiting.extend((child, headline) for child in reversed(facts.inside))
             continue
-        address, = ask(element, "AXURL")
-        address = str(address.absoluteString() if hasattr(address, "absoluteString") else address or "")
-        if address.startswith("http"):
+        address = web_address(element)
+        if address:
             found.append((facts.name(4), address, headline or any(Facts(child).role == "AXHeading" for child in facts.inside[:4])))
     return found
 
@@ -318,6 +353,10 @@ def outline(app, everything=False, top=None, most=180, letters=12_000, enough=la
                 found.append(Thing(facts.role, name, facts.spot, facts.element))
                 lines.append(f"[{len(found)}] {CALLED.get(facts.role, 'button')}" + (f' "{name}"' if name else "") + state(facts))
                 used, talking = used + len(lines[-1]), False
+                for row in dropped(facts) if facts.role == "AXComboBox" else ():
+                    found.append(row)
+                    lines.append(f"[{len(found)}] choice \"{row.name}\"")
+                    used += len(lines[-1])
             continue
         if facts.role in ("AXStaticText", "AXHeading"):
             text = words(facts.value) or facts.name(3)
@@ -351,6 +390,12 @@ def scrolled(app):
 SKIP_AD = re.compile(r"skip(?: (?:the )?(?:ads?|advert\w*|video ad))?", re.I)
 
 
+def apart(name, said):
+    """"Cheapestfrom 423 US dollars" -> "Cheapest from 423 US dollars", when that's what was said. Some pages run the words on a button together. "Saved" isn't "save"."""
+    rest = name[len(said) :]
+    return f"{name[: len(said)]} {rest}" if len(said) >= 4 and name.lower().startswith(said.lower()) and re.match(r"[A-Z$\d]|(?:from|to|with|off|per|for|and|opens|more|new)\b", rest) else name
+
+
 def best(found, said, hint=""):
     """The one you named, or None if nothing is close enough. Wrong presses cost more than a miss, so it's strict."""
     said = said.strip(" ,.?!")
@@ -362,10 +407,11 @@ def best(found, said, hint=""):
         named = [t for t in fields if said and links.likeness(said, t.name) > 0.7]
         return (named or fields or [None])[0]
     for thing in found:
-        name = links.tokens(thing.name)
+        called = apart(thing.name, said)
+        name = links.tokens(called)
         if not name:
             continue
-        score = links.likeness(said, thing.name)
+        score = links.likeness(said, called)
         score += 0.3 if name == wanted else 0.1 if name[: len(wanted)] == wanted else 0
         score -= 0.12 if thing.role in OTHER else 0
         score -= 0.3 if len(wanted) < 3 and len(name) > len(wanted) + 3 and name[: len(wanted)] != wanted else 0  # "next" isn't "What comes next for the Fed"

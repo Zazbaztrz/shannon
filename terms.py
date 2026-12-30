@@ -94,7 +94,7 @@ def nearest(words, kind):
                     best = (0, -size), name, size
                     continue
                 longest = max(len(sound), len(other))
-                if everyday or len(sound) < 4 or abs(len(sound) - len(other)) > 2:  # "the black schools in Virginia"
+                if everyday or len(sound) < 4 or abs(len(sound) - len(other)) > 2 or kind == 1 and re.search(r"\b(?:it|them|this|that|me|you|him|her|us)[.?!]*$", start, re.I):  # "the black schools in Virginia", "how do people rate it"
                     continue
                 away = sounds.distance(sound, other, 0.2 * longest)
                 if away <= (0.17 if longest >= 9 else 0.11 if longest >= 7 else 0.02) * longest and (best is None or (away / longest, -size) < best[0]):
@@ -161,6 +161,8 @@ def better_named(text, known):
             if not found or already and not found[2]:
                 continue
             name, size, _ = found
+            if size > 1 and re.fullmatch(r"(?:ones?|videos?)\W*", words[size - 1], re.I) and not re.search(r"\b(?:ones?|videos?)$", name, re.I):
+                size -= 1  # "play the Rick Shiels one"
             if name == "The Daily" and not WATCH.match(text) or kind == 3 and re.search(r"\bthe $", text[:start], re.I) and ordinary(" ".join(words[:size])) and plain(name) != plain(" ".join(words[:size])):
                 continue  # "show me the daily" is a chart, and "pull up the lows" isn't a store
             ends = re.search(r"(?P<s>'s)?(?P<end>[.,?!]*)$", words[size - 1])

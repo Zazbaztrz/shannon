@@ -21,13 +21,16 @@ import time
 from pathlib import Path
 
 import asking
+import aware
 import buttons
 import checkup
 import controls
+import following
 import hud
 import lessons
 import links
 import mac
+import onward
 import replies
 import safari
 import screen
@@ -44,10 +47,10 @@ PATIENCE = 50  # seconds before a request is dropped, so nothing happens long af
 
 MAY_DO = {  # the rest has to come from your own voice: quitting Shannon, adding shortcuts, running your Mac's own Shortcuts, the clipboard
     "in app",
-    "url", "urls", "tab", "close", "close tabs", "click", "click each", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
+    "url", "urls", "back to", "tab", "close", "close tabs", "click", "click each", "press", "part", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
     "volume", "media", "space", "playing", "video", "brightness", "brightness to", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch", "spotify", "fill",
 }
-YOURS_ALREADY = {"define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself
+YOURS_ALREADY = {"fact", "define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself
 
 
 class Request:
@@ -256,6 +259,12 @@ def may_put_off(words):
     return not words or bool(then) and not everyday.TO_CLAUDE.match(words) and {kind for kind, _ in (then[1] if then[0] == "steps" else [then])} <= MAY_DO
 
 
+def only_reads(kind, what):
+    """True for what only says what's on a map: how long a trip takes, when a place closes. Calls and copying are for your own voice."""
+    asks = what[0] if isinstance(what, tuple) and what else ""
+    return kind == "aware" and asks in ("trip", "others") or kind == "spot" and asks not in ("call", "copy")
+
+
 def do(say, understand, run_command):
     say = str(say).strip()
     controls.FRONT.update(mac.front())
@@ -277,7 +286,7 @@ def do(say, understand, run_command):
         return "Claude can do that part without Shannon. To see the screen, use look.", False
     if kinds & {"every", "routines"}:  # nothing Claude reads should be able to leave something running here
         return "Something that repeats has to come from them. Ask them to hold the key and say it to Shannon, like: \"Every weekday at 9:15, pull up MNQ.\"", False
-    if not kinds <= MAY_DO or {("key", "paste"), ("key", "paste plain"), ("key", "record screen")} & {(kind, what) for kind, what in steps if isinstance(what, str)} or not all(may_put_off(words_for_then(*step)) for step in steps):
+    if not {kind for kind, what in steps if not only_reads(kind, what)} <= MAY_DO or {("key", "paste"), ("key", "paste plain"), ("key", "record screen")} & {(kind, what) for kind, what in steps if isinstance(what, str)} or not all(may_put_off(words_for_then(*step)) for step in steps):
         return "That one has to come from their own voice, so tell them what to say to Shannon.", False
     before = safari.looking_at() if action[0] in ("url", "urls", "click") and not spotify.takes(action[1]) else None
     mac.OUT_LOUD = False
@@ -287,6 +296,11 @@ def do(say, understand, run_command):
         mac.OUT_LOUD = True
     if worked:
         lessons.did(say, kinds)
+        aware.by_claude(action)
+        if "aware" not in kinds:
+            action = safari.INSTEAD.pop("action", action)
+            following.did(say, action)  # "what about by train?", said out loud, goes on from here
+            onward.heard(say, action)
     if worked and before is not None:
         page = action[1] if action[0] == "url" else action[1][-1] if action[0] == "urls" else safari.VISITED[-1] if safari.VISITED else ""
         safari.wait_for_page(page, before, 6, lambda: bool(mac.HOLDING))
@@ -317,6 +331,8 @@ def go(address, new_tab=False):
     worked = safari.open_page(address, bool(new_tab))
     if worked:
         lessons.did({"go": address})
+        aware.by_claude(("url", address))
+        following.forget()  # what's on the page now is what comes next
         safari.wait_for_page(address, before, 8, lambda: bool(mac.HOLDING))
     return told(True), bool(worked)
 
@@ -338,6 +354,7 @@ def press(number=None, name=""):
         name = LOOKED[int(number) - 1][0].name
     if worked:
         lessons.did({"press": str(name)} if name and len(str(name).split()) <= 9 else None)
+        aware.by_claude(("press", (str(name), "")))
     if worked and place["page"]:  # give a new page a moment to show up
         stop = time.time() + 2.5
         while time.time() < stop and mac.front()["page"] == was:

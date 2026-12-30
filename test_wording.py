@@ -10,6 +10,7 @@ import commands
 import controls
 import everyday
 import lessons
+import outings
 
 lessons.FILE = Path(tempfile.mkdtemp()) / "my_lessons.json"  # yours is left alone
 commands.CAN_CLOSE = commands.CAN_SWITCH = commands.CAN_CLICK = commands.CAN_CONTROL = True
@@ -40,6 +41,10 @@ def does(said, front=NEWS):
 
 def steady(action):
     return re.sub(r"\d{10}\.\d+", "", json.dumps(action, default=str)).lower()
+
+
+def on_the_map(words):
+    return "url", outings.maps(words)
 
 
 def same(said, usual, front=NEWS):
@@ -94,6 +99,17 @@ SAME.update({  # the way people really talk
     "Open a practice test for the Series 65": "Search for Series 65 practice test", "Give me a practice exam for the CFA": "Search for CFA practice exam", "What's Warren Buffett buying": "Google what is Warren Buffett buying",
     "Show me Cathie Wood's portfolio": "Google Cathie Wood portfolio", "How much is one point on MNQ": "How much is a point on MNQ",
 })
+SAME.update({  # the ones she got wrong on 135 she'd never seen, and others like them
+    "When does the Fed announce rates": "Google when does the Fed announce rates", "When's the Fed announcing rates": "Google when's the Fed announcing rates", "When does the PGA Tour start back up": "Google when does the PGA Tour start back up", "When does March Madness start": "Google when does March Madness start",
+    "When does the new season of Yellowstone come out": "Google when does the new season of Yellowstone come out", "When do the clocks go back": "Google when do the clocks go back", "When does tax season start": "Google when does tax season start", "When's the Super Bowl": "When is the Super Bowl",
+    "I need the options chain for Tesla": "Pull up the options chain for Tesla", "I want the five minute chart of Nvidia": "Pull up the five minute chart of Nvidia", "I need my downloads folder": "Open my downloads folder",
+    "See what Lululemon has on sale": "Search for Lululemon sale", "Check what Target has on sale": "Search for Target sale", "What does Costco have on sale": "Search for Costco sale", "See what's on sale at Best Buy": "What's on sale at Best Buy",
+    "Watch the highlights from the Panthers game": "Search YouTube for Panthers game highlights", "Show me the highlights from last night's Braves game": "Search YouTube for last night's Braves game highlights", "Play the highlights of the Masters": "Search YouTube for Masters highlights",
+    "Open a new note and call it grocery run": "Make a note called grocery run", "Start a note and name it trip ideas": "Make a note called trip ideas", "Make me a new note titled workout plan": "Make a note called workout plan",
+    "Remind me on the first to pay rent": "Remind me on the 1st to pay rent", "Remind me to pay rent on the first": "Remind me on the 1st to pay rent", "Remind me on the fifteenth to call the bank": "Remind me on the 15th to call the bank", "Remind me on the twenty first at noon to renew my license": "Remind me on the 21st at noon to renew my license",
+    "Go halfway down the page": "Scroll to the middle of the page", "Scroll down halfway": "Scroll to the middle of the page", "Scroll halfway down": "Scroll to the middle of the page",
+    "Open up Notes for me": "Open Notes", "Open up Safari for me": "Open Safari", "Open up Messages please": "Open Messages",
+})
 SAME.update({  # what the ears make of them
     "What time does SPY come out?": "What time does the CPI come out", "What time does SPY. come out?": "What time does the CPI come out", "When does CA come out": "When does the CPI come out", "When is the next CPA report": "When is the next CPI report",
     "Pull up a chart of fort": "Pull up a chart of Ford", "Is my mat charging?": "Is my Mac charging", "Drink this window.": "Shrink this window", "Look up the tie chart for Virginia Beach.": "Look up the tide chart for Virginia Beach",
@@ -112,6 +128,21 @@ for said, want in {
     "Look up hooker running shoes": does("Look up Hoka running shoes"), "look up hoker running shoes.": does("Look up Hoka running shoes"), "Search Target for a dice in vacuum": does("Search Target for a Dyson vacuum"), "Open Golf Devorex": does("Open GolfWRX"), "Open golf w r x": does("Open GolfWRX"),
     "Remind me to call doctor, but tell tomorrow.": does("Remind me to call Dr. Patel tomorrow"), "Remind me to call the doctor tomorrow": does("Remind me tomorrow to call the doctor"), "Find poker games near me": does("Find poker games near me"),
     "Go to Shoe Carnival": ("url", "https://www.shoecarnival.com"), "Go to Way Fair": does("Go to Wayfair"), "Look up Shoe Carnival": ("url", "https://www.google.com/search?q=Shoe+Carnival"),
+    "When do the brace play?": does("When do the Braves play"), "Pull up the painter's score.": does("Pull up the Panthers score"), "Look up BlackRock ETS": does("Look up BlackRock ETFs"), "Look up buffer ETS": does("Look up buffer ETFs"), "Look up ETS testing centers": does("Look up ETS testing centers"),
+    "Look up braces for teeth": does("Look up braces for teeth"), "Look up for a dentist": does("Look for a dentist"),
+    "Look up Capital Grill reviews.": does("Look up Capital Grille reviews"), "Search YouTube for Jalen Waddell.": does("Search YouTube for Jaylen Waddle"), "Look up what a gumma squeeze means": does("Look up what a gamma squeeze means"), "Text my mom about Jalen Waddell": does("Text my mom about Jalen Waddell"),
+    "Look up beginner tennis lessons near me": on_the_map("beginner tennis lessons near me"), "Look up tennis lessons near me": on_the_map("tennis lessons near me"), "Search for golf courses that are walkable": on_the_map("golf courses that are walkable near me"),
+    "Find a Mexican restaurant with a patio": on_the_map("Mexican restaurant with a patio near me"), "Find a coffee shop that's open late": on_the_map("coffee shop that's open late near me"), "Find me a bar with live music in Savannah": on_the_map("bar with live music in Savannah"),
+    "Find a golf course with a driving range": on_the_map("golf course with a driving range near me"), "Is there a restaurant that allows dogs": on_the_map("restaurant that allows dogs near me"), "Find a restaurant near me": does("Find a restaurant near me"),
+    "Close all the shopping tabs": ("close tabs", ("kind", "shopping")), "Close my shopping tabs": ("close tabs", ("kind", "shopping")), "Close the news tabs": ("close tabs", ("kind", "news")), "Close all my social media tabs": ("close tabs", ("kind", "social")), "Get rid of the video tabs": ("close tabs", ("kind", "video")),
+    "Close all my stock tabs": ("close tabs", ("kind", "market")), "Close all the YouTube tabs": ("close", ("youtube.com", 0, "youtube")), "Close the video": does("Close the video"), "Close the news": does("Close the news"),
+    "Shannon, remind me on the first to pay rent": does("Remind me on the 1st to pay rent"), "Remind me on the first page to add a title": does("Remind me on the first page to add a title"),
+    "Look at the Krebs cycle": does("Look up the Krebs cycle"), "Take a look at Nelly Korda": does("Look up Nelly Korda"), "Let's look at the Great Gatsby": does("Look up the Great Gatsby"), "Look at that": None, "Look at the time": None, "Look at Nelly Korda in the photo I sent": None,
+    "Copy the page title": ("browser", "copy title"), "Copy the title of this page": ("browser", "copy title"), "Copy this page's title": ("browser", "copy title"),
+    "Turn on dark mode at night": ("settings", "com.apple.Appearance-Settings.extension"), "Turn on dark mode automatically": ("settings", "com.apple.Appearance-Settings.extension"), "Switch to dark mode at sunset": ("settings", "com.apple.Appearance-Settings.extension"), "Turn on dark mode": ("system", "dark on"),
+    "Open two Finder windows": ("steps", [("app", "Finder"), ("key", "new"), ("key", "new")]), "Open three new tabs": ("steps", [("browser", "new tab")] * 3), "Open two new windows": ("steps", [("key", "new")] * 2),
+    "When does Kyle get back": None, "When does the build finish": None, "When does the meeting start": None, "I need the notes from class": None, "I need a hand with this": None, "I want the truth": None, "See what he has on sale": None,
+    "Find a restaurant with my coworkers": does("Find a restaurant with my coworkers"), "I need a break": None, "Remind me on the first page to add a title": does("Remind me on the first page to add a title"),
     "Compare FORT and GM": does("Compare Ford and GM"), "Find a festival this weekend": ("url", "https://www.google.com/search?q=festival+events+near+me+this+weekend"),
     "Open Google Classroom": ("url", "https://classroom.google.com"), "Go to Rate My Professors": ("url", "https://www.ratemyprofessors.com"),
     "Send Katie a message saying thanks": ("text", ("Katie", "Thanks")), "Text Katie thanks": ("text", ("Katie", "Thanks")), "Text mom thank you": ("text", ("mom", "Thank you")), "Send Kyle a text that says thank you so much": ("text", ("Kyle", "Thank you so much")),

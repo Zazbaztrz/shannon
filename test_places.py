@@ -18,11 +18,23 @@ OPENS = {
     "Walking directions to the post office": "destination=the post office|travelmode=walking", "Bike directions to Virginia Beach": "destination=Virginia Beach|travelmode=bicycling", "Get me transit directions to Fenway Park": "destination=Fenway Park|travelmode=transit", "Driving directions to Hilton Head": "destination=Hilton Head|travelmode=driving",
     "How long does it take to walk to the post office": "destination=the post office|travelmode=walking", "How long is the walk to the library?": "destination=the library|travelmode=walking", "How long would it take to bike to Virginia Beach": "destination=Virginia Beach|travelmode=bicycling", "How long is the bike ride to Virginia Beach": "destination=Virginia Beach|travelmode=bicycling", "How long is the train ride to Boston": "destination=Boston|travelmode=transit", "How long will it take me to drive to Savannah": "maps/dir|Savannah",
     "How far is Cape May?": "maps/dir|Cape May", "How do I get to Cape May?": "maps/dir|Cape May", "How long is the drive to Savannah?": "maps/dir|Savannah", "How long does it take to get to Tysons Corner": "maps/dir|Tysons Corner",
-    "How far am I from Savannah": "maps/dir|Savannah", "What's the fastest way to the airport": "maps/dir|airport", "How do I get to work": "maps/dir|work", "What's the drive time to Columbia": "maps/dir|Columbia", "Navigate to Pine Street": "maps/dir|Pine Street",
+    "How far am I from Savannah": "maps/dir|Savannah", "What's the fastest way to the airport": "maps/dir|airport", "How do I get to work": "maps/dir|work", "What's the drive time to Columbia": "maps/dir|city of Columbia", "Navigate to Pine Street": "maps/dir|Pine Street",
     "How far is Tokyo": "maps/dir|Tokyo", "Directions to Acadia National Park": "maps/dir|Acadia National Park", "Get me directions to the Hamptons": "maps/dir|the Hamptons", "How far is Arches": "maps/dir|Arches", "Directions home": "maps/dir|home",
     "Directions to a coffee shop": "maps/search|coffee shop near me", "Get directions from Denver to Savannah": "destination=Savannah|origin=Denver", "Directions from here to Savannah": "destination=Savannah", "Show me the way to Savannah": "maps/dir|Savannah",
     "Directions to Charlotte by train": "destination=Charlotte|travelmode=transit", "Get me directions to the park on foot": "destination=the park|travelmode=walking", "Directions to the train station": "maps/dir|the train station",
     "Directions to 123 Pine Street": "maps/dir|123 Pine Street", "Directions to the new taco place": "maps/dir|the new taco place", "How do I get to Costco from here": "maps/dir|costco",
+    # the nearest one: the way there, not a list of them
+    "Directions to the nearest Chick-fil-A": "maps/dir|chick|fil", "Take me to the closest Starbucks": "maps/dir|tarbucks", "Directions to the nearest gas station": "maps/dir|gas station", "Take me to the closest pharmacy": "maps/dir|pharmacy", "How far is the nearest hospital": "maps/dir|hospital",
+    "How do I get to the closest Costco": "maps/dir|ostco", "Navigate to the nearest urgent care": "maps/dir|urgent care", "How far away is the closest Publix": "maps/dir|ublix", "Get me directions to the closest car wash": "maps/dir|car wash", "How long does it take to get to the nearest Target": "maps/dir|arget",
+    "Walking directions to the nearest coffee shop": "maps/dir|coffee shop|travelmode=walking", "Drive me to the nearest hospital": "maps/dir|hospital", "Where's the nearest Publix": "maps/search|publix", "Find me the closest Walgreens": "maps/search|walgreens",
+    # a city that's also a store: Google Maps offers the store unless you say it's a city
+    "Directions to Columbia": "maps/dir|destination=city of Columbia", "How far is Columbia from here": "maps/dir|destination=city of Columbia", "How long does it take to get to Columbia": "maps/dir|destination=city of Columbia", "Drive to Columbia": "maps/dir|destination=city of Columbia",
+    "Directions to Columbia, Montana": "maps/dir|destination=Columbia, Montana", "Directions from Columbia to Charlotte": "destination=Charlotte|origin=city of Columbia",
+    # from one place to another
+    "How do I get from Columbia to Greenville": "destination=Greenville|origin=city of Columbia", "How long does it take to drive from Atlanta to Nashville": "destination=Nashville|origin=Atlanta", "How far is it from Denver to Boulder": "destination=Boulder|origin=Denver", "How far is Denver from Boulder": "destination=Denver|origin=Boulder",
+    "How long is the drive from Atlanta to Charlotte": "destination=Charlotte|origin=Atlanta", "What's the drive from Atlanta to Savannah like": "destination=Savannah|origin=Atlanta", "How far apart are Denver and Boulder": "destination=Boulder|origin=Denver", "Navigate from Atlanta to Charlotte": "destination=Charlotte|origin=Atlanta",
+    "How do I get from the airport to downtown": "destination=downtown|origin=the airport", "How far is the airport from downtown Charlotte": "destination=the airport|origin=downtown Charlotte", "How far is Costco from Savannah": "destination=costco|origin=Savannah",
+    "How long is the drive to the nearest beach": "maps/dir|destination=beach",
     # a map
     "Map of the world": "maps/search|world", "Show me a map of Montana": "maps/search|Montana", "Show me Virginia Beach on the map": "maps/search|Virginia Beach", "Where's Cape May": "maps/search|Cape May", "Where is Pine Street": "maps/search|Pine Street", "Where's Worcester, Massachusetts": "maps/search|Worcester, Massachusetts", "Where's Columbia, Montana": "maps/search|Columbia, Montana", "Where is Aiken, SC": "maps/search|Aiken, SC", "Where's Austin, Texas": "maps/search|Austin, Texas",
     "Show me the ten year Treasury yield": "US10Y", "Show me the 10-year Treasury yield": "US10Y", "Pull up the two year Treasury yield": "US02Y", "Pull up the 30-year Treasury bond yield": "US30Y", "Where's Cape May": "maps/search|Cape May", "Where's Cape Cod": "maps/search|Cape Cod", "Where's Capitol Hill": "maps/search|Capitol Hill", "Where's Fort Knox": "maps/search|Fort Knox", "Where's Mount Rainier": "maps/search|Mount Rainier", "How far is Lake Norman": "maps/dir|Lake Norman",
@@ -89,7 +101,8 @@ Can I park the money in bonds|Where should I park my cash|Find me a game to play
 def ask(text):
     commands.LAST.clear(), commands.OPENED.clear(), commands.DID.clear()
     controls.FRONT.update(app="com.apple.Safari", page="https://www.example.com/news", title="")
-    return commands.parse(commands.fix_words(text))
+    action = commands.parse(commands.fix_words(text))
+    return action[1][0] if action and action[0] == "steps" and action[1][-1][0] == "spot" else action  # the map, and then the answer read off it
 
 
 wrong = 0

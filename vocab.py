@@ -11,6 +11,9 @@ HINTS = (
 
 # Mishearings: "what it hears" (a regular expression) -> "what you mean".
 FIXES = {
+    r"\bthe brace (?=(?:play|plays|playing|game|games|score|win|won|lose|lost|schedule|roster|highlights)\b)": "the Braves ", r"\b(?:the )?(?:painters?'?s?|pan theirs|pantera'?s?|panter'?s?) (?=(?:score|game|schedule|roster|highlights)\b)": "the Panthers ",
+    r"(?<=blackrock )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=vanguard )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=ishares )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=schwab )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=buffer )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=dividend )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=leveraged )(?:ETS|ETA|EFTs?|ETFS)\b|(?<=sector )(?:ETS|ETA|EFTs?|ETFS)\b": "ETFs",
+    r"^(look) up (?=for (?:a|an|the|some|somewhere)\b)": r"\1 ", r"^(look up) for (?=(?-i:[A-Z]))(?!Ban|Bon)": r"\1 ",
     r"(?<=yeti )tumblr\b|(?<=stanley )tumblr\b|(?<=insulated )tumblr\b|(?<=steel )tumblr\b|(?<=ounce )tumblr\b|(?<=coffee )tumblr\b": "tumbler", r"\bcreating (?=(?:gummies|powder|monohydrate|supplements?|capsules?|pills)\b)": "creatine ",
     r"\brang(?:er?|ing) (?:finders?|definers?|binders?)\b": "rangefinder", r"\b(?:hooker|hoker|poker|polka|hocus|oka|hoke a) (?=(?:running |walking |hiking )?(?:shoes?|sneakers?|cliftons?|bondis?|boots?)\b)": "Hoka ",
     r"\b(?:dice (?:and|in|on)|dicing|dye son|die son) (?:a )?(?=(?:cordless )?(?:vacuums?|vacuum cleaner|fans?|airwrap|air wrap|hair ?dryers?|purifier|v ?\d+)\b)": "Dyson ", r"\b(?:doctor|dr\.?),? but (?:till|tell|tail|tall)\b": "Dr. Patel",

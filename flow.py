@@ -17,6 +17,7 @@ import ears
 import hud
 import lessons
 import mac
+import picking
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
 ON = KEPT.get("ON") or threading.Event()  # set while it's going on
@@ -75,6 +76,12 @@ def so_far(said):
     return f"{start} {said}" if start else said
 
 
+ABOUT_ANYONE = ("did", "heard", "why", "worked", "today", "right", "wrong", "me", "since", "cannot", "private", "new")
+
+
+DOES_IT = re.compile(r"(?:(?:and|now|then|so|ok|okay|can you|please)[\s,]+)*(?:open|click|tap|press|play|watch|pull|bring|show|go|take|read|start|put)\b", re.I)
+
+
 def for_her(said):
     """True when it's something she knows, said the way you'd ask for it. "We should get lunch" could find places nearby, but it's probably for whoever you're with."""
     if commands.how_sure(said) != 2 or commands.good_manners(said):
@@ -82,6 +89,10 @@ def for_her(said):
     kind, target = commands.would_do(said) or ("", None)
     if kind == "answer" and "I'm here." in str(target):  # "can you hear me?"
         return False
+    if kind == "claude" or kind == "aware" and target[0] in ABOUT_ANYONE and time.time() - LATELY.get("did", 0) > 20:
+        return False  # "how old is she?", or "what did you do?" when she hasn't done anything
+    if (kind == "spot" or kind in ("click", "steps") and picking.on(said) and not DOES_IT.match(said)) and time.time() - LATELY.get("did", 0) > 90:
+        return False  # "the second one", when nothing's been picked or searched for a while: that's a conversation
     return not (kind in ("url", "urls") and STATEMENT.match(said) and not WANTS.match(said))
 
 

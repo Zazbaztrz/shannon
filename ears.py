@@ -26,6 +26,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 import commands
+import names
 import quick
 import scripts
 
@@ -50,6 +51,7 @@ SPARE = KEPT.get("SPARE", [])  # the processor's copy of it, if the graphics chi
 CAREFULLY = threading.Lock()  # Whisper does one thing at a time
 SURE = {"set": -0.7, "chart": -0.7, "words": -0.2, "claude": -0.25}  # how sure the quick ear has to be of its least sure word to be believed alone, by what you asked for
 FAIRLY = -1.2  # sure enough to be taken over Whisper when its words mean something to Shannon and Whisper's don't
+HARDLY = -0.4  # under this it could hardly make out what you said, so everyday words can be a name too
 UNSURE = -0.3  # Whisper's score for what it heard, and under this it's worth saying what else it could have been
 LEAN = 0.12  # the quick ear is right more often, so its words get a head start over Whisper's own
 ASKED = ["small.en", 4]
@@ -298,14 +300,22 @@ def believed(first, text, how_sure):
     if not text or stuck(text) or re.search(r"\d, ?\d", text):  # "2, 134 times 18"
         return False
     kind = commands.sort_of(text) if how_sure else "words"  # taking dictation, every word counts
-    return kind is not None and first.least >= (max(SURE[kind], -0.45) if len(text.split()) == 1 else SURE[kind])  # "Play" and "Wait" are all there is to go by
+    if kind is None or first.least < (max(SURE[kind], -0.45) if len(text.split()) == 1 else SURE[kind]):  # "Play" and "Wait" are all there is to go by
+        return False
+    return not how_sure or not names.doubt(text)  # "Cheddar Island" is worth a second listen
 
 
 def hear(model, audio, how_sure=None, begun=None):
     """What you said. how_sure(text, clearly) is 2 when Shannon knows what to do with it, 1 when it's a guess, and 0 when it's for Claude."""
-    HEARD.append({"model": model, "audio": audio, "how_sure": how_sure, "said": "", "first": None, "guesses": [], "whole": True})
+    HEARD.append({"model": model, "audio": audio, "how_sure": how_sure, "said": "", "first": None, "guesses": [], "whole": True, "when": time.time()})
     text = HEARD[-1]["said"] = listen_to(model, audio, how_sure, begun)
     return text
+
+
+def the_time_before(said):
+    """What she heard right before this, when that was a moment ago. "" otherwise."""
+    place = next((place for place in range(len(HEARD) - 1, 0, -1) if HEARD[place]["said"] == said), 0)
+    return HEARD[place - 1]["said"] if place and HEARD[place].get("when", 0) - HEARD[place - 1].get("when", -99) <= 25 else ""
 
 
 def what_else(said):
@@ -554,6 +564,22 @@ def hear_short(model, audio, how_sure, begun=None, kept=None):
         lead = total - ranked[1][0] if len(ranked) > 1 else 99
         return phrase if commands.fits_a_site(score - max(scores[len(phrases) :]), lead, away) and (away <= 0.13 or not plainly) else None
 
+    def a_name(guesses, choice):
+        """The same for a name: "Look up Howard Mars memos" -> "Look up Howard Marks memos". None when it's a name she knows, or the recording doesn't fit another one well enough."""
+        texts = list(dict.fromkeys(text for _, text in guesses if text.strip(" .?!,")))[: GUESSES + 1]
+        quicker = commands.fix_words(begun.first.text) if begun.first and begun.first.text and begun.first.least >= FAIRLY else choice
+        near = names.near(texts, choice, guesses[0][0] < HARDLY) if len(voice) < 8 * SAMPLE_RATE and commands.names_something(choice) and commands.names_something(quicker) else []
+        if not near:
+            return None
+        phrases = [phrase for _, phrase, *_ in near]
+        guessed = {names.squeezed(text) for text in texts}
+        texts = [text for text in texts if names.squeezed(text) not in {names.squeezed(phrase) for phrase in phrases}] or [choice]
+        scores = [score - COMMON * usual for score, usual in zip(likely([*phrases, *texts]), by_itself(model, words, [*phrases, *texts]))]
+        ranked = sorted(((score - names.SOUND * away + lean, score, away, phrase, name) for score, (away, phrase, name, lean) in zip(scores, near)), reverse=True)
+        total, score, away, phrase, name = ranked[0]
+        lead = total - next((other[0] for other in ranked[1:] if other[4] != name), total - 99)
+        return phrase if names.fits(score - max(scores[len(phrases) :]), lead, away, guesses[0][0], names.squeezed(phrase) in guessed) else None
+
     def about_one_you_use(guesses, choice):
         """The same for a question about one of your charts: "How's Amias doing?" -> "How's MES doing?"."""
         texts = list(dict.fromkeys(text for _, text in guesses if text.strip(" .?!,")))
@@ -589,7 +615,7 @@ def hear_short(model, audio, how_sure, begun=None, kept=None):
         guesses += begun.with_names()
         TOOK["names"] = time.time() - asked
         sure, choice, CLEARLY = choose(guesses)
-    asked = time.time()
+    asked, name = time.time(), None
     if how_sure and guesses:
         try:
             agreed = begun.first and begun.guesses and commands.norm(begun.first.text) == commands.norm(begun.guesses[0][1]) and begun.first.least >= -0.6 and begun.guesses[0][0] >= -0.4
@@ -597,15 +623,16 @@ def hear_short(model, audio, how_sure, begun=None, kept=None):
             chart = None if plainly else one_you_use(sorted(guesses, key=lambda g: g[0], reverse=True), choice)
             settled = plainly and (commands.everyday_place(choice) or commands.opens_a_chart(commands.would_do(choice)))
             site = None if settled else a_site(sorted(guesses, key=lambda g: g[0], reverse=True), choice, chart, plainly)
-            if site or chart:
-                sure, choice, CLEARLY = 2, site or chart, True
+            name = None if site or chart else a_name(sorted(guesses, key=lambda g: g[0], reverse=True), choice)
+            if site or chart or name:
+                sure, choice, CLEARLY = 2, site or chart or name, True
             elif sure < 2:
                 ranked = sorted(guesses, key=lambda g: g[0], reverse=True)
                 choice = not plainly and about_one_you_use(ranked, choice) or listen_again(ranked) or choice
                 CLEARLY = True  # that was a better check than comparing spellings, so commands.py doesn't have to
         except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):  # another version of the speech library
             pass
-    if how_sure and begun.first and begun.first.text and begun.first.least >= FAIRLY:
+    if how_sure and not name and begun.first and begun.first.text and begun.first.least >= FAIRLY:
         own = commands.fix_words(begun.first.text)
         if not makes_sense(choice, how_sure) and makes_sense(own, how_sure):  # "Play Zach Bryan", and Whisper made it "Please act praying"
             choice, CLEARLY, PLAIN = own, True, True
@@ -705,6 +732,7 @@ def warm_up(model):
         else:
             sound = np.pad(model.feature_extractor(hum), ((0, 0), (0, 15 * FRAMES - 2 * FRAMES - 1)))
             model.generate(model.encode(sound), [[50257, 50362]], beam_size=GUESSES, num_hypotheses=GUESSES, max_length=8)
+        names.ready()
         hear(model, hum)
         if on_the_chip(model) and hasattr(model, "transcribe"):  # the part that compares short commands has its own first time
             encoded = model.encode(np.pad(model.feature_extractor(hum)[:, : 2 * FRAMES], ((0, 0), (0, 13 * FRAMES))))

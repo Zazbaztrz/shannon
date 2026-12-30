@@ -4,6 +4,7 @@ import time
 from urllib.parse import unquote_plus
 
 import commands
+import outings
 
 commands.CAN_CLOSE = commands.CAN_SWITCH = True
 
@@ -16,6 +17,23 @@ OPENS = {
     "I want to fly from Denver to Miami": "travel/flights|from Denver|to Miami",
     "Find me a cheap Delta flight to Atlanta": "travel/flights|Delta|Atlanta",
     "I need a round trip ticket to London": "travel/flights|round trip|London",
+    "How far is Atlanta from Denver": "maps/dir|destination=Atlanta|origin=Denver",
+    "Nonstop flights to Chicago on January 15th": "travel/flights|nonstop|to Chicago|January 15th",
+    "Business class flights to London in May": "travel/flights|business class|to London|May",
+    "Flights from Atlanta to Vegas in March for two people": "travel/flights|from Atlanta|to Vegas|March|for 2 people",
+    "Find me a flight to Denver on Friday for two adults": "travel/flights|to Denver|Friday|for 2 people",
+    "I need three tickets to fly to Denver on Friday": "travel/flights|to Denver|Friday|for 3 people",
+    "Flights to Denver for 4": "travel/flights|to Denver|for 4 people",
+    "Flights to Denver for me and my girlfriend": "travel/flights|to Denver|for 2 people",
+    "Flights to Denver for the two of us next weekend": "travel/flights|to Denver|next weekend|for 2 people",
+    "Find a red eye to Los Angeles": "travel/flights|to Los Angeles",
+    "Flights to Denver January 15 to January 18": "travel/flights|to Denver|January 15|returning January 18",
+    "Find me a flight to Denver from the 15th to the 18th": "travel/flights|to Denver|the 15th|returning the 18th",
+    "Flights to Denver January 15th through the 18th": "travel/flights|to Denver|January 15th|returning the 18th",
+    "Find flights to Denver Friday through Monday": "travel/flights|to Denver|Friday|returning Monday",
+    "Find me a flight to Denver on Friday under 300 dollars": "travel/flights|cheapest flights|to Denver|Friday",
+    "Find round trip flights to Austin under 200": "travel/flights|cheapest|round trip|to Austin",
+    "Flights to Miami for less than 150 bucks": "travel/flights|cheapest|to Miami",
     "I need to find a bus for three people going to Portland": "bus tickets|to Portland",
     "I need a bus leaving Vegas and heading to Anaheim, CA": "bus tickets|from Vegas|to Anaheim",
     "Can you find me a train? I need one seat on the 11th to Fresno": "train tickets|to Fresno|11th",
@@ -105,7 +123,6 @@ Help me plan a weekend in Savannah
 Write an itinerary for three days in New York
 What should I pack for the beach
 Is it cheaper to fly or drive to Atlanta
-How far is Atlanta from Denver
 What's the best way to get to the airport from downtown
 My flight got cancelled, what are my rights
 Write an email to the hotel asking for a late checkout
@@ -371,6 +388,21 @@ def main():
         if page:
             wrong += 1
             print(f"FAILED {text!r} should go to Claude, not {page!r}")
+    # Google Flights shows an empty page if you ask it for "cheapest" or for a price, so its own Cheapest button is pressed instead
+    flights = "https://www.google.com/travel/flights?q="
+    for address, opened, button in (
+        ("cheapest+flights+to+Denver+Friday", "flights+to+Denver+Friday", "Cheapest"), ("cheap+flights+to+Miami+next+weekend", "flights+to+Miami+next+weekend", "Cheapest"), ("flights+to+Denver+under+%24300", "flights+to+Denver", "Cheapest"),
+        ("the+cheapest+nonstop+flights+to+Denver+for+less+than+300+dollars", "nonstop+flights+to+Denver", "Cheapest"), ("flights+to+Denver+Friday", "flights+to+Denver+Friday", ""), ("nonstop+Delta+flights+to+Boston+for+2+people", "nonstop+Delta+flights+to+Boston+for+2+people", ""),
+        ("flights+to+Denver+the+15th+returning+the+18th", "flights+to+Denver+the+15th+returning+the+18th", "")):
+        checked += 1
+        if outings.fares(flights + address) != (flights + opened, button):
+            wrong += 1
+            print(f"FAILED {address!r} opened as {outings.fares(flights + address)}")
+    for address in ("https://www.google.com/search?q=cheapest+flights+to+Denver", "https://www.google.com/travel/search?q=cheap+hotels+in+Savannah+under+%24200", "https://www.google.com/travel/flights", "", "https://www.amazon.com/s?k=cheap+golf+balls"):
+        checked += 1
+        if outings.fares(address) != (address, ""):
+            wrong += 1
+            print(f"FAILED {address!r} should open as it is, not {outings.fares(address)}")
     print(f"{checked} phrases checked, {wrong} wrong")
     return wrong
 

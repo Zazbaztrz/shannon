@@ -16,6 +16,8 @@ import time
 import commands
 import controls
 import lessons
+import names
+import sounds
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
 HINT = KEPT.get("HINT", {})  # the short list that's up after something she wasn't sure of: its options, what they're about, and until when
@@ -23,6 +25,7 @@ MOST = 3
 SOUND = 60  # how much to go by how it sounds on paper, next to how well the recording fits it
 ALIKE, WORSE = 0.36, 8  # what a hint may say: how different it can sound on paper, and how much worse the recording can fit it than what she heard
 ONCE = {"url", "urls", "app", "folder", "file", "note", "call", "text", "event", "part", "press", "click"}  # doing one of these twice in a row makes no sense, so saying it twice means it wasn't right
+TWICE = 0.4  # how different it can sound and still be the same thing said again
 SHOWN = 9  # seconds a hint stays up
 COUNTS = 20  # seconds a hint's numbers go on counting
 ONE = {"one": 1, "won": 1, "wan": 1, "1": 1, "first": 1, "1st": 1, "two": 2, "to": 2, "too": 2, "tu": 2, "2": 2, "second": 2, "2nd": 2, "three": 3, "tree": 3, "free": 3, "3": 3, "third": 3, "3rd": 3, "four": 4, "for": 4, "4": 4, "fourth": 4, "last": -1}
@@ -79,6 +82,9 @@ def could_be(said, done, guesses=(), without=()):
         add(0.06 + away - 0.03 * bool(yours), phrase)
     for away, phrase in commands.charts_like(said):
         add(0.06 + away, phrase)
+    if commands.names_something(said):
+        for away, phrase, _, lean in names.near(texts, said, unsure=bool(guesses))[:8]:
+            add(0.06 + away - 0.01 * lean, phrase)
     if guesses and len(said.split()) <= 4:
         for away, phrase in commands.near_commands(texts):
             add(0.08 + away, phrase)
@@ -131,6 +137,12 @@ def the_same_again(action, last, sure):
         return False
     page = action[1] if action[0] == "url" else action[1][-1] if action[0] == "urls" else ""
     return not page or commands.links_host(str(page)) == commands.links_host(controls.FRONT.get("page") or "")
+
+
+def again(said, before):
+    """True when this sounds like the last thing you said, and it came out different: "Open nerd ballet" after "Open nerd bullet"."""
+    one, other = sounds.sounds(said), sounds.sounds(before)
+    return letters(said) != letters(before) and sounds.distance(one, other, 99) <= TWICE * max(len(one), len(other), 1)
 
 
 def hint(about, options):

@@ -6,7 +6,7 @@ look_up() opens the page where you'd look. Nothing is ever booked from here.
 """
 
 import re
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 import right_now
 
@@ -89,10 +89,12 @@ MINE = re.compile(r"\b(?:my|our|his|her|their|this|that|these|those|given|follow
 
 BUS = r"(?:(?:grey ?hound|mega|flix|charter|shuttle|express|direct|city|one[- ]stop|night) ?)?(?:bus|buses|busses|coach)(?: (?:tickets?|trip|ride|schedules?|times?|routes?|seats?|passes|pass))?"
 TRAIN = r"(?:amtrak|(?:(?:express|direct|commuter|night) )?trains?)(?: (?:tickets?|trip|ride|schedules?|times?|routes?|seats?|station))?"
-FLIGHT = r"(?:flights?|fly(?:ing)?(?: me| us)?(?= (?:\w+ ){0,2}(?:to|from|out of|into) )|air ?fares?|(?:plane|airline|air|airplane) (?:tickets?|fares?|travel)|(?:economy|premium economy|business|first)(?: class| premium)? (?:tickets?|seats?)|(?:one|1|round|two|return)[- ]?(?:way|trip) (?:\w+ ){0,2}tickets?)"
+FLIGHT = r"(?:flights?|fly(?:ing)?(?: me| us)?(?= (?:\w+ ){0,2}(?:to|from|out of|into) )|air ?fares?|(?:plane|airline|air|airplane) (?:tickets?|fares?|travel)|red[- ]?eyes?(?= (?:to|from|out of) )|(?:economy|premium economy|business|first)(?: class| premium)? (?:tickets?|seats?)|(?:one|1|round|two|return)[- ]?(?:way|trip) (?:\w+ ){0,2}tickets?)"
 CLASS_WORDS = r"one[- ]?way|round[- ]?trip|return|non[- ]?stop|direct|first class|business(?: class)?|premium economy|economy(?: class)?|cheap(?:est)?|last minute|red ?eye"
 CLASS = re.compile(rf"\b(?:{CLASS_WORDS})\b", re.I)
 JUST_A_FLIGHT = re.compile(rf"(?:(?:{CLASS_WORDS}|a|an|\d+|one|two|three|four)\s+)+", re.I)
+A_FEW = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "both": 2}
+GOING = re.compile(rf"\b(?P<n>[2-9]|{'|'.join(A_FEW)})\s+(?:people|adults|passengers|travell?ers|tickets|seats|of us)\b|\bfor (?P<pair>(?:me and (?:my |a )?\w+|my \w+ and (?:me|i|myself)|a couple)(?! and\b|,))|\bfor (?P<k>[2-9]|{'|'.join(A_FEW)})(?=\s*(?:$|[,.?!]))", re.I)
 AIRLINE = re.compile(r"\b(?:delta|southwest|american|united|jet ?blue|spirit|frontier|alaska|breeze|avelo|allegiant|air canada|british airways|lufthansa|emirates)(?: air(?:lines?|ways)?)?\b", re.I)
 STAY = (
     r"(?:(?:\w+ star |cheap |nice |good |pet friendly |beachfront |luxury )?(?:hotels?|motels?|resorts?|hostels?|inns?|suites?|bed and breakfasts?|b and bs?|air ?bnbs?|vrbos?|vacation (?:rentals?|homes?|house)|beach house|cabins?|guest house|lodging|accommodations?)(?: rooms?| suites?)?|"
@@ -208,7 +210,7 @@ def asked_for(sentences, thing, bare=6):
                 return sentence, found
             if bare and len(before.split()) <= 2 and len(sentence.split()) <= 14 and re.fullmatch(r"(?:(?:a|an|any|some|cheap|cheapest|good|nice|\d+|one|two)\s+)*", before, re.I) and re.match(r"\s+(?:in|near|to|from|for|at|on|around|by|under|with)\b", after, re.I) and not re.search(r"\b(?:is|are|was|were|has|have|will|would|should|can|costs?|seems?|went|got|made|makes?|need|needs)\b", after, re.I) and (IN.search(sentence) or TO.search(sentence) or FROM.search(sentence) or NEARBY.search(sentence) or DATE.search(sentence)):
                 return sentence, found
-            if OPENING.search(before) or re.match(rf"{ASK}\b", found["it"], re.I) or thing == FLIGHT and len(sentence.split()) <= 5 and JUST_A_FLIGHT.fullmatch(before) or (bare and len(sentence.split()) <= bare and (IN.search(sentence) or TO.search(sentence) or FROM.search(sentence) or NEARBY.search(sentence) or DATE.search(sentence))):
+            if OPENING.search(before) or re.match(rf"{ASK}\b", found["it"], re.I) or thing == FLIGHT and (len(sentence.split()) <= 5 or re.match(r"\s+(?:to|from)\s", after)) and JUST_A_FLIGHT.fullmatch(before) or (bare and len(sentence.split()) <= bare and (IN.search(sentence) or TO.search(sentence) or FROM.search(sentence) or NEARBY.search(sentence) or DATE.search(sentence))):
                 return sentence, found
     return None
 
@@ -463,8 +465,15 @@ def look_up(text):
         if name == "flights":
             home = re.search(r"\b(?:(?:coming|flying|getting|heading|going) back|and back|return(?:ing)?)\b(?P<r>.*)$", text, re.I)
             back = when_in(home["r"]) if home else ""
+            until = not back and re.search(rf"(?P<a>{DATE.pattern})\s+(?:to|through|thru|until|till)\s+(?P<b>{DATE.pattern}|\d{{1,2}}(?:st|nd|rd|th)?\b)", text, re.I)  # "January 15 to January 18", "Friday through Monday"
+            if until:
+                month = re.match(rf"{MONTHS}\b", until["a"], re.I) if until["b"][0].isdigit() and "/" not in until["b"] else None
+                back = f"{month.group()} {until['b']}" if month else re.sub(r"^on ", "", until["b"], flags=re.I)
+            going = GOING.search(text)
             if back and back.lower() != when.lower():
                 trip += f" returning {back}"
+            trip += f" for {2 if going['pair'] else A_FEW.get((going['n'] or going['k']).lower()) or going['n'] or going['k']} people" if going else ""
+            extra = " ".join(filter(None, ["cheapest" if price_limit(text) and "cheap" not in extra else "", extra]))
             return "https://www.google.com/travel/flights?" + urlencode({"q": " ".join(filter(None, [extra, airline.group() if airline else "", "flights", trip]))})
         return google(" ".join(filter(None, [extra, name + " tickets", trip or "near me"])))
     ask = asked_for(parts, RENTAL) or (re.search(r"\b(?:travel\w*|trip|vacation|visiting|pick ?(?:it )?up|airport|until)\b", text, re.I) and asked_for(parts, r"(?:compact|economy|intermediate|full[- ]?size|mid[- ]?size|standard|small|large|big) (?:car|van|suv)", bare=0)) or None
@@ -644,6 +653,20 @@ def look_up(text):
 
 
 NOT_NAMES = re.compile(r"(?:I|I'm|I'd|We|My|The|A|An|It|Please|Can|Could|Find|Is|Are|What|Where|Any|Also|And|But|Or|So|To|In|On|At|For|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Today|Tonight|Tomorrow|Hindi|Spanish|English|French)$|(?:I|I'm|I'd|We|It|Please|Can|Could|Find|What|Where|Also|And|But|So) ")
+
+
+A_FARE = re.compile(r"\b(?:the )?(?:cheap(?:est|er)?|lowest(?: priced?)?)\b|(?:\bfor )?\b(?:under|below|less than|cheaper than|no more than|up to|max(?:imum)?(?: of)?) \$?\d[\d,]*(?: (?:dollars|bucks))?", re.I)
+
+
+def fares(address):
+    """Google Flights shows an empty page when you ask it for the cheapest, or for a price. So that comes out of the address, and then there's a button to press once the page is up: "Cheapest"."""
+    parts = urlparse(address)
+    if not parts.netloc.endswith("google.com") or parts.path.rstrip("/") != "/travel/flights":
+        return address, ""
+    asked = {name: values[0] for name, values in parse_qs(parts.query).items()}
+    words = " ".join(asked.get("q", "").split())
+    rest = " ".join(A_FARE.sub(" ", words).split())
+    return (address, "") if rest == words else (urlunparse(parts._replace(query=urlencode({**asked, "q": rest}))), "Cheapest")
 
 
 def price_limit(text):

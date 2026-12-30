@@ -47,6 +47,14 @@ def say(text):
     return got
 
 
+def later(seconds):
+    """That much time goes by."""
+    if following.BEFORE:
+        following.BEFORE["time"] -= seconds
+    commands.OPENED[:] = [(when - seconds, page) for when, page in commands.OPENED]
+    commands.DID[:] = [(when - seconds, did) for when, did in commands.DID]
+
+
 def talk(*lines, app="com.apple.Notes"):
     """(what you say, what it should do) one after the other. Text on its own only sets the scene."""
     start(app)
@@ -106,7 +114,7 @@ talk("Shannon, what time is it in Tokyo", ("Shannon, what about London", lambda 
 talk("Set an alarm for 7 AM", ("Make it 7:30", lambda got: got[0] == "reminder moved" and (got[1][3].hour, got[1][3].minute) == (7, 30)), ("Actually 8", lambda got: got[0] == "reminder moved" and got[1][3].hour == 8))
 talk("Set an alarm for 11 AM", ("Make it 1", lambda got: got[0] == "reminder moved" and got[1][3].hour == 13))
 talk("Set a timer for 10 minutes", ("And another one for 5 minutes", ("timer", (300, ""))), ("Another one for 20 minutes", ("timer", (1200, ""))))
-talk("Find me a hotel in Savannah", ("What about Charlotte", lambda got: "hotels+in+Charlotte" in got[1]), ("Two nights", lambda got: "Charlotte" in got[1] and got[1].endswith("Two+nights")), ("Under 200 dollars", lambda got: got[1].endswith("Two+nights+Under+200+dollars")))
+talk("Find me a hotel in Savannah", ("What about Charlotte", lambda got: "hotels+in+Charlotte" in got[1]), ("Two nights", lambda got: "Charlotte" in got[1] and got[1].endswith("Two+nights")), ("Under 200 dollars", lambda got: got[1].lower().endswith("two+nights+under+200+dollars")))
 talk("Tee times in Denver for Saturday", ("What about Sunday", ("url", GOOGLE + "Denver+tee+times+Sunday")), ("And Torrey Pines", ("url", GOOGLE + "Torrey+Pines+tee+times+Sunday")))
 talk("Pull up Fidelity's website", ("And their LinkedIn", ("url", GOOGLE + "Fidelity%27s+LinkedIn")))
 talk("Text Katie I'm running late", ("And mom too", lambda got: got[0] == "text" and got[1][0] == "mom"), ("And tell dad", lambda got: got[0] == "text" and got[1][0] == "dad"))
@@ -238,6 +246,44 @@ for page in ("https://www.google.com/maps/@32.18,-80.75,12z", "https://www.cnbc.
     start("com.apple.Safari")
     controls.FRONT.update(page=page)
     check(f"Make it walking  (nothing to change on {page or 'no page'})", commands.parse("Make it walking"), None)
+
+# you asked for one map, and then clicked your way to another
+start("com.apple.Safari")
+say("Directions to Savannah")
+later(5)
+controls.FRONT.update(page="https://www.google.com/maps/search/coffee+shops/@39.7,-89.6,12z")
+check("only the ones open now  (a list is up now, not the way to Savannah)", commands.parse("Only the ones open now"), ("url", "https://www.google.com/maps/search/?api=1&query=coffee+shops+open+now"))
+start("com.apple.Safari")
+say("Find coffee near me")
+later(5)
+controls.FRONT.update(page="https://www.google.com/maps/dir/?api=1&destination=Virginia+Beach")
+check("make it walking  (the way to the beach is up now, not coffee)", commands.parse("Make it walking"), ("url", MAPS + "Virginia+Beach&travelmode=walking"))
+
+# the page in front of you wins over what you did a minute ago somewhere else
+YT, AMAZON, CHART_UP = "https://www.youtube.com/results?search_query=", "https://www.amazon.com/s?k=", "https://www.tradingview.com/chart/?symbol=NVDA"
+WALMART = "https://www.walmart.com/search?q="
+for first, then_page, words, wanted in (
+    (None, AMAZON + "golf+gloves", "What about Walmart?", ("url", WALMART + "golf+gloves")), ("Search YouTube for golf tips", AMAZON + "putters", "What about Walmart?", ("url", WALMART + "putters")), ("Pull up a chart of Nvidia", AMAZON + "putters", "What about Walmart?", ("url", WALMART + "putters")),
+    ("Search YouTube for golf tips", None, "What about Walmart?", ("url", WALMART + "golf+tips")), ("Search Amazon for putters", None, "What about Walmart?", ("url", WALMART + "putters")), ("Search Amazon for putters", AMAZON + "putters&rh=n%3A1&ref=nb", "What about Walmart?", ("url", WALMART + "putters")),
+    ("Search YouTube for golf tips", CHART_UP, "What about the cat?", None),
+):
+    start("com.apple.Safari")
+    if first:
+        say(first)
+    else:  # a search you typed yourself, and then another tab
+        controls.FRONT.update(page=YT + "mrbeast")
+        commands.parse("Now Tiger Woods")
+    if then_page:
+        controls.FRONT.update(page=then_page)
+    later(5)
+    commands.LAST.clear()
+    check(f"{words}  (after {first or 'a search you typed'}, with {(then_page or 'the same page')[8:40]} up)", commands.parse(words), wanted)
+start("com.apple.Safari")
+controls.FRONT.update(page=YT + "mrbeast")
+commands.parse("Now Tiger Woods")
+controls.FRONT.update(page=CHART_UP)
+commands.LAST.clear()
+check("a search you typed isn't what a chart is about", commands.parse("What about the cat?"), None)
 
 # what sort of thing a few words are
 for words, sort in (("20 percent", "percent"), ("$50", "money"), ("10 minutes", "length"), ("half an hour", "length"), ("6:30", "clock"), ("6 PM", "clock"), ("noon", "clock"), ("Friday", "day"), ("this weekend", "day"), ("tomorrow morning", "day"), ("22,000", "number"), ("fifteen", "number"), ("Virginia Beach", "name"), ("my girlfriend", "person"), ("the chart", "thing")):

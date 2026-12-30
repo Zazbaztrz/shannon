@@ -325,34 +325,95 @@ def more_of_it(said, old, before):
     return (new, whole) if new and new[0] == old[0] else (None, "")
 
 
-def the_map_thats_up():
-    """Directions or a search that's still on the screen counts as the last thing you asked for, however long ago that was and whoever made it."""
-    if BEFORE and time.time() - BEFORE["time"] <= RECENT:
-        return
+def the_trip_thats_up():
+    """(how you'd ask for it, what opens it) for directions that are in front of you, whoever got them. None when there aren't any."""
     there = urlparse(controls.FRONT.get("page") or "")
-    if re.search(r"(?:^|\.)google\.\w+$", there.netloc) and there.path == "/search":
-        looked_up = parse_qs(there.query)
-        if looked_up.get("q") and not {"tbm", "udm"} & set(looked_up):
-            BEFORE.clear()
-            BEFORE.update(time=time.time(), text=f"search for {looked_up['q'][0]}", action=("url", "https://www.google.com/search?" + urlencode({"q": looked_up["q"][0]})))
-        return
     if "google." not in there.netloc or not there.path.startswith("/maps/dir"):
-        return
+        return None
     asked, places = parse_qs(there.query), [unquote_plus(part) for part in there.path.split("/")[3:]]
     places = places[: next((at for at, part in enumerate(places) if part.startswith(("@", "data="))), len(places))]
     goal = asked.get("destination", places[-1:] or [""])[0].strip()
     origin = asked.get("origin", places[:1] if len(places) > 1 else [""])[0].strip()
-    if goal:
+    origin = "" if re.fullmatch(r"-?\d+\.\d+, ?-?\d+\.\d+|(?:your|my) location", origin, re.I) else origin  # from where you are
+    more = {"origin": origin, "waypoints": asked.get("waypoints", ["|".join(filter(None, places[1:-1]))])[0], **{name: asked.get(name, [""])[0] for name in ("travelmode", "avoid", "destination_place_id")}}
+    return (f"directions to {goal}", ("url", "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": goal, **{name: value for name, value in more.items() if value}}))) if goal else None
+
+
+def the_search_thats_up():
+    """The same for a search on YouTube or in a store, when you typed it yourself."""
+    import shopping
+
+    page = controls.FRONT.get("page") or ""
+    there = urlparse(page)
+    if there.netloc.endswith("youtube.com") and there.path == "/results":
+        words = parse_qs(there.query).get("search_query", [""])[0]
+        return (f"search YouTube for {words}", ("url", page)) if words else None
+    if "google." in there.netloc and there.path.startswith("/maps/search"):
+        words = parse_qs(there.query).get("query", [unquote_plus((there.path.split("/") + [""] * 4)[3])])[0]
+        return (f"find {words}", ("url", "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": words}))) if words else None
+    store, words = shopping.last_search(page) or ("", "")
+    return (f"search {store} for {words}", ("url", page)) if store and words else None
+
+
+def what_it_looks_for(address):
+    """(where, what) for a page of results or a trip: ("youtube.com", "golf tips"). None for any other page."""
+    import shopping
+
+    there, asked = urlparse(address), parse_qs(urlparse(address).query)
+    site = there.netloc.lower().replace("www.", "")
+    if "google." in site and there.path.startswith("/maps/dir"):
+        return "a trip", ""  # Google puts the whole address in, so two ways of writing one place would look like two places
+    if "google." in site and there.path.startswith("/maps/search"):
+        words = asked.get("query", [unquote_plus((there.path.split("/") + [""] * 4)[3])])[0]
+    elif "google." in site and there.path == "/search":
+        words = asked.get("q", [""])[0]
+    elif site.endswith("youtube.com") and there.path == "/results":
+        words = asked.get("search_query", [""])[0]
+    else:
+        words = (shopping.last_search(address) or ("", ""))[1]
+    return (site + ("/maps" if "/maps/" in there.path else ""), re.sub(r"\W+", " ", words.lower()).strip()) if words else None
+
+
+def went_elsewhere():
+    """True when the page in front of you isn't the one the last thing was about: you've clicked your way to another tab since."""
+    page = controls.FRONT.get("page") or ""
+    if not BEFORE or not page.startswith("http"):
+        return False
+    if BEFORE.get("page"):  # that one was only taken from the page that was up
+        return BEFORE["page"] != page
+    action = BEFORE.get("action")
+    if not action or action[0] != "url" or time.time() - BEFORE["time"] < 4:  # a page takes a moment to come up
+        return False
+    opened, up = what_it_looks_for(str(action[1])), what_it_looks_for(page)
+    return opened != up if up else urlparse(str(action[1])).netloc.replace("www.", "") != urlparse(page).netloc.replace("www.", "")
+
+
+def the_map_thats_up():
+    """Directions or a search that's still on the screen counts as the last thing you asked for, however long ago that was and whoever made it."""
+    if went_elsewhere():
         BEFORE.clear()
-        BEFORE.update(time=time.time(), text=f"directions to {goal}", action=("url", "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": goal, **({"origin": origin} if origin else {})})))
+    if BEFORE and time.time() - BEFORE["time"] <= RECENT:
+        return
+    there = urlparse(controls.FRONT.get("page") or "")
+    looked_up = parse_qs(there.query) if re.search(r"(?:^|\.)google\.\w+$", there.netloc) and there.path == "/search" else {}
+    asked = looked_up["q"][0] if looked_up.get("q") and not {"tbm", "udm"} & set(looked_up) else ""
+    up = (f"search for {asked}", ("url", "https://www.google.com/search?" + urlencode({"q": asked}))) if asked else the_trip_thats_up() or the_search_thats_up()
+    if up:
+        BEFORE.clear()
+        BEFORE.update(time=time.time(), text=up[0], action=up[1], page=controls.FRONT["page"])
+
+
+def a_trip(action):
+    return bool(action) and action[0] == "url" and "/maps/dir" in str(action[1])
 
 
 def on_the_way(text):
     """"What about by train?" after directions. Asked first, because on its own it sounds like tickets."""
     the_map_thats_up()
-    if not BEFORE or time.time() - BEFORE["time"] > RECENT or not BEFORE["action"] or BEFORE["action"][0] != "url" or "/maps/dir" not in BEFORE["action"][1]:
+    asked, action = (BEFORE["text"], BEFORE["action"]) if BEFORE and time.time() - BEFORE["time"] <= RECENT and a_trip(BEFORE["action"]) else the_trip_thats_up() or ("", None)
+    if not action:
         return None
-    new, whole = about_the_trip(re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!"), BEFORE["action"], BEFORE["text"])
+    new, whole = about_the_trip(re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!"), action, asked)
     if new:
         MADE[text] = whole
     return new

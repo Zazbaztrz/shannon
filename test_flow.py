@@ -124,6 +124,34 @@ asking.NOW.clear()
 choices.hint("Open nerd bullet", ["Open NerdWallet", "Go to CarMax"])
 check("or said what else it could have been", flow.sentence("Two") == ("do", "Two"), flow.sentence("Two"))
 choices.HINT.clear()
+# "how old is she?" could be about anyone, and "what did you do?" for whoever you're with
+import following
+import onward
+controls.FRONT.update(app="com.apple.Safari", page="https://www.cnbc.com/", title="")
+before = ("url", "https://www.google.com/search?q=Taylor+Swift")
+following.did("Look up Taylor Swift", before)
+onward.heard("Look up Taylor Swift", before)
+check("something she'd only pass on to Claude stays with you", flow.sentence("How old is she?")[0] == "no", flow.sentence("How old is she?"))
+check("something she can do herself is for her", flow.sentence("Pictures of her") == ("do", "Pictures of her"), flow.sentence("Pictures of her"))
+check("three more times, after next tab", (following.did("Next tab", ("tab", ("next", [], None))), flow.sentence("Three more times"))[1] == ("do", "Three more times"), flow.sentence("Three more times"))
+following.forget()
+onward.ABOUT.clear()
+flow.LATELY["did"] = 0
+for one in ("What did you do today?", "What happened?", "Did that work?", "What did I just say?", "Why did you do that?", "What do you know about me?"):
+    check(f"for whoever you're with: {one}", flow.sentence(one)[0] == "no", flow.sentence(one))
+flow.LATELY["did"] = time.time() - 3
+for one in ("What did you just do?", "Did that work?", "Why did you do that?", "What did you hear?"):
+    check(f"right after she did something: {one}", flow.sentence(one)[0] == "do", flow.sentence(one))
+flow.LATELY["did"] = 0
+for one in ("What app am I in?", "Is Spotify open?", "Shannon, what did you do today?", "Which mic are you using?"):
+    check(f"plainly for her: {one}", flow.sentence(one)[0] == "do", flow.sentence(one))
+
+in_front(page="https://www.youtube.com/results?search_query=putting+drills")
+for ago, said, wanted in ((5, "The second one", "do"), (5, "The Rick Shiels one", "do"), (600, "The second one", "no"), (600, "The one from last night", "no"), (600, "Open the second one", "do"), (600, "Play the Rick Shiels one", "do")):
+    flow.LATELY["did"] = time.time() - ago
+    check(f"with a list up, {ago} seconds after she did something: {said}", flow.sentence(said)[0] == wanted, flow.sentence(said))
+flow.LATELY["did"] = 0
+in_front()
 check("with the key down, everything is for her", flow.sentence("How was your weekend?", held=True) == ("do", "How was your weekend?"), flow.sentence("How was your weekend?", held=True))
 check("and music doesn't matter", hears(music=True) is None and flow.sentence("Next tab", held=True)[0] == "do")
 ROOM["music"] = False

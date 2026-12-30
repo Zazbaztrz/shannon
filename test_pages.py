@@ -57,7 +57,7 @@ for where, lines in {
         ("Search for something else", ("answer", ("say", "Say what to look for, like \u201csearch for putting drills\u201d."))), ("Show me my desktop", ("desktop", None)), ("Show me numbers", ("numbers", True)), ("Dislike this", ("press", ("dislike this video", "button"))), ("Send this video to Katie", ("text", ("Katie", "<this page>"))),
     ),
     "results": (
-        ("Play the third one down", ("click", ("", 3, "video"))), ("Play the one by Rick Shiels", ("click", ("by Rick Shiels", 0, ""))), ("Play the one about putting", ("click", ("putting", 0, ""))), ("Click on the one that says driver tips", ("click", ("driver tips", 0, ""))),
+        ("Play the third one down", ("click", ("", 3, ""))), ("Play the one by Rick Shiels", ("click", ("by Rick Shiels", 0, ""))), ("Play the one about putting", ("click", ("putting", 0, ""))), ("Click on the one that says driver tips", ("click", ("driver tips", 0, ""))),
         ("Click on the video called How to Hit Driver", ("click", ("How to Hit Driver", 0, ""))), ("Play the second one", ("click", ("", 2, ""))), ("Click on the second one again", ("click", ("", 2, ""))), ("Play the video from the start", ("video", ("restart", None))),
     ),
     "mail": (
@@ -164,6 +164,11 @@ check("What about restaurants, after hotels, is about restaurants", "restaurants
 # several at once
 for text, wanted in {"Open the first three": (3, ""), "Open the first three links": (3, "link"), "Open the top 3 results": (3, "result"), "Open the first two in new tabs": (2, ""), "Open the first couple of results": (2, "result"), "Pull up the first four results": (4, "result"), "Can you open the top two links for me": (2, "link"), "Open the first 3 in separate tabs": (3, "")}.items():
     check(f"{text}, with a search up", there(text, G + "q=pinehurst"), ("click each", wanted))
+for text, start in {"Go to the second page": "10", "Second page": "10", "The third page of results": "20", "Go to page two": "10", "Take me to the second page": "10", "Next page": "10"}.items():
+    check(f"{text}, with a search up", f"start={start}" in str(there(text, G + "q=pinehurst")))
+for text in ("Click the first one", "Open the first one", "Click on the first one", "Click first one", "Pull up the first one", "Open the top one", "Click the top one"):  # one of them isn't several
+    check(f"{text}, with a search up", there(text, G + "q=pinehurst"), ("click", ("", 1, "")))
+check("Open the first one in a new tab", there("Open the first one in a new tab", G + "q=pinehurst"), ("click", ("", 1, "", 0, "new tab")))
 check("Open the first two videos", there("Open the first two videos", YT + "/results?search_query=putting"), ("click each", (2, "video")))
 check("never more than six", there("Open the first twenty results", G + "q=pinehurst"), ("click each", (6, "result")))
 for text in ("Open the first three chapters", "What are the first three results", "Open the first two apps", "Read the first three paragraphs", "Open the top three stocks on a chart"):

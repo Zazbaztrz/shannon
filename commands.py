@@ -31,15 +31,20 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, quote_plus, unquote_plus, urlencode, urlparse, urlunparse
 
 import apps
+import aware
 import companies
 import controls
 import everyday
+import facts
 import filling
 import following
 import tips
 import lessons
 import meaning
 import money
+import onward
+import picking
+import names
 import outings
 import pages
 import people
@@ -53,6 +58,7 @@ import shopping
 import shortcuts
 import stocks
 import sounds
+import spots
 import spotify
 import terms
 import vocab
@@ -1115,7 +1121,9 @@ WHICH_TO_CLOSE = {name: re.compile(ask, re.I) for name, ask in {
     "a chart": rf"{SHUT} (?:the |my |this |that )?(?P<s>.+?)(?:'s)? chart(?: {A_TAB})?",
     "article": rf"{SHUT} (?:the|this|that) (?:news |blog )?(?:article|story|post|site|website|web ?page|web ?site)",
     "video": rf"{SHUT} (?:the |my |this |that )?(?:youtube )?video(?: {A_TAB})?",
+    "kind": rf"{SHUT} (?:all |every one )?(?:of )?(?:the |my |those |these )?(?:open |other )?(?P<kind>shopping|store|news|social(?: media)?|videos?|streaming|stock(?: market)?|trading|finance|market|music) (?:tabs|pages|sites|websites)",
 }.items()}
+A_KIND = {"store": "shopping", "social media": "social", "videos": "video", "streaming": "video", "stock": "market", "stock market": "market", "trading": "market", "finance": "market"}
 
 
 def tab_names(name):
@@ -1174,6 +1182,9 @@ def tabs_to_close(text):
         return "close tabs", ("each", (("mail.google.com", "outlook.live.com", "outlook.office"),))
     if "results" in found:
         return "close tabs", ("each", (("google.com/search", "youtube.com/results"),))
+    if "kind" in found:
+        kind = found["kind"]["kind"].lower()
+        return "close tabs", ("kind", A_KIND.get(kind, kind))
     if "a chart" in found:
         looks = one_market(found["a chart"]["s"]) and tab_names(f"{found['a chart']['s']} chart")
         return ("close tabs", ("each", (tuple(looks),))) if looks else None
@@ -1251,6 +1262,13 @@ DIRECTIONS = re.compile(rf"{GETS}(?:the |some )?(?:(?P<how>driving|walking|bikin
 A_MAP = re.compile(
     rf"{GETS}(?:a |the )?(?:google )?map of (?P<a>.+)|(?:show me|find|pull up|bring up|look up|where(?:'s| is)|see|check|open|locate|put)(?: me)? (?P<b>.+?) (?:on|in) (?:the |a |google |apple )*maps?"
     r"|(?:open|go to|pull up|bring up)(?: up)? (?:the )?(?:google |apple )?maps?(?: app)?,? (?:and |then |to )*(?:search(?: for)?|look up|look for|find|go to|show me|pull up|type(?: in)?)(?: me)? (?P<c>.+)|where(?:'s| is) (?P<d>.+)", re.I)
+THE_NEAREST = re.compile(  # "take me to the closest Starbucks": the way there, not a list of them
+    rf"(?:{GETS}(?:the |some )?(?:(?P<how>driving|walking|biking|bike|bicycling|cycling|(?:public )?transit|bus|train|subway) )?directions to|(?:take|drive|walk|bring|get) (?:me|us) to|navigate(?: me| us)? to|(?:let's |(?:i|we) (?:want|need|have) to )?(?:drive|walk|head) to"
+    rf"|how (?:do|can|would|could|should) (?:i|we|you) get{OVER_TO}|what(?:'s|s| is) the (?:fastest|best|quickest|shortest|easiest) (?:way|route)(?: to get)?{OVER_TO}|how long(?:'s|s| is) (?:the|a) (?:drive|ride|trip|walk){OVER_TO}|how (?:far|long)(?: away)?(?: (?:is|are|to)|(?: (?:does|will|would) it take(?: me| us)?|(?: is)?(?: it)?)(?: to (?:get|drive|go))?{OVER_TO}))"
+    r" (?:the |a |an |my )?(?:nearest|closest) (?P<p>\S.*?)(?: (?:to (?:me|here|us)|near (?:me|here)|from (?:here|me|my (?:house|place|apartment))|right now|now|today|by car|in the car|in traffic|with traffic))*", re.I)
+BETWEEN = re.compile(  # "how long does it take to drive from Atlanta to Nashville?"
+    r"(?:how (?:do|can|would|could|should) (?:i|we|you) (?:get|drive|go)|how (?:far|long)(?: (?:is|does|will|would))?(?: (?:it|that))?(?: take)?(?: (?:me|us))?(?: to (?:get|drive|go|travel))?|how long(?:'s|s| is) (?:the|a) (?:drive|ride|trip)|what(?:'s|s| is) the (?:drive|distance|driving time|drive time|trip|route|(?:fastest|best|quickest|shortest) (?:way|route)(?: to get)?)"
+    r"|(?:navigate|route|drive|driving)(?: me)?|(?:the )?(?:distance|drive time|driving time)) from (?P<a>.+?) to (?P<b>.+?)|how far (?:is|are) (?P<b2>.+?) from (?P<a2>.+?)|how far apart are (?P<a3>.+?) and (?P<b3>.+?)|(?:what(?:'s|s| is) the |the )?distance between (?P<a4>.+?) and (?P<b4>.+?)", re.I)
 NOT_THERE = re.compile(  # "directions to fix this", "a map of the code"
     r"(?:how|what|why|when|if|fix|cook|bake|assemble|build|make|install|use|set|do|play|write|complete|follow|solve|apply|create|open|change|add|remove|clean|get|put|take|turn|start|stop|finish|draw|fold|tie|wear|run|be)\b.*|.*\b(?:we|you|i|they|he|she) \w+.*|.*\b(?:assignment|homework|project|test|quiz|exam|essay|recipe|game|app|code|form|file|files|site|website|page|pages|menu|settings?|data|chart|this|that|it|answers?|problem|question|next step|goal|future|million|billion|success|top|bottom|end|point|team|process|plan)\b.*", re.I)
 MARKET_MAP = re.compile(
@@ -1279,6 +1297,15 @@ def on_the_map(text):
     if re.fullmatch(rf"{GETS}(?:the )?directions(?: back)? home|navigate(?: me)?(?: back)? home|(?:how (?:do|can) i get|(?:what's|what is) the (?:fastest|quickest|best) way|show me the way|(?:what's|what is) the way|(?:how (?:long|far)(?: (?:is it|will it take(?: me)?|does it take(?: me)?|would it take(?: me)?|till i|until i|is the drive|'s the drive))?(?: to)?(?: get)?))(?: back)? home(?: (?:from here|right now|now|with traffic|tonight|today))*", text, re.I) or re.fullmatch(r"(?:please )?take me (?:back )?home(?: please)?", text, re.I) and not controls.FRONT["page"] and not controls.CLAUDE_APP.search(controls.FRONT["app"]):
         return shopping.directions("home")
     text = re.sub(r",? and (?:then )?(?:tell me|show me|see|let me know|give me) (?:how (?:long|far)\b.{0,40}|the (?:time|eta|traffic|distance)\b.{0,20})$", "", text, flags=re.I) if re.search(r"\bdirections?\b|\bnavigate\b", text, re.I) else text  # the map says how long it takes
+    nearest = THE_NEAREST.fullmatch(text)
+    if nearest and len(nearest["p"].split()) <= 5 and not NOT_THERE.fullmatch(nearest["p"]) and not NOT_ON_A_MAP.search(nearest["p"]):
+        return shopping.directions(nearest["p"], nearest["how"] or "")  # Google Maps lists the ones near you, and screen.py goes with the first
+    apart = BETWEEN.fullmatch(re.sub(r" (?:like|by car|driving|right now|today|in traffic|with traffic)$", "", text, flags=re.I))
+    if apart:
+        start, goal = next((apart[a], apart[b]) for a, b in (("a", "b"), ("a2", "b2"), ("a3", "b3"), ("a4", "b4")) if apart[a])
+        sure = [bool(AROUND_HERE.fullmatch(name) or re.fullmatch(rf"downtown (?:{outings.CITIES})", name, re.I) or on_a_map(name) or A_TOWN.fullmatch(name) or re.fullmatch(outings.CITIES, name, re.I) or shopping.a_real_place(name)) for name in (start, goal)]
+        if any(sure) and all(known or looks_like_a_name(name) and not NOT_ON_A_MAP.search(name) and not trades(name) for name, known in zip((start, goal), sure)):
+            return shopping.directions(goal) + "&" + urlencode({"origin": shopping.town(start)})
     match = DIRECTIONS.fullmatch(text)
     if match:
         goal, start = match["p"] or match["q"], match["o"] or match["f"] or ""
@@ -1291,7 +1318,7 @@ def on_the_map(text):
         some = re.fullmatch(r"(?:(?:the )?(?:nearest|closest)|an?|some|any) (.+)", goal, re.I)
         if some and not start:
             return shopping.maps(f"{some[1]} near me")
-        return shopping.directions(goal, match["how"] or "") + ("" if not start or RIGHT_HERE.fullmatch(start) else "&" + urlencode({"origin": start}))
+        return shopping.directions(goal, match["how"] or "") + ("" if not start or RIGHT_HERE.fullmatch(start) else "&" + urlencode({"origin": shopping.town(start)}))
     match = A_MAP.fullmatch(text)
     if not match:
         return None
@@ -1548,10 +1575,10 @@ def fix_words(text):
     quits = PUT_AN_APP.match(text)  # "Put Outlook" is "quit Outlook"
     if quits and app_named(quits["x"]):
         text = f"{quits['so']}{'q' if quits['so'] else 'Q'}uit {quits['x']}"
-    text = A_DATE.sub(lambda match: f"{match['m'] or ''}{match['the'] or ''}{in_numbers(match['n'] or match['n2'])}", text)
+    text = wording.in_numbers(A_DATE.sub(lambda match: f"{match['m'] or ''}{match['the'] or ''}{in_numbers(match['n'] or match['n2'])}", text))
     for heard, meant in FIXES:
         text = heard.sub(meant, text)
-    return lessons.put_right(spelled_your_way(terms.put_right(people.put_right(text, already_a_name), already_a_name)))
+    return lessons.put_right(spelled_your_way(names.put_right(terms.put_right(people.put_right(text, already_a_name), already_a_name), already_a_name)))
 
 
 SHOPS = {*shop_names.STORES, *shop_names.SAME_STORE, *shop_names.RESTAURANTS, *shop_names.SAME_RESTAURANT, *shop_names.PLACES, *shop_names.BRANDS}
@@ -2591,7 +2618,11 @@ def site_in_front():
 def notice():
     """A chart or a search you're looking at counts as the last thing opened, even if you got there yourself or Shannon was restarted."""
     page = controls.FRONT["page"]
-    if not CAN_CONTROL or not page.startswith("http") or OPENED and time.time() - OPENED[-1][0] < 20:
+    if not CAN_CONTROL or not page.startswith("http"):
+        return
+    ago = time.time() - OPENED[-1][0] if OPENED else 99
+    now, last = following.what_it_looks_for(page), OPENED and following.what_it_looks_for(OPENED[-1][1])
+    if ago < 4 or ago < 20 and (not now or now == last):  # a page takes a moment to come up. But a search that's up now, and wasn't hers, is where you went since
         return
     if re.match(r"https://(?:www\.)?tradingview\.com/chart/", page):
         query = parse_qs(page.partition("?")[2])
@@ -2946,8 +2977,17 @@ def plainer(text, action):
     return None
 
 
+SAY_NO = re.compile(  # to whatever's being asked: your location, notifications, the camera
+    r"(?:(?:no|nope|nah|ok|okay|please|just|and)[\s,]+)*(?:(?:click(?: on)?|press|hit|tap|choose|say) )?(?:(?:don't|do not|never) (?:allow|let)(?: (?:it|that|this|them|him|access|location|notifications|the (?:location|camera|microphone|mic|notifications?|site|website)))*|deny(?: (?:it|that|this|them|access|the request))*|say no(?: to (?:it|that|this|them))?)", re.I)
+
+
 @one_at_a_time
 def parse(text):
+    action = parse_it(text)
+    return spots.and_answer(BY_NAME.sub("", text), action) if CAN_CONTROL else action
+
+
+def parse_it(text):
     global EXACT_TAB, GUESSED
     HOW["exactly"] = HOW["sounded"] = HOW["live"] = False
     WORKED_OUT.clear()
@@ -2957,14 +2997,23 @@ def parse(text):
     PRICE_OF.clear()
     raw = BY_NAME.sub("", text)
     text = re.sub(r"(?<=\w)[\s,]+please and thank you[\s.!]*$", "", text.replace("\u2019", "'"), flags=re.I)
-    known = CAN_CONTROL and (price_watch.price_here(raw) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))))
+    known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))))
     if known:
         return known if known != tips.FOR_CLAUDE_TOO else None
     if ABOUT_SHANNON.match(text) or HOW_IT_WORKS.match(text) or NEXT_TIME.fullmatch(text.strip()) or ME_AWAKE.search(text):
         return None
+    if CAN_CONTROL and SAY_NO.fullmatch(onward.plain(raw)) and not controls.CLAUDE_APP.search(controls.FRONT["app"]):
+        return "say no", onward.plain(raw)
     lesson = CAN_CONTROL and not TEACHING and (shortcuts.lesson(BY_NAME.sub("", text), bool(BY_NAME.match(text)), can_do) or lessons.about(BY_NAME.sub("", text), bool(BY_NAME.match(text))))
     if lesson:
         return lesson
+    if CAN_CONTROL and onward.TO_ONE_OF_THEM.fullmatch(onward.plain(raw)) and "/maps" in controls.FRONT["page"]:
+        return onward.on(raw, bool(BY_NAME.match(text))) or picking.on(raw, bool(BY_NAME.match(text)))
+    onwards = CAN_CONTROL and not HOW["quickly"] and (picking.to_it(raw) or the_same_search(raw) or onward.on(raw, bool(BY_NAME.match(text))) or picking.on(raw, bool(BY_NAME.match(text))))
+    if onwards:  # "three more times", "same thing on Amazon", "how tall is he?"
+        for step in onwards[1] if onwards[0] == "steps" else [onwards]:
+            remember(step)
+        return onwards
     whole = CAN_CONTROL and (filling.parse(own_words(text)) or apps.here(controls.FRONT) == "Spotify" and apps.parse(raw, controls.FRONT) or spotify.parse(BY_NAME.sub("", text)))
     if whole:  # "make the subject stocks and in the message write...", "go to Spotify and search for Drake"
         for step in whole[1] if whole[0] == "steps" else [whole]:
@@ -2972,7 +3021,7 @@ def parse(text):
         return whole
     notice()
     see_the_chart()
-    more = CAN_CONTROL and not HOW["quickly"] and (the_same_search(raw) or following.what_for(raw) or following.on_the_way(raw) or not controls.CLAUDE_APP.search(controls.FRONT["app"]) and stocks.and_its(raw, controls.FRONT))
+    more = CAN_CONTROL and not HOW["quickly"] and (following.what_for(raw) or following.on_the_way(raw) or not controls.CLAUDE_APP.search(controls.FRONT["app"]) and stocks.and_its(raw, controls.FRONT))
     if more:  # "what about by train?", "and the options"
         here = stocks.in_front(controls.FRONT)
         if here and not following.MADE.get(raw):
@@ -3614,6 +3663,12 @@ def near_sites(guesses, choice, most=14, known=False):
     return [(away, f"{verb} {name}", address) for away, name, address in sorted((away, name, address) for name, (away, address) in best.items())[:most]]
 
 
+def names_something(text):
+    """True when it's a page or a search, or nothing she knows, so a name in it could have been heard wrong. "Play my liked songs" is a command, and in Claude's window anything else is for him."""
+    action = would_do(text)
+    return action[0] in ("url", "urls", "part") if action else not controls.CLAUDE_APP.search(controls.FRONT["app"])
+
+
 def fits_a_site(margin, lead, away):
     """Whether to go with that site over what the speech model heard. margin: how much better the recording fits it, with common phrases discounted. lead: how far ahead of the next site. Measured on 740 recordings."""
     return margin >= -10 and lead >= 4 and away <= 0.33 or margin >= -15 and lead >= 5 and away <= 0.1
@@ -3672,7 +3727,7 @@ def would_do(text, clearly=True):
 def how_sure(text, clearly=True):
     """2 if Shannon knows exactly what to do with this, 1 if it's a guess, 0 if it's for Claude. Changes nothing."""
     try:
-        if cancelled(text) or CAN_CONTROL and (shortcuts.expand(text) or lessons.recall(text) or following.on(BY_NAME.sub("", text))):
+        if cancelled(text) or CAN_CONTROL and (shortcuts.expand(text) or lessons.recall(text) or spots.on(BY_NAME.sub("", text)) or facts.on(BY_NAME.sub("", text)) or picking.to_it(BY_NAME.sub("", text)) or following.on(BY_NAME.sub("", text)) or onward.on(BY_NAME.sub("", text), bool(BY_NAME.match(text))) or picking.on(BY_NAME.sub("", text), bool(BY_NAME.match(text)))):
             return 2
         HOW["quickly"] = True
         try:
@@ -3697,7 +3752,7 @@ def how_sure(text, clearly=True):
 LIKE_A_COMMAND = re.compile(r"^(?:(?:ok|okay|now|hey|please|can you)[\s,]+)*(?:shannon|open|pull|bring|play|pause|click|press|hit|tap|go|close|switch|scroll|turn|show|find|search|look up|start|stop|skip|type|set|put|move|make it|zoom|mute|next|previous|back|text|call|email|remind|watch|read|copy|change|save|like|shuffle|resume|pause|unpause|minimize|maximize|hide|quit|restart|delete|add|make the|tell shannon|on spotify|in the (?:subject|message|body)|on youtube)\b", re.I)
 SET_THINGS = {  # these come from a short list of words, so they can't quietly turn into something else
     "media", "volume", "scroll", "browser", "close", "close tabs", "key", "window", "space", "system", "settings", "brightness", "brightness to", "screenshot", "desktop", "bring back", "last app", "app", "quit", "folder", "numbers", "press number", "playing", "quiet",
-    "video", "read", "checkup", "say again", "restart", "leave it", "two windows", "speed", "help", "press any", "nothing yet", "awake", "hide", "side by side", "quit shannon", "show answers", "read answers", "dictation", "take back", "set up", "shortcuts", "flow", "in app", "click each"}
+    "video", "read", "checkup", "say again", "restart", "leave it", "two windows", "speed", "help", "press any", "nothing yet", "awake", "hide", "side by side", "quit shannon", "show answers", "read answers", "dictation", "take back", "set up", "shortcuts", "flow", "in app", "click each", "aware", "spot", "fact"}
 
 
 def nameless_chart(text):
@@ -3850,7 +3905,7 @@ def good_manners(text):
         return "answer", ("say", "No problem.")
     if THINKING.fullmatch(text):  # nothing Claude needs to hear
         return "nothing yet", None
-    if HOW_ARE_YOU.fullmatch(text):
+    if HOW_ARE_YOU.fullmatch(text) and not (re.search(r"\bit\b.*\bdoing\b", text, re.I) and "tradingview." in controls.FRONT["page"]):
         return "answer", ("say", ("Doing well, thanks. What do you need?", "All good here, and ready when you are.")[time.localtime().tm_min % 2])
     if JUST_HELLO.fullmatch(text):
         return "answer", ("say", "Hi. What do you need?")

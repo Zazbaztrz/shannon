@@ -492,6 +492,11 @@ def main():
         check(text, controls.control(text, lambda name: None), None)
     for text, wanted in {"Set a timer for a minute thirty": ("timer", (90, "")), "Set a timer for two minutes thirty": ("timer", (150, "")), "Restart the timer": ("timers", "restart"), "Resume the timer": ("timers", "resume"), "New note called golf swing": ("note", "Golf swing")}.items():
         check(text, controls.control(text, lambda name: None), wanted)
+    evening = datetime(2026, 12, 22, 19, 56)
+    for text, when in (("set an alarm for 5 45", (23, 5, 45)), ("set an alarm for 6", (23, 6)), ("set an alarm for 4 30", (23, 4, 30)), ("set an alarm for 9", (22, 21)), ("set an alarm for 2", (23, 14))):  # the next time it's that late, unless that's the middle of the night
+        check(f"{text}, in the evening", controls.reminders(text, evening), ("reminder", ("Alarm", datetime(2026, 12, *when))))
+    check("set an alarm for 5 45, in the afternoon", controls.reminders("set an alarm for 5 45", NOW), ("reminder", ("Alarm", datetime(2026, 12, 22, 17, 45))))
+    check("remind me at 5 45 to take out the trash, in the evening", controls.reminders("remind me at 5 45 to take out the trash", evening), ("reminder", ("Take out the trash", datetime(2026, 12, 23, 17, 45))))
     check("set an alarm for 7 a.m.", controls.reminders("set an alarm for 7 a.m.", NOW), ("reminder", ("Alarm", datetime(2026, 12, 23, 7))))
     check("wake me up at 6:30", controls.reminders("wake me up at 6:30", NOW), ("reminder", ("Wake up", datetime(2026, 12, 23, 6, 30))))
     for text, wanted in ABOUT.items():

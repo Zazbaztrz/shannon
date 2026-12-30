@@ -17,6 +17,7 @@ sys.argv = [{name!r}]
 exec(compile(open({path!r}, encoding="utf-8").read(), {name!r}, "exec"), {{"__name__": "__main__", "__file__": {path!r}}})
 """
 ON_PURPOSE = {  # these used to go to Claude, or did nothing, and Shannon does them itself now
+    "What time does Costco close?",  # the map, and then the answer read off it
     "Shannon, pull up the Masters leaderboard",
     "Open a new tab", "Take me back to my notes", "Close all my tabs", "Close all tabs", "Click on this profile picture", "Now open the first one", "Remind me to go to Publix tomorrow", "Look at this", "How much is two plus two", "How much is a million divided by seven", "Light mode please",
     "Pull up a chart of Nvidia and tell me what you think", "Text my girlfriend that I'm on the way", "Set a timer for ten minutes", "Set an alarm for six", "Remind me to buy it tomorrow", "What song is this", "Remind me to call the dentist",

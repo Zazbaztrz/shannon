@@ -64,6 +64,7 @@ class PretendMac:
         self.words = ""  # what's on a chart's page now
         self.stuck, self.dock = {}, Node("AXApplication", "Dock", inside=[Node("AXList", inside=[Node("AXDockItem", "Finder"), Node("AXDockItem", "Claude"), Node("AXDockItem", "Bin")])])  # stuck: {"Claude": the ways that leave it behind}
         self.open, self.contacts = ["Safari", "Claude", "Terminal"], ""
+        self.past = []  # where this tab has been
         self.login = []
         self.claudes = [{"kCGWindowLayer": 0, "kCGWindowOwnerName": "Claude", "kCGWindowOwnerPID": 501, "kCGWindowBounds": {"X": 0, "Y": 0, "Width": 900, "Height": 800}}]  # in view, beside what you're doing
         self.notes, self.everyone = ["Series 65: week 3", "Golf swing"], []
@@ -189,6 +190,7 @@ class PretendMac:
                 return "moved", ""
             for each in self.tabs:
                 each[2] = each is tab
+            self.past += [tab[3]] if words[3] and words[3] != tab[3] else []
             tab[3] = words[3] or tab[3]
             self.page, self.app = tab[3], "Safari"
             self.did.append(("go", tab[3]))
@@ -240,6 +242,9 @@ class PretendMac:
 
     def key(self, key, held, times=1):
         self.did.append(("key", key, *held) if times == 1 else ("key", key, *held, f"x{times}"))
+        if key == "[" and held == ["command"] and self.past:
+            self.page = self.past.pop()
+            next(tab for tab in self.tabs if tab[2])[3] = self.page
         if key == "v" and held == ["command"]:
             self.did.append(("pasted", self.clipboard))
         if key == "c" and held == ["command"] and self.selected:
@@ -275,6 +280,8 @@ def facts(node, names, _, __):
 
 def pressed(node, action):
     MAC.did.append((action, node.title or node.about or node.value))
+    MAC.pressed_role = node.role
+    getattr(MAC, "when_pressed", lambda name: None)(str(node.title or node.about or node.value))
     if node.role == "AXDockItem" and "the Dock" not in MAC.stuck.get(node.title, ()):
         MAC.app = node.title
     return 0 if action == "AXScrollToVisible" or node.role not in ("AXRow", "AXStaticText") else -25206
@@ -545,7 +552,7 @@ for words, page in {"Go back to my practice test": TESTS[1][3], "Pull up my prac
 MAC.reset(page="https://www.cnbc.com/")
 MAC.tabs = [list(tab) for tab in TESTS]
 tell_shannon("Go back to my thinking on that")
-check("nothing like that is open, so it's for Claude", MAC.tabs == TESTS and ("pasted", "Go back to my thinking on that") in MAC.did, (MAC.app, said()))
+check("nothing like that is open, so it's for Claude", MAC.tabs == TESTS and any(did[0] == "pasted" and did[1].startswith("Go back to my thinking on that") for did in MAC.did), (MAC.app, said()))
 MAC.reset(page="https://www.cnbc.com/")
 MAC.tabs = [list(tab) for tab in TESTS] + [["1", "4", False, "https://www.example.edu/chem", "Chemistry homework 4"]]
 check("a page, when there's no file called that", do("file", ("chemistry homework", "open")) and MAC.tabs[3][2], (MAC.tabs, said()))
@@ -577,10 +584,18 @@ for closes, stays_on, phrases in (
     ("IonQ Fed test TVs", "YouTube", "Close all tabs but YouTube|Close everything except the YouTube tab"), ("Fed test TVs", "IonQ", "Close everything except my chart and YouTube"), ("IonQ", "YouTube", "Close the IonQ chart and go to YouTube"), ("Fed", "IonQ", "Close this and go back to my chart"),
     ("", "test", "Next tab|Tab over to the right|The tab next to this one|Go back to my practice test|Bring my practice test back up|Go to the Series 65 tab|Go to the fourth tab"), ("", "YouTube", "Previous tab|Go one tab to the left|Go back to YouTube|Switch to YouTube|Go to the MrBeast video|Bring the MrBeast video back up|Go back to MrBeast|Show me the YouTube one|Go to the YouTube video|Go to tab two"),
     ("", "IonQ", "Go to the first tab|Go back to IonQ|Go back to my chart|Pull my chart back up|Pull the chart back up|Go back two tabs|Go back to TradingView|Go to the leftmost tab"), ("", "TVs", "Go two tabs over|Move over two tabs|Go to the tab on the far right|Go to the rightmost tab|Go back to Amazon"),
+    ("TVs", "Fed", "Close the shopping tabs|Close all my shopping tabs"), ("Fed", "test", "Close the news tabs|Close all the news tabs"), ("YouTube", "Fed", "Close all the video tabs"), ("IonQ", "Fed", "Close all my stock tabs"), ("", "Fed", "Close my social media tabs"),
     ("", "Fed", "Close the first nine tabs|Close tab eight|Close all tabs but Netflix|Close all the tabs|Close the Nvidia chart")):
     for words in phrases.split("|"):
         got = with_tabs(words)
         check(f"{words} (five tabs open)", got == (closes, stays_on, False), got)
+with_tabs("Close my social media tabs")
+check("none of those open, and it says so", "don't see any social tabs" in said(), said())
+check("showtime.com isn't time.com", not safari.is_a({"address": "https://www.showtime.com/", "title": "Showtime"}, "news") and safari.is_a({"address": "https://time.com/1", "title": "x"}, "news") and safari.is_a({"address": "https://smile.amazon.com/x", "title": "x"}, "shopping")
+      and safari.is_a({"address": "https://www.facebook.com/marketplace/item/1", "title": "x"}, "shopping") and not safari.is_a({"address": "https://www.facebook.com/groups", "title": "x"}, "shopping"))
+MAC.reset(page="https://www.cnbc.com/markets/")
+MAC.tabs = [["1", "1", True, "https://www.cnbc.com/markets/", "Markets - CNBC"]]
+check("the title of this page, copied", tell_shannon("Copy the title of this page") and MAC.clipboard == "Markets - CNBC" and "Copied" in said(), (MAC.clipboard, said()))
 for words in ("Close the deal", "Get rid of the first bullet", "Drop the last two sentences", "Lose the second paragraph", "Clear the cache", "Close the first position", "Shut the front door", "Go back to sleep"):
     got = with_tabs(words)
     check(f"{words}: that's not about tabs", got == ("", "Fed", True), got)
@@ -935,10 +950,418 @@ check("sure of it: nothing extra on the screen", tell_shannon("Open Gmail") and 
 ears.SHAKY = True
 MAC.reset()
 check("and never after something you'd say twice", tell_shannon("Scroll down") and "Not it?" not in said(), said())
+# said again, and still wrong: the list is made of both times
+usual_else, usual_well = ears.what_else, ears.how_well
+ears.what_else = lambda said: {"Pull up bird wallet": [(-0.4, "Pull up bird wallet.")], "Pull up third wallet": [(-0.4, "Pull up third wallet."), (-0.5, "Pull up Kohl's wallets.")]}.get(said, [])
+ears.how_well = lambda said, phrases: []
+def heard_before(ago):
+    ears.HEARD.clear()
+    ears.HEARD.extend([{"said": "Pull up third wallet", "when": time.time() - ago}, {"said": "Pull up bird wallet", "when": time.time()}])
+MAC.reset()
+heard_before(6)
+check("no, after the second time: what the first time could have been counts too", tell_shannon("Pull up bird wallet") and tell_shannon("No") and "Which one?" in said() and "kohl" in said().lower(), said())
+asking.NOW.clear()
+MAC.reset()
+heard_before(60)
+check("a minute ago was about something else", tell_shannon("Pull up bird wallet") and tell_shannon("No") and "kohl" not in said().lower(), said())
+ears.what_else, ears.how_well = usual_else, usual_well
+ears.HEARD.clear()
+asking.NOW.clear()
 ears.SHAKY = False
 choices.HINT.clear()
 lessons.FILE = kept_lessons
 MAC.reset()
+
+# what she just did, and why
+import aware
+aware.LATELY.clear()
+MAC.reset()
+check("nothing yet", tell_shannon("What did you just do?") and "haven't asked" in said(), said())
+tell_shannon("Pull up a chart of Nvidia")
+check("what did you just do", tell_shannon("What did you just do?") and "You said \u201cPull up a chart of Nvidia\u201d, so I pulled up a chart of NVDA." in said(), said())
+check("asking about it isn't the last thing she did", tell_shannon("Why did you do that?") and "I heard \u201cPull up a chart of Nvidia\u201d" in said(), said())
+tell_shannon("Click on the purple elephant")
+check("did that work", tell_shannon("Did that work?") and "No, that one didn't work." in said(), (said(), list(aware.LATELY)[-1:]))
+tell_shannon("Explain gamma exposure to me like I'm five years old")
+check("it went to Claude", tell_shannon("Shannon, what did you just do?") and "I sent it to Claude" in said(), (said(), list(aware.LATELY)[-1:]))
+tell_shannon("Open the")
+check("she asked back", aware.LATELY[-1]["went"] == "asked" and aware.LATELY[-1]["said"] == "Open the", list(aware.LATELY)[-1:])
+asking.NOW.clear()
+check("everything so far", tell_shannon("Shannon, what have I asked you today?") and "4 things since I started" in said() and "(Claude)" in said(), said())
+before = len(aware.LATELY)
+mac.DICTATING = True
+tell_shannon("Dear Sam, the meeting is on Friday")
+mac.DICTATING = False
+check("what you dictate isn't kept", len(aware.LATELY) == before, list(aware.LATELY)[-1:])
+aware.LATELY.clear()
+MAC.reset()
+
+# going on from the last thing, all the way through
+import following
+import onward
+onward.ABOUT.clear()
+tell_shannon("Look up Scottie Scheffler")
+check("pictures of him", tell_shannon("Pictures of him") and "Scottie+Scheffler" in MAC.page and "udm=2" in MAC.page, MAC.page)
+check("and on YouTube", tell_shannon("Search YouTube for him") and MAC.page.endswith("search_query=Scottie+Scheffler"), MAC.page)
+MAC.pasted = ""
+tell_shannon("How tall is he?")
+check("a question she'd leave to Claude goes there with his name in it", any("How tall is Scottie Scheffler" in str(d) for d in MAC.did) or "How tall is Scottie Scheffler" in str(getattr(MAC, "pasted", "")) + said(), (said(), MAC.did[-6:]))
+MAC.reset()
+tell_shannon("Search YouTube for golf tips")
+usual_others, choices.others = choices.others, lambda *args, **more: ["Dew that again", "Do that a game"]
+check("do that again means again, and not that she got it wrong", tell_shannon("Do that again") and "Which one" not in said() and "golf+tips" in MAC.page, said())
+choices.others = usual_others
+MAC.reset()
+tell_shannon("Look up the best putters")
+tell_shannon("Which one of those would you get for fast greens?")
+check("Claude hears what those are", any("Just before this I told Shannon \u201cLook up the best putters\u201d" in str(d) for d in MAC.did) or "Just before this" in str(MAC.clipboard) or "Just before this" in str(MAC.did), (MAC.did[-6:], MAC.clipboard))
+MAC.reset()
+tell_shannon("Turn it down")
+low = MAC.volume
+tell_shannon("Do that two more times")
+check("two more times", MAC.volume == max(0, low - 30), (low, MAC.volume))
+check("and back", tell_shannon("Put it back") and MAC.volume == low, (low, MAC.volume))
+MAC.reset(page="https://www.google.com/maps/dir/?api=1&destination=Savannah")
+MAC.words = "Your location\nSavannah\nBest\n2 hr 5 min\n108 miles\nvia US-17 S\n2 hr 11 min\n125 miles"
+check("how long the trip is, off the page", do("aware", ("trip", "")) and "About 2 hours 5 minutes, 108 miles." in said(), said())
+MAC.words = "Loading"
+check("when it can't be read", do("aware", ("trip", "")) and "on the map in front of you" in said(), said())
+MAC.words = "Your location\nTarget\n14 min\n5.2 miles"
+check("a short one", do("aware", ("trip", "")) and "About 14 minutes, 5.2 miles." in said(), said())
+aware.LATELY.clear()
+onward.ABOUT.clear()
+following.forget()
+MAC.reset()
+
+# pages run the words on a button together: "Cheapestfrom 423 US dollars"
+def fares(*names):
+    return Program(Node("AXWindow", "Flights", (0, 25, 1400, 800), [Node("AXWebArea", "Flights", (0, 60, 1400, 760), [Node("AXRadioButton" if "ranking" in name else "AXButton", name, (300, 200 + 40 * place, 200, 30)) for place, name in enumerate(names)])]))
+MAC.reset(page="https://www.google.com/travel/flights?q=flights+to+Denver", program=fares("BestLearn more about ranking", "Cheapestfrom 423 US dollars Learn more about ranking", "Price, Not selected"))
+check("cheapest, when its words run together", do("press", ("cheapest", "")) and any("Cheapestfrom" in str(did) for did in MAC.did), (MAC.did, said()))
+MAC.reset(page="https://www.google.com/travel/flights?q=flights+to+Denver", program=fares("BestLearn more about ranking", "Cheapestfrom 423 US dollars Learn more about ranking", "Price, Not selected"))
+check("and best", do("press", ("best", "")) and any("BestLearn" in str(did) for did in MAC.did), (MAC.did, said()))
+MAC.reset(page="https://www.example.com/", program=fares("Saved", "Sharedrive"))
+check("save isn't Saved, and share isn't Sharedrive", not do("press", ("save", "")) and not do("press", ("share", "")) or not any("Sharedrive" in str(did) for did in MAC.did), (MAC.did, said()))
+
+# Google Maps asks which one when there are several. She goes with the first, which is one near you, and says which
+def which(*rows, box="Destination chick fil a", asked="chick fil a"):
+    lines = [Node("AXRow", "", (80, 348 + 42 * n, 400, 42), [Node("AXCell", "", (80, 350 + 42 * n, 400, 38), [Node("AXGroup", name, (150, 360 + 42 * n, 70, 18)), Node("AXGroup", where, (225, 360 + 42 * n, 235, 18)), Node("AXGroup", "", (80, 348 + 42 * n, 400, 42))])]) for n, (name, where) in enumerate(rows)]
+    boxes = [Node("AXComboBox", "", (150, 207, 230, 40), [Node("AXComboBox", "Starting point Your location", (150, 215, 230, 24), value="Your location")]), Node("AXComboBox", "", (150, 255, 230, 40), [Node("AXComboBox", box, (150, 263, 230, 24), value=asked), Node("AXTable", "", (80, 348, 400, 214), lines)])]
+    return Program(Node("AXWindow", "Google Maps", (0, 25, 1400, 800), [Node("AXWebArea", "Google Maps", (0, 60, 1400, 760), [*boxes, Node("AXStaticText", value="Did you mean:", spot=(94, 321, 92, 18)), Node("AXButton", "Menu", (0, 129, 72, 40))])]))
+
+
+def ways(*names):
+    return Program(Node("AXWindow", "Google Maps", (0, 25, 1400, 800), [Node("AXWebArea", "Google Maps", (0, 60, 1400, 760), [Node("AXRadioButton", "Driving 7 min", (200, 80, 48, 40)), *(Node("AXButton" if number else "AXLink", name, (80, 400 + 60 * number, 400, 50)) for number, name in enumerate(names))])]))
+
+
+def spots(*names):
+    lines = [Node("AXGroup", "", (80, 240 + 300 * n, 400, 299), kind="AXDocumentArticle", inside=[
+        Node("AXLink", name, (80, 240 + 300 * n, 400, 299), url=f"https://www.google.com/maps/place/{name.replace(' ', '+')}/data=!4m7!3m6!1s0x1:0x{n + 1}!8m2!3d39.{n}!4d-89.6!19sChIJ{n + 1}abc?authuser=0&rclk=1", inside=[Node("AXStaticText", value=name)]),
+        Node("AXStaticText", value=name), Node("AXStaticText", value=f"Coffee shop \u00b7 {n + 1}00 {where}")]) for n, (name, where) in enumerate(names)]
+    return Program(Node("AXWindow", "Maps", (0, 25, 1400, 800), [Node("AXWebArea", "Maps", (0, 60, 1400, 760), [Node("AXButton", "Menu", (0, 129, 72, 40)), *lines])]))
+
+
+CAFES, CUPS = "https://www.google.com/maps/search/coffee+shops/@39.7,-89.6,12z", (("First Cup", "Main St"), ("Second Cup", "Oak Rd"), ("Third Cup", "Elm Ave"), ("Fourth Cup", "River Rd"))
+for what, wanted in ((("", 2, ""), "/maps/place/Second+Cup"), (("", 4, ""), "/maps/place/Fourth+Cup"), (("Elm Avenue", 0, ""), "/maps/place/Third+Cup"), (("First Cup", 0, ""), "/maps/place/First+Cup")):
+    MAC.reset(page=CAFES, program=spots(*CUPS))
+    MAC.sources = {}
+    check(f"one of the places on a map: {what}", do("click", what) and wanted in MAC.page, (MAC.page, said()))
+MAC.reset(page=CAFES, program=spots(*CUPS))
+check("the way to the second one", do("click", ("", 2, "", 0, "directions")) and MAC.page == "https://www.google.com/maps/dir/?api=1&destination=Second+Cup&destination_place_id=ChIJ2abc", (MAC.page, said()))
+MAC.reset(page=CAFES, program=spots(*CUPS))
+tell_shannon("Directions to the third one")
+check("said out loud", "destination=Third+Cup" in MAC.page and "ChIJ3abc" in MAC.page, (MAC.page, said()))
+check("what you say next is about that trip", tell_shannon("By train") and "travelmode=transit" in MAC.page and "Third+Cup" in MAC.page, (MAC.page, said()))
+MAC.reset(page=CAFES, program=spots(*CUPS))
+tell_shannon("The second one")
+check("the second one, out loud", "/maps/place/Second+Cup" in MAC.page, (MAC.page, said()))
+MAC.reset(page="https://www.google.com/maps/place/Second+Cup/@39.7,-89.6,17z/data=!4m7!3m6!1s0x88fe7da17574d095:0x15b5cf45c779f562!8m2!3d39.7!4d-89.6!16s")
+check("the way to the place that's up", tell_shannon("How far is it?") and MAC.page == "https://www.google.com/maps/dir/?api=1&destination=Second+Cup&destination_place_id=ChIJldB0daF9_ogRYvV5x0XPtRU", (MAC.page, said()))
+GOOGLED2 = "https://www.google.com/search?q=putting+drills"
+MAC.reset(page=GOOGLED2)
+MAC.sources = {GOOGLED2: """<html><a href="https://support.google.com/x">Accessibility help</a><a href="https://golf.com/one"><h3>One drill</h3></a><a href="https://www.golfdigest.com/two"><h3>Two drills</h3></a><a href="https://www.pga.com/three"><h3>Three drills</h3></a></html>"""}
+check("the first link is the first result", tell_shannon("Click the first link") and MAC.page == "https://golf.com/one", (MAC.page, said()))
+check("the next one", tell_shannon("The next one") and MAC.page == "https://www.golfdigest.com/two", (MAC.page, said(), MAC.did[-6:]))
+check("the list comes back without loading again", ("[", "command") in MAC.keys() and ("go", GOOGLED2) not in MAC.did, MAC.did)
+check("and the next", tell_shannon("Next one") and MAC.page == "https://www.pga.com/three", (MAC.page, said()))
+MAC.page = MAC.tabs[0][3] = "https://www.pga.com/somewhere-else"  # you've clicked around there
+check("back to the list from wherever that went", tell_shannon("Go back to the first one") and MAC.page == "https://golf.com/one", (MAC.page, said(), MAC.did[-6:]))
+MAC.tabs.append(["1", "2", False, "https://www.google.com/maps/place/x", "Maps"])
+check("and never in another Google tab", tell_shannon("The next one") and MAC.page == "https://www.golfdigest.com/two" and MAC.tabs[1][3] == "https://www.google.com/maps/place/x", (MAC.page, MAC.tabs, said()))
+check("the one from Golf Digest", tell_shannon("What about the one from Golf Digest") and MAC.page == "https://www.golfdigest.com/two", (MAC.page, said()))
+
+MAC.reset(page=GOOGLED2)
+MAC.sources = {GOOGLED2: """<html><a href="https://golf.com/one"><h3>One drill</h3></a><a href="https://www.pga.com/three"><h3>Three drills</h3></a></html>"""}
+check("nothing from them", not tell_shannon("The one from Golf Digest") and "I don't see one from Golf Digest" in said() and "One drill" in said() and MAC.page == GOOGLED2, (MAC.page, said()))
+MAC.reset(page=CAFES, program=spots(*CUPS))
+tell_shannon("The second one")
+check("a place by its name alone", "Opening Second Cup" in said() and "Coffee shop" not in said(), said())
+
+# questions about the place that's up, read off its page
+import spots as the_map  # noqa: E402
+
+CUP = "https://www.google.com/maps/place/Second+Cup/@39.7,-89.6,17z/data=!4m7!3m6!1s0x1:0x2!8m2!3d39.7!4d-89.6!19sChIJ2abc"
+WEEK = [("Tuesday", "5:30 AM to 10 PM"), ("Wednesday", "5:30 AM to 10 PM"), ("Thursday (New Year's Eve)", "5:30 AM to 6 PM, Hours might differ"), ("Friday (New Year's Day)", "Closed, Hours might differ"), ("Saturday", "7 AM to 11 PM"), ("Sunday", "Closed"), ("Monday", "5:30 AM to 10 PM")]
+
+
+def a_cup(hours="Open \u00b7 Closes 10 PM", phone="(217) 555-0113", page=CUP, more=()):
+    """Second Cup's own page. The days are folded away until you press today's hours, and what they have is on the About tab."""
+    at, spot = [0], lambda: (at.__setitem__(0, at[0] + 1), (80, 100 + 24 * at[0], 380, 22))[1]
+    web = Node("AXWebArea", "Second Cup", (0, 60, 1400, 760))
+    days = [Node("AXButton", about=f"{day}, {times}, Copy open hours", spot=spot()) for day, times in WEEK]
+    about = [Node("AXHeading", about="Service options", spot=spot()), *(Node("AXStaticText", value=words, spot=spot()) for words in ("Outdoor seating", "Takeout", "No delivery", "Free Wi-Fi", "Dogs allowed", "Credit cards", "NFC mobile payments"))]
+    front = [Node("AXHeading", about="Second Cup", spot=spot()), Node("AXImage", about="4.6 stars", spot=spot()), Node("AXImage", about="1,234 reviews", spot=spot()), Node("AXImage", about="$1 to $10", spot=spot()), Node("AXButton", "Coffee shop", spot()), Node("AXButton", about="Has drive-through", spot=spot()),
+        Node("AXButton", about="Address: 200 Oak Rd, Springfield, IL 62701", spot=spot()), Node("AXButton", "Copy address", spot()), Node("AXButton", about=f"Hours {hours} Show open hours for the week", spot=spot()), Node("AXLink", about="Website: secondcup.example", url="https://secondcup.example/", spot=spot()),
+        *([Node("AXButton", about=f"Phone: {phone}", spot=spot()), Node("AXButton", "Copy phone number", spot())] if phone else []), *more, Node("AXButton", "Suggest an edit", spot()), Node("AXButton", "1,234 reviews", spot()), Node("AXButton", "People say this coffee shop has friendly staff, quick service, and the best cinnamon rolls in town. Some mention the parking lot is small.", spot()), Node("AXButton", "Write a review", spot())]
+    tabs = [Node("AXRadioButton", "Overview of Second Cup", spot()), Node("AXRadioButton", "Menu", spot()), Node("AXRadioButton", "Reviews for Second Cup", spot()), Node("AXRadioButton", "About Second Cup", spot())]
+    web.inside = [Node("AXButton", "Menu", (0, 129, 72, 40)), Node("AXButton", "See photos", spot()), *tabs, *front]
+    MAC.reset(page=page, program=Program(Node("AXWindow", "Maps", (0, 25, 1400, 800), [web])))
+    MAC.when_pressed = lambda name: setattr(web, "inside", [*web.inside[:-4], *days, *web.inside[-4:]]) if name.startswith("Hours") else setattr(web, "inside", [*web.inside[:6], *about]) if name.startswith("About") else setattr(web, "inside", [*web.inside[:6], *front]) if name.startswith("Overview") else None
+
+
+def spoken():
+    return " ".join(did[1] for did in MAC.did if did[0] == "say" and len(did) > 1)
+
+
+for words, wanted in {"What time do they close?": "Second Cup closes at 10 PM.", "Are they open right now?": "Second Cup is open. It closes at 10 PM.", "What's their number?": "Second Cup: (217) 555-0113.", "Where is it?": "Second Cup is at 200 Oak Rd, Springfield.", "How expensive is it?": "Second Cup is $1 to $10 a person.", "What kind of place is it?": "Second Cup is a coffee shop.",
+        "Is it any good?": "Second Cup has 4.6 stars from 1,234 reviews. People say this coffee shop has friendly staff, quick service, and the best cinnamon rolls in town.", "Do they have a drive-through?": "Yes: \u201cHas drive-through\u201d."}.items():
+    a_cup()
+    check(words, tell_shannon(words) and spoken() == wanted and not [did for did in MAC.did if did[0] == "AXPress"], (spoken(), said(), MAC.did[-4:]))
+a_cup("Closed \u00b7 Opens 5:30 AM Wed")
+check("closed, and when it opens", tell_shannon("What time do they close?") and spoken() == "Second Cup is closed right now. It opens at 5:30 AM on Wednesday.", spoken())
+a_cup()
+check("Saturday's hours are under today's", tell_shannon("What time do they close on Saturday?") and spoken() == "On Saturday, Second Cup is open 7 AM to 11 PM." and any(did[0] == "AXPress" and did[1].startswith("Hours") for did in MAC.did), (spoken(), said(), MAC.did[-4:]))
+check("and Sunday", tell_shannon("What about Sunday?") and spoken() == "On Sunday, Second Cup is closed.", (spoken(), said()))
+a_cup()
+check("a holiday", tell_shannon("Are they open on New Year's Day?") and spoken() == "On New Year's Day, Second Cup is closed. Google says its hours might differ.", (spoken(), said()))
+a_cup()
+check("the whole week is for reading", tell_shannon("What are their hours?") and not spoken() and "Saturday: 7 AM to 11 PM" in said() and "Friday (New Year's Day): Closed (might differ)" in said(), (spoken(), said()))
+for words, wanted in {"Can we sit outside?": "Yes: \u201cOutdoor seating\u201d.", "Do they have Wi-Fi?": "Yes: \u201cFree Wi-Fi\u201d.", "Do they deliver?": "No: \u201cNo delivery\u201d.", "Do they take Apple Pay?": "Yes: \u201cNFC mobile payments\u201d.", "Do they have live music?": "Google's page for Second Cup doesn't mention live music."}.items():
+    a_cup()
+    check(words, tell_shannon(words) and spoken() == wanted and any(did == ("AXPress", "About Second Cup") for did in MAC.did), (spoken(), said(), MAC.did[-4:]))
+for words, wanted in {"Where is it?": "Second Cup is at 200 Oak Rd, Springfield.", "What time do they close?": "Second Cup closes at 10 PM.", "What's their number?": "Second Cup: (217) 555-0113.", "How much is it per person?": "Second Cup is $1 to $10 a person.", "What time do they close on Saturday?": "On Saturday, Second Cup is open 7 AM to 11 PM."}.items():
+    a_cup()
+    tell_shannon("Can we sit outside?")
+    MAC.did.clear()
+    check(f"back from the About tab: {words}", tell_shannon(words) and spoken() == wanted and ("AXPress", "Overview of Second Cup") in MAC.did, (spoken(), said(), MAC.did[-4:]))
+a_cup()
+tell_shannon("Can we sit outside?")
+MAC.did.clear()
+check("and it stays there for the next one", tell_shannon("What about Wi-Fi?") and spoken() == "Yes: \u201cFree Wi-Fi\u201d." and not [did for did in MAC.did if did[0] == "AXPress"], (spoken(), said(), MAC.did[-4:]))
+a_cup()
+check("two at once", tell_shannon("What's their address and how late are they open?") and spoken() == "Second Cup is at 200 Oak Rd, Springfield. It closes at 10 PM.", (spoken(), said()))
+a_cup()
+check("a call only gets to the question", tell_shannon("Call them") and ("open", "tel://+12175550113") in MAC.did and "Press Call to call Second Cup" in said(), (MAC.did, said()))
+a_cup()
+opened, real_open = [], safari.DOES["url"]
+safari.DOES["url"] = lambda page: opened.append(page) or True
+check("calling a business that isn't in your contacts", tell_shannon("Call Domino's") and "maps/search" in opened[0] and "Domino" in opened[0] and ("open", "tel://+12175550113") in MAC.did and "Press Call to call" in said(), (opened, MAC.did[-3:], said()))
+opened.clear()
+check("but not somebody she's never heard of", tell_shannon("Call Zebulon") is not None and not any("maps" in page for page in opened) and not any(did[0] == "open" and "tel:" in str(did) for did in MAC.did), (opened, MAC.did[-3:], said()))
+safari.DOES["url"] = real_open
+a_cup(phone="")
+check("no number", not tell_shannon("Call them") and "doesn't have a phone number" in said() and not [did for did in MAC.did if did[0] == "open"], (MAC.did, said()))
+a_cup()
+check("their website, in the same tab", tell_shannon("Go to their website") and MAC.page == "https://secondcup.example/", (MAC.page, said()))
+for words, button in {"Show me the menu": "Menu", "Read me the reviews": "Reviews for Second Cup", "Show me pictures": "See photos", "Copy the address": "Copy address", "Copy their number": "Copy phone number"}.items():
+    a_cup()
+    check(words, tell_shannon(words) and [did for did in MAC.did if did[0] == "AXPress"][-1:] == [("AXPress", button)], (MAC.did[-4:], said()))
+a_cup()
+check("the menu's its own, not Google's", tell_shannon("Show me the menu") and [did for did in MAC.did if did[0] == "AXPress"] == [("AXPress", "Menu")] and MAC.pressed_role == "AXRadioButton", (MAC.did, MAC.pressed_role))
+for word in ("Order online", "Reserve a table"):
+    a_cup(more=[Node("AXLink", word, url="https://example.com/x")])
+    tell_shannon("Do they take reservations?")
+    check(f"{word}: never pressed", not any(did == ("AXPress", word) for did in MAC.did), MAC.did)
+
+# and about a list of them
+
+
+def a_few(*rows, page=CAFES):
+    lines = [Node("AXGroup", "", (80, 240 + 150 * n, 400, 149), kind="AXDocumentArticle", inside=[
+        Node("AXLink", name, (80, 240 + 150 * n, 400, 149), url=f"https://www.google.com/maps/place/{name.replace(' ', '+')}/data=!4m7!3m6!1s0x1:0x{n + 1}!8m2!3d39.{n}!4d-89.6!19sChIJ{n + 1}abc?authuser=0&rclk=1", inside=[Node("AXStaticText", value=name)]),
+        Node("AXStaticText", value=name), *([Node("AXImage", about=stars)] if stars else []), *([Node("AXImage", about=price)] if price else []), Node("AXStaticText", value="Coffee shop"), Node("AXStaticText", value=f"{n + 1}00 Oak Rd"), Node("AXStaticText", value=hours.partition(" \u00b7 ")[0]), Node("AXStaticText", value="\u00b7 " + hours.partition(" \u00b7 ")[2])]) for n, (name, stars, price, hours) in enumerate(rows)]
+    MAC.reset(page=page, program=Program(Node("AXWindow", "Maps", (0, 25, 1400, 800), [Node("AXWebArea", "Maps", (0, 60, 1400, 760), [Node("AXButton", "Menu", (0, 129, 72, 40)), *lines])])))
+
+
+ROWS = (("First Cup", "4.4 stars 214 Reviews", "$10 to $20", "Closed \u00b7 Opens 5:30 AM Wed"), ("Second Cup", "4.8 stars 171 Reviews", "$1 to $10", "Open \u00b7 Closes 9 PM"), ("Third Cup", "5.0 stars 2 Reviews", "$20 to $30", "Open \u00b7 Closes 12 AM"), ("Fourth Cup", "4.7 stars 1,322 Reviews", "", "Closed \u00b7 Opens 7 AM Wed"))
+for words, wanted in {"Which one has the best reviews?": "Second Cup has the best reviews: 4.8 stars from 171. Fourth Cup is next, with 4.7 from 1,322.", "Which one's the most popular?": "Fourth Cup has the most: 1,322 reviews, 4.7 stars.", "Which one is the cheapest?": "Second Cup is the cheapest, at $1 to $10.", "Which ones are open?": "2 of these 4 are open: Second Cup (closes at 9 PM) and Third Cup (closes at midnight).",
+        "Which one's open the latest?": "Third Cup is open the latest: until midnight.", "Is the first one open?": "First Cup on Oak Rd is closed right now. It opens at 5:30 AM on Wednesday.", "How many stars does the third one have?": "Third Cup has 5.0 stars from 2 reviews.", "Where is the fourth one?": "Fourth Cup is at 400 Oak Rd.", "How many are there?": "There are 4 on the list.", "When does the Third Cup close?": "Third Cup on Oak Rd closes at midnight."}.items():
+    a_few(*ROWS)
+    check(words, tell_shannon(words) and spoken() == wanted and MAC.page == CAFES, (spoken(), said(), MAC.page))
+a_few(*ROWS)
+check("the names are for reading", tell_shannon("What are my options?") and not spoken() and "2. Second Cup, 4.8 stars, $1 to $10, open" in said(), repr(said()))
+for words, place in {"Open the best one": "Second+Cup", "The one with the most reviews": "Fourth+Cup", "Show me one that's open": "Second+Cup", "The cheapest one": "Second+Cup"}.items():
+    a_few(*ROWS)
+    check(words, tell_shannon(words) and f"/maps/place/{place}" in MAC.page and "Opening" in said(), (MAC.page, said()))
+a_few(*ROWS)
+check("why that one", tell_shannon("Open the best one") and "Opening Second Cup: 4.8 stars from 171 reviews" in said(), said())
+a_few(*ROWS)
+check("the way to the best one", tell_shannon("Take me to the best one") and "maps/dir" in MAC.page and "destination=Second+Cup" in MAC.page and "ChIJ2abc" in MAC.page, (MAC.page, said()))
+a_few(*ROWS)
+check("asking first, and then going", tell_shannon("Which one has the best reviews?") and tell_shannon("Take me there") and "destination=Second+Cup" in MAC.page and "ChIJ2abc" in MAC.page, (MAC.page, said()))
+a_few(*ROWS)
+check("and the second one's open too", tell_shannon("Is the first one open?") and tell_shannon("What about the second one?") and spoken() == "Second Cup on Oak Rd is open. It closes at 9 PM.", (spoken(), said()))
+a_few()
+the_map.the_rows, really = lambda seconds=8: [], the_map.the_rows
+check("a list that hasn't come up yet", not tell_shannon("Which one's the best?") and "can't see the list yet" in said(), said())
+the_map.the_rows = really
+a_few(*ROWS)
+hud.SAID.clear()
+told_claude, fine = hands.do("which one has the best reviews", voice.understand, voice.run_command)[:2]
+check("Claude can ask too", fine and "Second Cup has the best reviews" in told_claude and not spoken(), (told_claude, fine))
+a_cup()
+check("but not call anyone", not hands.do("call them", voice.understand, voice.run_command)[1] and not [did for did in MAC.did if did[0] == "open"], MAC.did)
+MAC.when_pressed = lambda name: None
+
+# what a page says about itself: a video, something in a store, a recipe
+import json as notes  # noqa: E402
+
+WATCHING, PUTTER, LASAGNA = "https://www.youtube.com/watch?v=aB3dE5gH7jK", "https://www.amazon.com/Odyssey-Putter/dp/B0DHSYMYKR/ref=sr_1_4", "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/"
+
+
+def on_a_page(page, title, *things, source=""):
+    """A page with these on it, from top to bottom: (role, words)."""
+    inside = [Node(role, about=words, spot=(100, 100 + 30 * n, 500, 24)) if role != "AXStaticText" else Node(role, value=words, spot=(100, 100 + 30 * n, 500, 24)) for n, (role, words) in enumerate(things)]
+    MAC.reset(page=page, program=Program(Node("AXWindow", title, (0, 25, 1400, 800), [Node("AXWebArea", title, (0, 60, 1400, 760), inside)])))
+    MAC.tabs[0][4] = title
+    MAC.sources[page] = source or "<html><body>nothing here</body></html>"
+
+
+def a_putting_video(ad=False, source=""):
+    on_a_page(WATCHING, "(1) My Putting Lesson - YouTube", *([("AXStaticText", "Sponsored"), ("AXButton", "My Ad Center")] if ad else []), ("AXButton", "Pause (k)"), ("AXButton", "0 Minutes 1 Seconds of 0 Minutes 34 Seconds" if ad else "4 Minutes 30 Seconds of 34 Minutes 12 Seconds"),
+        ("AXHeading", "My Putting Lesson"), ("AXLink", "Oak Road Golf"), ("AXImage", "Verified"), ("AXStaticText", "858K subscribers"), ("AXCheckBox", "like this video along with 4,781 other people"), ("AXStaticText", "305K views"), ("AXStaticText", "1y ago"), ("AXButton", "More actions"), ("AXLink", "Another Video 12 minutes"), ("AXStaticText", "9 million views"), source=source)
+
+
+for words, wanted in {"How long is this video?": "It's 34 minutes and 12 seconds long.", "How much is left?": "29 minutes and 42 seconds left.", "Who made this?": "It's by Oak Road Golf, with 858K subscribers.", "How many views does it have?": "It has 305K views.", "When was this posted?": "It was posted a year ago."}.items():
+    a_putting_video()
+    check(words, tell_shannon(words) and spoken() == wanted and not [did for did in MAC.did if did[0] == "AXPress"], (spoken(), said()))
+a_putting_video(ad=True, source='<script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"aB3dE5gH7jK","title":"My Putting Lesson","lengthSeconds":"2052","author":"Oak Road Golf","viewCount":"305123"}};</script>')
+check("during an ad, the video's own length", tell_shannon("How long is this video?") and spoken() == "It's 34 minutes and 12 seconds long.", (spoken(), said()))
+for words, wanted in {"How much is it?": "It's $169.99.", "How are the reviews?": "It has 4.7 stars from 74 reviews.", "When would it get here?": "Free delivery Sunday, January 3.", "Is it in stock?": "It's in stock.", "Who makes it?": "It's made by Odyssey.", "Is it on sale?": "It doesn't look like it. It's $169.99."}.items():
+    on_a_page(PUTTER, "Amazon.com: Odyssey DFX Putter (Right Hand) : Sports & Outdoors", ("AXLink", "Sponsored ad. Click to learn more information."), ("AXStaticText", "$169.99"), ("AXStaticText", "FREE delivery Sunday, January 3"), ("AXStaticText", "In Stock"), ("AXButton", "Add to cart"), ("AXButton", "Buy Now"), ("AXLink", "Visit the Odyssey Store"), ("AXHeading", "Odyssey DFX Putter (Right Hand)"), ("AXButton", "4.7 out of 5 stars"), ("AXLink", "74 Reviews"), ("AXStaticText", "Or $34.00 /mo (5 mo) at 0% APR."))
+    check(words, tell_shannon(words) and spoken() == wanted and not [did for did in MAC.did if did[0] == "AXPress"], (spoken(), said()))
+DINNER = '<script type="application/ld+json">' + notes.dumps({"@type": "Recipe", "name": "Weeknight Lasagna", "totalTime": "PT3H15M", "recipeYield": "12 servings", "recipeIngredient": ["1 pound sausage", "12 noodles"], "recipeInstructions": [{"@type": "HowToStep", "text": "Cook the sausage."}, {"@type": "HowToStep", "text": "Heat the oven to 375 degrees F."}, {"@type": "HowToStep", "text": "Bake for 25 minutes."}]}) + "</script>"
+on_a_page(LASAGNA, "Weeknight Lasagna Recipe", ("AXHeading", "Weeknight Lasagna"), source=DINNER)
+for words, wanted in (("How long does it take?", "3 hours and 15 minutes in all."), ("What's the first step?", "Step 1 of 3: Cook the sausage."), ("What's next?", "Step 2 of 3: Heat the oven to 375 degrees F."), ("Say that again", "Step 2 of 3: Heat the oven to 375 degrees F."), ("Next", "Step 3 of 3: Bake for 25 minutes. That's the last one."), ("Go back a step", "Step 2 of 3: Heat the oven to 375 degrees F."), ("What do I set the oven to?", "375 degrees.")):
+    MAC.did.clear()
+    check(f"cooking: {words}", tell_shannon(words) and spoken() == wanted, (spoken(), said()))
+MAC.did.clear()
+check("the ingredients are for reading", tell_shannon("What are the ingredients?") and not spoken() and "12 noodles" in said(), said())
+sent = []
+real_deliver, voice.deliver = voice.deliver, lambda text, *rest, **more: sent.append((text, more)) or True
+on_a_page(PUTTER, "Amazon.com: Odyssey DFX Putter : Sports", ("AXButton", "Add to cart"), ("AXHeading", "Odyssey DFX Putter"))
+check("what the page doesn't say goes to Claude", tell_shannon("How much is it?") and sent and sent[0][0] == "How much is it?" and not spoken(), (sent, spoken()))
+sent.clear()
+on_a_page("https://www.cnbc.com/2026/12/29/stock-market-today-live-updates.html", "Stocks close higher", ("AXHeading", "Stocks close higher"), source='<script type="application/ld+json">' + notes.dumps({"@type": "NewsArticle", "headline": "Stocks close higher", "author": {"name": "Pat Rivers"}}) + "</script>")
+check("who wrote it", tell_shannon("Who wrote this?") and spoken() == "It's by Pat Rivers." and not sent, (spoken(), sent))
+voice.deliver = real_deliver
+
+
+def page_check():
+    """What the self-check says about the page that's up."""
+    found = dict(voice.checkup.looks(lambda *_: "", "small.en", 4))
+    found["The screen"]()
+    return found["Questions about a page"]()
+
+
+a_putting_video()
+check("the self-check counts what she could tell about a video", page_check() == (True, "a video: 8 things"), page_check())
+on_a_page(PUTTER, "Amazon.com: Odyssey DFX Putter (Right Hand) : Sports & Outdoors", ("AXStaticText", "$169.99"), ("AXStaticText", "In Stock"), ("AXButton", "Add to cart"), ("AXLink", "Visit the Odyssey Store"), ("AXImage", "4.7 out of 5 stars"), ("AXLink", "74 Reviews"))
+check("and about something in a store", page_check()[0] is True and page_check()[1].startswith("something in a store: ") and "Odyssey" not in page_check()[1], page_check())
+on_a_page(LASAGNA, "Weeknight Lasagna Recipe", ("AXHeading", "Weeknight Lasagna"), source=DINNER)
+check("and a recipe", page_check()[0] is True and page_check()[1].startswith("a recipe: "), page_check())
+on_a_page("https://en.wikipedia.org/wiki/Putter", "Putter - Wikipedia", ("AXHeading", "Putter"))
+check("a page she isn't asked about is skipped", page_check()[0] is None, page_check())
+
+SHELVES = "https://www.target.com/s?searchTerm=air+fryers"  # a store that fills its shelves in after the page has opened
+MAC.reset(page=SHELVES, program=Program(Node("AXWindow", "Target", (0, 25, 1400, 800), [Node("AXWebArea", "Target", (0, 60, 1400, 760), [Node("AXLink", "Weekly Ad", (10, 70, 80, 20), url="https://www.target.com/weekly-ad"), *(
+    Node("AXLink", name, (100, 200 + 250 * n, 300, 20), url=f"https://www.target.com/p/{name.lower().replace(' ', '-')}/-/A-{n}") for n, name in enumerate(("Ninja Air Fryer", "Dash Air Fryer", "Cosori Air Fryer", "Instant Air Fryer", "Chefman Air Fryer")))])])))
+MAC.sources = {SHELVES: """<html><a href="/circle">Target Circle</a><a href="/registry">Registry and Wish List</a><a href="/weekly-ad">Weekly Ad</a></html>"""}
+check("a store that fills in later", tell_shannon("The second one") and MAC.page == "https://www.target.com/p/dash-air-fryer/-/A-1", (MAC.page, said()))
+MAC.page = MAC.tabs[0][3] = SHELVES
+check("one you'd have to scroll to", tell_shannon("The fifth one") and MAC.page == "https://www.target.com/p/chefman-air-fryer/-/A-4", (MAC.page, said()))
+MAC.page = MAC.tabs[0][3] = SHELVES
+shelves, MAC.program, looks = MAC.program, Program(Node("AXWindow", "Target", (0, 25, 1400, 800), [Node("AXWebArea", "Target", (0, 60, 1400, 760), [])])), []
+real_source = safari.page_source
+safari.page_source = lambda tab: looks.append(tab) or (setattr(MAC, "program", shelves) if len(looks) > 6 else None) or real_source(tab)
+check("a store that takes its time", tell_shannon("The second one") and MAC.page == "https://www.target.com/p/dash-air-fryer/-/A-1", (MAC.page, said(), len(looks)))
+safari.page_source = real_source
+# Safari wants to know something first, and nothing on the page works until it's answered
+def asks(words, *names, page="https://www.homedepot.com/b/Tools"):
+    sheet = Node("AXSheet", "", (560, 370, 270, 140), [Node("AXStaticText", value=words, spot=(580, 390, 240, 30)), *(Node("AXButton", name, (580 + 120 * n, 465, 110, 26)) for n, name in enumerate(names))])
+    MAC.reset(page=page, program=Program(Node("AXWindow", "Drills", (0, 25, 1400, 800), [sheet, Node("AXWebArea", "Drills", (0, 60, 1400, 760), [Node("AXButton", "Menu", (0, 129, 72, 40))])])))
+    MAC.sources = {page: "<html><a href='/x'>Tools</a></html>"}
+
+
+WHERE_ARE_YOU = "\u201chomedepot.com\u201d would like to use your current location."
+for words in ("Don't allow", "Don't allow it", "No, don't allow that", "Deny it", "Say no to that", "Click don't allow", "Press don't allow", "Don't let them"):
+    asks(WHERE_ARE_YOU, "Don\u2019t Allow", "Allow")
+    check(f"{words}", tell_shannon(words) and ("AXPress", "Don\u2019t Allow") in MAC.did and ("AXPress", "Allow") not in MAC.did, (MAC.did, said()))
+for words in ("Allow it", "Click allow", "Press allow"):
+    asks(WHERE_ARE_YOU, "Don\u2019t Allow", "Allow")
+    tell_shannon(words)
+    check(f"{words}: never", ("AXPress", "Allow") not in MAC.did, (MAC.did, said()))
+asks(WHERE_ARE_YOU, "Don\u2019t Allow", "Allow")
+check("she says what's in the way", not tell_shannon("Click the second result") and "would like to use your current location" in said() and "don't allow" in said().lower(), said())
+asks(WHERE_ARE_YOU, "Don\u2019t Allow", "Allow")
+hud.SAID.clear()
+check("Claude can say no for them", hands.press(name="Don't Allow")[1] and ("AXPress", "Don\u2019t Allow") in MAC.did, MAC.did)
+asks(WHERE_ARE_YOU, "Don\u2019t Allow", "Allow")
+check("and never yes", not hands.press(name="Allow")[1] and not any("AXPress" in str(did) for did in MAC.did), MAC.did)
+MAC.reset()
+check("with nothing asking", (tell_shannon("Don't allow that"), not any("AXPress" in str(did) for did in MAC.did))[1], (MAC.did, said()))
+WORDS = "https://en.wikipedia.org/wiki/Putter"
+MAC.reset(page=WORDS)
+MAC.sources = {WORDS: """<html><p>A <a href="/wiki/Golf_club">golf club</a> used on the <a href="/wiki/Green">green</a>.</p></html>"""}
+check("a page with only plain links", tell_shannon("Click the second link") and MAC.page == "https://en.wikipedia.org/wiki/Green", (MAC.page, said()))
+
+THERE = "https://www.google.com/maps/dir/?api=1&destination=chick+fil+a"
+SHOPS = (("Chick-fil-A", "12 Main St, Springfield, IL 62701"), ("Chick-fil-A", "400 Oak Ave, Springfield, IL 62704"), ("Chick-fil-A", "9 River Rd, Decatur, IL 62521"))
+MAC.reset(page=THERE, program=which(*SHOPS))
+check("several of them: the first is clicked", do("url", THERE) and [d for d in MAC.did if d[0] == "click"] == [("click", (280, 369))] and "12 Main St" in said(), (MAC.did, said()))
+check("and she has the rest", onward.SEVERAL.get("asked") == "destination" and [row.split(",")[0] for row in onward.SEVERAL["rows"]] == ["Chick-fil-A 12 Main St", "Chick-fil-A 400 Oak Ave", "Chick-fil-A 9 River Rd"], onward.SEVERAL)
+check("the others", do("aware", ("others", "")) and "400 Oak Ave" in said() and "9 River Rd" in said() and "12 Main St" in said(), said())
+MAC.reset(page=THERE, program=ways("Driving 12 min 6.0 miles via Oak Rd Fastest route, the usual traffic"))
+check("another of them, and she still has the list", do("url", "https://www.google.com/maps/dir/?api=1&destination=Chick-fil-A+400+Oak+Ave%2C+Springfield%2C+IL+62704") and len(onward.SEVERAL.get("rows", ())) == 3 and "About 12 minutes, 6.0 miles, by Oak Rd." in said() and "For another one" not in said(), (onward.SEVERAL, said()))
+for words in ("What are the others?", "How long will it take?"):
+    MAC.did.clear(), SHOWN.clear(), hud.SAID.clear()
+    controls.FRONT.update(mac.front())
+    got = hands.do(words, voice.understand, voice.run_command)
+    check(f"Claude can ask that too: {words}", got[1] and ("Oak Ave" in got[0] or "About 12 minutes" in got[0]), got)
+MAC.reset()
+tell_shannon("Directions to Boston")
+hands.do("Directions to Savannah", voice.understand, voice.run_command)
+check("what Claude just opened is what you go on from", tell_shannon("What about by train?") and "destination=Savannah" in MAC.page and "travelmode=transit" in MAC.page, (MAC.page, said()))
+tell_shannon("Directions to Boston")
+hands.go("https://www.google.com/maps/dir/?api=1&destination=Atlanta")
+check("an address too", tell_shannon("What about by train?") and "destination=Atlanta" in MAC.page and "travelmode=transit" in MAC.page, (MAC.page, said()))
+MAC.reset(page=THERE, program=ways("Driving 12 min 6.0 miles via Oak Rd Fastest route, the usual traffic"))
+check("but not what they've asked for today", not hands.do("What have I asked you today?", voice.understand, voice.run_command)[1])
+onward.SEVERAL.clear()
+MAC.reset(page=THERE + "&waypoints=Buc-ee%27s", program=which(("Buc-ee's", "1 Exit Rd, Richmond, KY 40475"), ("Buc-ee's", "6900 Hwy 99, Brunswick, GA 31525"), box="Destination Buc-ee's", asked="Buc-ee's"))
+check("a stop on the way", do("url", THERE + "&waypoints=Buc-ee%27s") and onward.SEVERAL.get("asked") == "waypoints" and "1 Exit Rd" in said(), (onward.SEVERAL, said()))
+MAC.reset(page=THERE, program=ways("Driving 7 min 3.3 miles via Mill Rd Fastest route, the usual traffic", "Transit 2 hr 45 min 6:16 AM (Wednesday)\u20149:01 AM Walk , then Bus C201"))
+check("only one: nothing's clicked, and she says how long", do("url", THERE) and not [d for d in MAC.did if d[0] == "click"] and "About 7 minutes, 3.3 miles, by Mill Rd." in said() and not onward.SEVERAL, (MAC.did, said()))
+for names, mode, wanted in (
+    (("Transit 6 hr 10 min 6:16 AM\u201412:26 PM Walk , then Bus", "Driving 3 hr 4 min 147 miles via US-31 S Fastest route now due to traffic conditions"), "", "About 3 hours 4 minutes, 147 miles, by US-31 S."),
+    (("Transit 6 hr 10 min 6:16 AM\u201412:26 PM Walk , then Bus", "Driving 3 hr 4 min 147 miles via US-31 S Fastest route now due to traffic conditions"), "&travelmode=transit", "About 6 hours 10 minutes."),
+    (("Walking 1 hr 11 min 3.3 miles via Mill Rd Mostly flat",), "&travelmode=walking", "About 1 hour 11 minutes, 3.3 miles, by Mill Rd."),
+    (("Driving 1 hr 40 min 97.1 miles via US-41 S and I-75 S Fastest route, the usual traffic", "Driving 1 hr 44 min 100 miles via US-41 S, I-75 S and TN-21 S"), "", "About 1 hour 40 minutes, 97.1 miles, by US-41 S and I-75 S."),
+    (("Driving 2 hr 2 min 113 miles via KY-61 N/River Rd and I-64 W",), "", "About 2 hours 2 minutes, 113 miles, by KY-61 N/River Rd and I-64 W."),
+    (("Driving 1 day 3 hr 1,850 miles via I-70 W Fastest route, the usual traffic",), "", "About 1 day 3 hours, 1,850 miles, by I-70 W."),
+    (("Driving 1 min 0.2 mile via Oak Ave Best route, despite the usual traffic",), "", "About 1 minute, 0.2 miles, by Oak Ave.")):
+    MAC.reset(page=THERE + mode, program=ways(*names))
+    check(f"how long it takes: {names[-1][:40]}{mode}", do("aware", ("trip", "")) and wanted in said(), said())
+MAC.reset(page=THERE, program=which(*SHOPS))
+seen = hands.look()[0]
+check("Claude sees that list too", '"Chick-fil-A 400 Oak Ave, Springfield, IL 62704"' in seen, seen[-500:])
+onward.SEVERAL.clear()
+
+# the cheapest flight: the page without that word in it, then its own Cheapest button
+MAC.reset(page="https://www.google.com/travel/flights?q=flights+to+Denver+Friday", program=fares("BestLearn more about ranking", "Cheapestfrom 423 US dollars Learn more about ranking"))
+check("the cheapest flight", do("url", "https://www.google.com/travel/flights?q=cheapest+flights+to+Denver+Friday") and "flights?q=flights+to+Denver+Friday" in str(MAC.did) and "q=cheapest" not in str(MAC.did) and any("Cheapestfrom" in str(did) for did in MAC.did), (MAC.did, said()))
+MAC.reset(page="https://www.google.com/travel/flights?q=flights+to+Denver+Friday", program=fares("Nothing to see"))
+check("the page is there even when that button isn't", do("url", "https://www.google.com/travel/flights?q=cheapest+flights+to+Denver+Friday") and "flights?q=flights+to+Denver+Friday" in str(MAC.did) and "don't see" not in str(said()), (MAC.did, said()))
 
 # "split the screen", "restart Spotify" and the page's own buttons
 MAC.reset(app="Notes", page="")

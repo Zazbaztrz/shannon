@@ -491,7 +491,7 @@ def by_name(text):
     if inside and not controls.CLAUDE_APP.search(controls.FRONT["app"]):
         return "find note", inside["q"]
     name = match and (match["q"] or match["q2"])
-    if name and not re.match(r"(?:an?|new|some|any) ", name, re.I) and not controls.CLAUDE_APP.search(controls.FRONT["app"]) and not full(r"(?:(?:my|the|a|an|new|blank|sticky|apple|voice|release|last|latest|recent|all|cliff ?s?|spark|bank|treasury|t|patch|show|program|love|thank you|sick|doctor'?s|those|these|that|this|his|her|their|your|other) ?)+", name):
+    if name and name.lower() != "up" and not re.match(r"(?:an?|new|some|any) ", name, re.I) and not controls.CLAUDE_APP.search(controls.FRONT["app"]) and not full(r"(?:(?:my|the|a|an|new|blank|sticky|apple|voice|release|last|latest|recent|all|cliff ?s?|spark|bank|treasury|t|patch|show|program|love|thank you|sick|doctor'?s|those|these|that|this|his|her|their|your|other) ?)+", name):
         return "find note", re.sub(r"^(?:my|the) ", "", name, flags=re.I)
     return None
 
@@ -910,10 +910,22 @@ def call(what):
         if not number:
             if name is None and re.match(r"[A-Z]", who):  # a name that isn't in Contacts could be a business
                 import safari
+                import shopping
+                import spots
 
+                if shopping.squeeze(who) in shopping.KNOWN:
+                    tell(f"{who} isn't in your contacts, so I'm finding the nearest one.")
+                    return bool(safari.DOES["url"]("https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": f"{who} near me"}))) and spots.do(("call", "", 1))
                 tell(f"{who} isn't in your contacts, so here's the number to call.")
                 return bool(safari.DOES["url"](f"https://www.google.com/search?q={quote(who + ' phone number')}"))
             return False
+    return dial(name, number, how)
+
+
+def dial(name, number, how="phone"):
+    """Your Mac asks before it calls anyone, so the last press is yours."""
+    number = re.sub(r"[^\d+]", "", number)
+    number = f"+1{number}" if re.fullmatch(r"\d{10}", number) else number
     if subprocess.run(["open", f"{ {'video': 'facetime', 'audio': 'facetime-audio'}.get(how, 'tel') }://{number}"], capture_output=True).returncode:
         tell("I couldn't start a call on this Mac.")
         return False
@@ -1172,7 +1184,9 @@ def about_this_mac(what):
         name = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True).stdout.strip()
         version = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip()
         chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip()
-        return mac.speak(f"This is {name or 'your Mac'}, on macOS {version}{f', with an {chip}' if chip else ''}.")
+        memory = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout.strip()
+        room = f" and {int(memory) / 2**30:.0f} gigabytes of memory" if memory.isdigit() else ""
+        return mac.speak(f"This is {name or 'your Mac'}, on macOS {version}{f', with an {chip}{room}' if chip else ''}.")
     if kind == "ip":
         return mac.speak(ip_address())
     if kind == "busy":

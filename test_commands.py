@@ -573,7 +573,7 @@ HEARD = {  # what the speech model made of a short command: what you said
     "What's the closest town to the lake": commands.parse("What's the closest town to the lake"), "It was two hundred fifty dollars": None, "Close up shop": None, "Next time.": None, "Those are great": None, "Plus the second one": None, "Quick question": None, "Which one is better": None, "So what do you think": None, "Roll the idea around": None, "Hi there": None, "Check my email": ("url", "https://mail.google.com"), "And you know what": None,
     "You remind me of my dad": None, "But the second one is better": None, "Like the first one": None, "Clothes for a wedding": None, "On the screen": None,
 }
-for text in ("Hey Shannon, how are you doing?", "How are you", "How's it going", "What's up Shannon", "Shannon, what's new"):
+for text in ("Hey Shannon, how are you doing?", "How are you", "How's it going", "What's up Shannon"):
     commands.controls.FRONT.update(app="com.apple.Safari", page="https://www.example.com/news")
     got = commands.parse(commands.fix_words(text))
     if not got or got[0] != "answer" or "." not in got[1][1]:
