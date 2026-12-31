@@ -210,9 +210,9 @@ import price_watch  # noqa: E402
 import safari  # noqa: E402
 
 told, prices = [], iter(["", "", "IonQ is at 34.06, up 6.3%."])
-kept = safari.open_in_same_tab, safari.tell, safari.subprocess.run, tells.then, price_watch.off_a_tab, safari.mac.speak, tells.time.sleep
+kept = safari.open_in_same_tab, safari.tell, safari.scripts.command, tells.then, price_watch.off_a_tab, safari.mac.speak, tells.time.sleep
 safari.open_in_same_tab, safari.tell, tells.then, tells.time.sleep = lambda page: True, lambda *words, **more: None, lambda page, seconds=9: told.append(("then", page)), lambda seconds: None
-safari.subprocess = types.SimpleNamespace(run=lambda *what, **more: types.SimpleNamespace(returncode=0))
+safari.scripts.command = lambda *what, **more: types.SimpleNamespace(returncode=0)
 safari.mac.speak = lambda words: told.append(("out loud", words)) or True
 try:
     safari.open_page(PAGE)
@@ -231,10 +231,7 @@ try:
     safari.open_page(chart)
     check("it's open: she says it and leaves the tabs alone", told == [("out loud", "IonQ is at 34.10, up 6.4%.")], told)
 finally:
-    import subprocess  # noqa: E402
-
-    safari.subprocess = subprocess
-    safari.open_in_same_tab, safari.tell, _, tells.then, price_watch.off_a_tab, safari.mac.speak, tells.time.sleep = kept
+    safari.open_in_same_tab, safari.tell, safari.scripts.command, tells.then, price_watch.off_a_tab, safari.mac.speak, tells.time.sleep = kept
 
 print(f"{checked} checks on saying what a page says, {wrong} wrong")
 sys.exit(bool(wrong))

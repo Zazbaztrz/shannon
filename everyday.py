@@ -16,6 +16,7 @@ from urllib.parse import quote, quote_plus, urlencode
 
 import controls
 import right_now
+import scripts
 from controls import full
 from hud import tell
 
@@ -926,7 +927,7 @@ def dial(name, number, how="phone"):
     """Your Mac asks before it calls anyone, so the last press is yours."""
     number = re.sub(r"[^\d+]", "", number)
     number = f"+1{number}" if re.fullmatch(r"\d{10}", number) else number
-    if subprocess.run(["open", f"{ {'video': 'facetime', 'audio': 'facetime-audio'}.get(how, 'tel') }://{number}"], capture_output=True).returncode:
+    if scripts.command(["open", f"{ {'video': 'facetime', 'audio': 'facetime-audio'}.get(how, 'tel') }://{number}"], capture_output=True).returncode:
         tell("I couldn't start a call on this Mac.")
         return False
     tell(f"Press Call to {'FaceTime' if how != 'phone' else 'call'} {name}.", 8)
@@ -939,7 +940,7 @@ def new_file(name):
     tell(f"A new one in {name.replace('Microsoft ', '')}")
     if mac.script(f'tell application "{name}"\nactivate\nmake new document\nend tell')[0]:
         return True
-    if subprocess.run(["open", "-a", name], capture_output=True).returncode:
+    if scripts.command(["open", "-a", name], capture_output=True).returncode:
         tell(f"I couldn't find {name} on this Mac.")
         return False
     if mac.bring_up(name) is False:
@@ -1005,7 +1006,7 @@ def last_used(paths):
     """[(when you last opened it, the file)], the latest first."""
     if not paths:
         return []
-    said = subprocess.run(["mdls", "-raw", "-name", "kMDItemLastUsedDate", *map(str, paths)], capture_output=True, text=True).stdout.split("\0")
+    said = scripts.command(["mdls", "-raw", "-name", "kMDItemLastUsedDate", *map(str, paths)], capture_output=True, text=True).stdout.split("\0")
     found = []
     for path, when in zip(paths, said + [""] * len(paths)):
         try:
@@ -1037,7 +1038,7 @@ def recent(what):
 
     kind, day = what
     ends = endings(kind)
-    done = subprocess.run(["mdfind", "-onlyin", str(HOME), "kMDItemLastUsedDate >= $time.now(-1209600) || kMDItemContentModificationDate >= $time.now(-1209600)"], capture_output=True, text=True)
+    done = scripts.command(["mdfind", "-onlyin", str(HOME), "kMDItemLastUsedDate >= $time.now(-1209600) || kMDItemContentModificationDate >= $time.now(-1209600)"], capture_output=True, text=True)
     paths = [Path(line) for line in done.stdout.splitlines() if line.lower().endswith(ends) and not mac.SKIP_FOLDERS.search(line) and "/shannon/" not in line]
     paths = sorted((path for path in paths if path.exists()), key=lambda path: -path.stat().st_mtime)[:150]
     used, now = last_used(paths), datetime.now()
@@ -1059,7 +1060,7 @@ def open_in(name):
         tell("There's no page in front to open.")
         return False
     tell(f"Opening it in {name}")
-    return subprocess.run(["open", "-a", name, address], capture_output=True).returncode == 0
+    return scripts.command(["open", "-a", name, address], capture_output=True).returncode == 0
 
 
 WINDOWS = """
@@ -1090,7 +1091,7 @@ def two_windows(pages):
 
 def ip_address():
     for card in ("en0", "en1", "en2", "en5"):
-        found = subprocess.run(["ipconfig", "getifaddr", card], capture_output=True, text=True).stdout.strip()
+        found = scripts.command(["ipconfig", "getifaddr", card], capture_output=True, text=True).stdout.strip()
         if found:
             return f"Your address on this network is {found}."
     return "This Mac isn't on a network right now."
@@ -1098,7 +1099,7 @@ def ip_address():
 
 def busy(memory=False):
     """What's using the processor or the memory the most."""
-    said = subprocess.run(["ps", "-Aceo", "rss=,comm=" if memory else "pcpu=,comm="], capture_output=True, text=True).stdout
+    said = scripts.command(["ps", "-Aceo", "rss=,comm=" if memory else "pcpu=,comm="], capture_output=True, text=True).stdout
     total = {}
     for line in said.splitlines():
         amount, _, name = line.strip().partition(" ")
@@ -1169,22 +1170,22 @@ def about_this_mac(what):
         said = mac.run("output volume of (get volume settings) & \"|\" & output muted of (get volume settings)")[1].split("|")
         return mac.speak("You're on mute." if said[-1].strip() == "true" else f"Your volume is at {said[0].strip() or 'an unknown'} percent.")
     if kind == "dark":
-        done = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True)
+        done = scripts.command(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True)
         return mac.speak("You're in dark mode." if "Dark" in done.stdout else "You're in light mode.")
     if kind == "low power":
-        on = re.search(r"lowpowermode\s+1", subprocess.run(["pmset", "-g"], capture_output=True, text=True).stdout or "")
+        on = re.search(r"lowpowermode\s+1", scripts.command(["pmset", "-g"], capture_output=True, text=True).stdout or "")
         return mac.speak("Yes, Low Power Mode is on, so everything runs slower. It's in System Settings, under Battery." if on else "No, Low Power Mode is off.")
     if kind == "heat":
         return mac.speak(how_warm())
     if kind == "uptime":
-        started = re.search(r"sec = (\d+)", subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True).stdout)
+        started = re.search(r"sec = (\d+)", scripts.command(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True).stdout)
         since = datetime.fromtimestamp(int(started[1])) if started else None
         return mac.speak(f"It's been on for {right_now.wait(datetime.now(), since)}, since {since:%A}." if since else "I can't tell how long it's been on.")
     if kind == "about":
-        name = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True).stdout.strip()
-        version = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip()
-        chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip()
-        memory = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout.strip()
+        name = scripts.command(["scutil", "--get", "ComputerName"], capture_output=True, text=True).stdout.strip()
+        version = scripts.command(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip()
+        chip = scripts.command(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip()
+        memory = scripts.command(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout.strip()
         room = f" and {int(memory) / 2**30:.0f} gigabytes of memory" if memory.isdigit() else ""
         return mac.speak(f"This is {name or 'your Mac'}, on macOS {version}{f', with an {chip}{room}' if chip else ''}.")
     if kind == "ip":

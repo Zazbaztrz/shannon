@@ -25,6 +25,8 @@ TURN = KEPT.get("TURN") or threading.Lock()  # one at a time
 LONGEST = 110  # seconds to wait for an app that doesn't answer. The first time, your Mac may be asking you whether it's allowed
 SOON = 6  # and for something that has answered before
 TOOK = KEPT.get("TOOK", {})  # {a script: the longest it has taken to answer}
+AT_ONCE = 8  # seconds for "open", which only has to pass it on
+GRACE = 1  # and a little longer for it to let go
 SETTINGS = HERE / "my_speed.json"
 NOT_ALLOWED = re.compile(r"\(-(?:1743|25211|1719|10004)\)|not allowed|not authori[sz]ed")  # nothing happened, so it can be asked again. osascript may still be allowed
 
@@ -38,6 +40,32 @@ def answered(code, start):
     if len(TOOK) > 300:
         TOOK.clear()
     TOOK[code] = max(TOOK.get(code, 0), time.time() - start)
+
+
+def command(parts, seconds=0, **more):
+    """A Mac command, with a limit on how long it can hold Shannon up. Too long counts as not working, except for "open": your Mac has the request by then, and may be asking you for permission first."""
+    opens, given = parts[0] == "open", []
+    limit = seconds or (AT_ONCE if opens else 20)
+
+    def ask():
+        try:
+            given.append(subprocess.run(parts, timeout=limit, **more))
+        except Exception as reason:
+            given.append(reason)
+
+    asking = threading.Thread(target=ask, daemon=True)
+    asking.start()
+    asking.join(limit + GRACE)  # one that's waiting for your answer can't always be stopped, so she goes on without it
+    if given and not isinstance(given[0], Exception):
+        return given[0]
+    if given and not isinstance(given[0], subprocess.TimeoutExpired):
+        raise given[0]
+    if opens:
+        import hud
+
+        hud.tell("Your Mac is taking its time opening that. If it's asking you for permission, that answer is yours.", 8)
+    nothing = "" if more.get("text") else b""
+    return subprocess.CompletedProcess(parts, 0 if opens else 124, nothing, nothing)
 
 
 def slowly(code, *words):

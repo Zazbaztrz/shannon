@@ -7,13 +7,13 @@ It presses Spotify's own buttons, the way VoiceOver does, so you can stay in the
 parse(text) -> ("spotify", (what to do, the words, True to bring Spotify up)), or None. do(what) does it on the Mac.
 """
 import re
-import subprocess
 import threading
 import time
 from collections import namedtuple
 from urllib.parse import quote, unquote, urlparse
 
 import controls
+import scripts
 
 SITE = "https://open.spotify.com"
 LIKED_PAGE = SITE + "/collection/tracks"
@@ -446,7 +446,7 @@ def is_open(seconds=0):
 
 def go(link, show=False):
     """Opens one of Spotify's own links in the app: spotify:collection:tracks, spotify:search:drake."""
-    return subprocess.run(["open", *([] if show else ["-g"]), link], capture_output=True).returncode == 0
+    return scripts.command(["open", *([] if show else ["-g"]), link], capture_output=True).returncode == 0
 
 
 def get_ready(show=False):
@@ -458,7 +458,7 @@ def get_ready(show=False):
         return True
     if is_open():
         return True
-    subprocess.run(["open", *([] if show else ["-g"]), "-a", "Spotify"], capture_output=True)
+    scripts.command(["open", *([] if show else ["-g"]), "-a", "Spotify"], capture_output=True)
     until = time.time() + 25
     while time.time() < until:
         time.sleep(0.5)

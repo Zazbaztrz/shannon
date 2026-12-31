@@ -156,6 +156,8 @@ Say only the part that's different. It works for about two minutes after Shannon
 - With a list of results up, just say which: "the second one", "go to the first one", "the one from Golf Digest", "the Rick Shiels one". After that, "the next one" or "go back to the first one"
 - "Click the first video", "click on Alex Warren Ordinary", "open the first link in a new tab"
 - "Go back to the YouTube tab", "next tab", "go two tabs over", "the tab on the far right", "reopen that tab", "duplicate this tab"
+- "What tabs do I have open?" reads you their names and shows them as a numbered list. Then "four", "the LinkedIn one", "close 3 and 5", "close all but the last one" or "what's number three?". "Open up my tabs" only shows them, and "how many tabs do I have open?" is just the number
+- "Which tab is that sound coming from?", then "go to it", "mute it" or "close it". "Mute that tab" and "mute all the other tabs" leave the Mac's own sound on
 - "Close this tab", "close the two YouTube tabs", "close the first two tabs", "close the tabs to the right", "close all the tabs but YouTube", "close my practice test", "close the chart", "close all the shopping tabs" (or news, video, stock, music or social media tabs)
 - "Find the tab with the practice test", "which tab has my email", "where's my IonQ tab"
 - "Go back to my practice test", "open that article about Nvidia I was reading": if you have it open, that's where you go. If you don't, it's a question for Claude
@@ -198,12 +200,12 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Add a comma", "type today's date", "type my email address" (from your own card in Contacts), "make a bulleted list", "make this a heading", "make it all caps"
 
 ## Apps, windows and files
-- "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop"
+- "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop". Then "put it back how it was"
 - "Make this full screen", "minimize it", "bring it back", "hide everything", "bring everything back", "show my desktop", "switch apps", "quit Spotify", "quit this app"
-- "Split the screen" takes the app you were in before. "Center this window", "put YouTube on the left and TradingView on the right", "put this tab in its own window", "hide everything else", "restart Spotify"
+- "Split the screen" takes the app you were in before. "Center this window", "put YouTube on the left and TradingView on the right", "put this tab in its own window", "hide everything else", "hide everything except Safari", "restart Spotify"
 - "Lock my screen", "put my computer to sleep", "dark mode", "do not disturb", "turn the brightness down", "set the brightness to 50 percent"
 - "Keep my Mac awake", "don't let my computer sleep for 3 hours", "keep it awake until 8 AM", then "let it sleep". The lid has to stay open
-- "Take a screenshot", "screenshot this and copy it", "copy my last screenshot", "open my last screenshot", "make a folder called Taxes"
+- "Take a screenshot", "take a screenshot of this window", "screenshot this and copy it", "copy my last screenshot", "open my last screenshot", "make a folder called Taxes"
 - "Find the file called Series 65", "where's my resume?", then "open it". "Pull up the pitch deck slides", "open the Q3 earnings PDF"
 - "Switch to my AirPods", "change my wallpaper", "start the screen saver", "open my camera"
 - "Open the spreadsheet I was working on yesterday", "pull up the PDF from this morning", "open my recent files", "open this in Chrome"
@@ -255,7 +257,7 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 - "Call mom", "FaceTime Katie". You press Call
 
 ## Quick answers
-- "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?"
+- "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?", "how long until it's fully charged?"
 - Futures: "how much is 20 points on MNQ?", "what's a tick worth on ES?", "what's my risk on 3 MNQ with a 15 point stop?", "how many can I trade risking 200 dollars with a 20 point stop?" (say which contract), "if I buy 2 MNQ at 21,500 and sell at 21,550". It's only the arithmetic, and nothing gets traded
 - Pay: "if I make 22 dollars an hour, how much is that a year?", "what's 60,000 a year hourly?"
 - Money: "percent change from 187 to 203", "85 basis points on 2 million", "10,000 at 7 percent for 30 years", "500 a month at 7 percent for 30 years", "how long to double at 8 percent?", "the payment on a 300,000 dollar loan at 6.5 percent for 30 years", "tax equivalent yield of 4 percent in the 24 percent bracket"

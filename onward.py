@@ -22,6 +22,7 @@ import following
 import names
 import shopping
 import stocks
+import tabs
 from links import in_short
 
 KEPT = globals()  # this survives when Shannon picks up new versions of its files
@@ -209,7 +210,7 @@ def back_as_it_was(said, old, before):
 
     steps = old[1] if old[0] == "steps" else [old]
     last = steps[-1]
-    if full(BACK, said):
+    if full(BACK, said) or last[0] in ("window", "side by side") and full(rf"{SO}undo (?:that|it|this){AFTER}", said):
         if last[0] == "volume" and last[1][0] == "by":
             return ("volume", ("by", -sum(step[1][1] for step in steps if step[0] == "volume" and step[1][0] == "by"))), ""
         undo = commands.taken_back(last) if last[0] not in ("app", "note", "text", "call", "event") else None
@@ -624,5 +625,5 @@ def on(text, by_name=False):
         WORKING.clear()
 
 
-PARTS = (somewhere_else, on_youtube, of_a_kind, more_times, a_lot_more, back_as_it_was, one_of_several, on_the_road, finer, only_those, on_a_day, the_list, one_more, a_part_of_it, a_new_one, small_ones)
+PARTS = (tabs.after, somewhere_else, on_youtube, of_a_kind, more_times, a_lot_more, back_as_it_was, one_of_several, on_the_road, finer, only_those, on_a_day, the_list, one_more, a_part_of_it, a_new_one, small_ones)
 TO_ONE_OF_THEM = re.compile(rf"{SO}(?:(?:get|give|show) me )?(?:directions|take me|navigate|how do i get|drive|route)\b.* to (?:the )?(?:first|second|third|fourth|fifth|last|top|bottom|other|closest|nearest|next) (?:one|place|result|spot|option)\b.*|{SO}(?:take me|get me|navigate|go) to (?:the )?(?:first|second|third|fourth|fifth|last|top|bottom|other|closest|nearest) (?:place|spot|one)(?: on (?:the|this) (?:list|map))?", re.I)  # Claude can see which one that is

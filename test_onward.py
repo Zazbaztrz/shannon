@@ -66,6 +66,8 @@ GOES_ON = {
         "What about Best Buy": "bestbuy.com", "Search that on YouTube": "search_query=the+best+putters", "Any videos": "the+best+putters", "Are there any videos of it": "the+best+putters", "Look on Reddit": "reddit", "How about on Walmart": "walmart.com", "Pull it up on Amazon": "amazon.com/s?k=the+best+putters"},
     "Search Amazon for running shoes": {"Only the Nikes": "running+shoes+Nike", "Just Nike": "running+shoes+Nike", "Try eBay": "_nkw=running+shoes", "What about Target": "target.com", "In size 11": "size+11"},
     "Turn it down": {"Do that three more times": "3", "Three more times": "3", "Twice more": "2", "Do it two more times": "2", "Put it back": "('by', 15)", "Put it back how it was": "('by', 15)", "Back up": "('by', 15)", "Go back to how it was": "('by', 15)"},
+    **{first: {then: "('window', ('back', None))" for then in ("Put it back", "Put it back how it was", "Undo that", "Never mind, put it back the way it was", "Go back to how it was", "Move it back", "Put it back where it was")} for first in ("Move this window to the left", "Make this window smaller", "Put Safari on the left and Notes on the right", "Maximize this window")},
+    "Minimize this window": {"Put it back": "bring back", "Undo that": "bring back"},
     "Next tab": {"Do it five more times": "5", "Twice more": "2", "Two more": "2", "Again": "'next'"},
     "Scroll down": {"Back up": "('up'", "Back up a little": "('up', 0.4)", "Go back up": "('up'", "Do it three more times": "3", "Twice more": "2"},
     "Skip this song": {"Two more": "2", "Go back": "previous", "Go back one": "previous", "The last one": "previous"},

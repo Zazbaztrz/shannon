@@ -89,7 +89,7 @@ def how_fast():
 
 
 def ask(*command):
-    done = subprocess.run(command, capture_output=True, text=True)
+    done = scripts.command(command, capture_output=True, text=True)
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
@@ -100,8 +100,8 @@ def clips(phrases=SAMPLES):
     with tempfile.TemporaryDirectory() as folder:
         for number, words in enumerate(phrases):
             spoken, sound = f"{folder}/{number}.aiff", f"{folder}/{number}.wav"
-            subprocess.run(["say", "-o", spoken, words], check=True, capture_output=True)
-            subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", spoken, sound], check=True, capture_output=True)
+            scripts.command(["say", "-o", spoken, words], seconds=60, check=True, capture_output=True)
+            scripts.command(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", spoken, sound], seconds=60, check=True, capture_output=True)
             with wave.open(sound) as file:
                 yield words, np.frombuffer(file.readframes(file.getnframes()), dtype="<i2").astype("float32") / 32768
 
@@ -150,7 +150,7 @@ def awake():
 
 def low_power():
     """Low Power Mode makes everything on a Mac slower, and hearing you is no exception."""
-    if re.search(r"lowpowermode\s+1", subprocess.run(["pmset", "-g"], capture_output=True, text=True).stdout or ""):
+    if re.search(r"lowpowermode\s+1", scripts.command(["pmset", "-g"], capture_output=True, text=True).stdout or ""):
         return None, "it's on, so your Mac takes longer to hear you. To have it only when you need it: System Settings > Battery > Low Power Mode > Only on Battery"
     return True, "off"
 

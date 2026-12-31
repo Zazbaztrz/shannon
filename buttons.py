@@ -6,11 +6,11 @@ and checkout pages, Terminal and password managers. Those are yours to press.
 """
 
 import re
-import subprocess
 import time
 from collections import namedtuple
 
 import links
+import scripts
 
 Thing = namedtuple("Thing", "role name spot element")  # spot is (left, top, width, height) on the screen
 Item = namedtuple("Item", "menu name element")
@@ -130,7 +130,7 @@ def version():
     """(27, 2) on macOS 27.2.1."""
     if "version" not in MACOS:
         try:
-            said = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout
+            said = scripts.command(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout
         except OSError:
             said = ""
         MACOS["version"] = tuple(int(number) for number in re.findall(r"\d+", str(said or ""))[:2])
@@ -171,7 +171,7 @@ def how_to_allow(why):
 def ask_for_it():
     """Makes the Mac ask you. From macOS 27.3 on it doesn't, so this opens the page where you add it."""
     if version() >= (27, 3):
-        return subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"], capture_output=True).returncode == 0
+        return scripts.command(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"], capture_output=True).returncode == 0
     from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
 
     AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
@@ -586,8 +586,8 @@ def says(app, most=12_000):
 # ---------------------------------------------------------------- menus
 
 
-def menus(app, deep=False):
-    """Every command in the menu bar you could choose right now, except the Apple menu's."""
+def menus(app, deep=False, only=""):
+    """Every command in the menu bar you could choose right now, except the Apple menu's. only: just that menu."""
     for _ in range(2):  # a busy app doesn't answer the first time
         bar, = ask(app, "AXMenuBar")
         heads = (ask(bar, "AXChildren")[0] or [])[1:] if bar else []
@@ -609,7 +609,9 @@ def menus(app, deep=False):
                     found.append(Item(menu, words(title), piece))
 
     for head in heads:
-        read(words(ask(head, "AXTitle")[0]), head, 0)
+        name = words(ask(head, "AXTitle")[0])
+        if not only or name == only:
+            read(name, head, 0)
     return found
 
 

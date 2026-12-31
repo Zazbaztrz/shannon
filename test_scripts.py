@@ -196,6 +196,43 @@ scripts.HELPER.kill()
 scripts.HELPER.wait()
 check("killed from outside, and it starts again", scripts.quickly("return 7") == (True, "7", ""))
 scripts.HELPER.kill()
+# nothing on the Mac may hold her up for good
+import re
+import subprocess
+
+import hud
+
+start, really = time.time(), subprocess.run
+slow = scripts.command([sys.executable, "-c", "import time; time.sleep(30)"], seconds=0.4, capture_output=True, text=True)
+check("a command that never ends is let go", time.time() - start < 5 and slow.returncode == 124 and slow.stdout == "", (time.time() - start, slow))
+quick = scripts.command([sys.executable, "-c", "print('hello')"], capture_output=True, text=True)
+check("one that works is the same as ever", quick.returncode == 0 and quick.stdout.strip() == "hello", quick)
+told = []
+hud.tell, telling = lambda words, seconds=None: told.append(words), hud.tell
+
+
+def stuck(command, timeout=None, **more):
+    """A Mac that's waiting for you to answer something: it can't even be stopped."""
+    time.sleep(3)
+    return subprocess.CompletedProcess(command, 0, "", "")
+
+
+subprocess.run, scripts.AT_ONCE, scripts.GRACE, start = stuck, 0.2, 0.2, time.time()
+opened = scripts.command(["open", "/somewhere"], capture_output=True)
+check("open has passed it on by then, and it says what may be going on", time.time() - start < 2 and opened.returncode == 0 and "asking" in " ".join(told), (time.time() - start, opened, told))
+subprocess.run = lambda command, **more: (_ for _ in ()).throw(FileNotFoundError(command[0]))
+try:
+    scripts.command(["no such thing"])
+    check("a command that isn't there says so", False)
+except FileNotFoundError:
+    check("a command that isn't there says so", True)
+subprocess.run, hud.tell = really, telling
+WHERE = Path(scripts.__file__).resolve().parent
+for file in sorted(WHERE.glob("*.py")):
+    if file.name.startswith(("test_", "gen_", "commands_old", "voice_old", "voice_v2", "shannon_update")) or file.name == "scripts.py":
+        continue
+    without = [line.strip()[:90] for line in file.read_text(encoding="utf-8").splitlines() if re.search(r"subprocess\.(?:run|call|check_output)\(", line) and "timeout=" not in line]
+    check(f"{file.name} never waits without a limit", not without, without[:2])
 for code in (scripts.TRICKY, "\non run argv\n    return 1\nend run\n"):
     made = scripts.as_function(code)
     check("a function that can be called again", made.startswith("on shannon(argv)") and made.endswith("end shannon") and " run" not in made, made)

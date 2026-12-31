@@ -118,7 +118,7 @@ def did(text, action):
 
     text = commands.BY_NAME.sub("", text)
     whole = MADE.get(text)
-    if not whole and (MORE.fullmatch(text.strip(" ,.?!")) or INSTEAD.fullmatch(text.strip(" ,.?!"))):  # charts, trips and shopping have their own way, so there's no whole sentence to build on
+    if not whole and action[0] not in ("window", "side by side") and (MORE.fullmatch(text.strip(" ,.?!")) or INSTEAD.fullmatch(text.strip(" ,.?!"))):  # charts, trips and shopping have their own way, so there's no whole sentence to build on
         forget()
         if action[0] == "url" and "/travel/" in action[1]:  # the address is enough for "two nights"
             BEFORE.update(time=time.time(), text="", action=action)
@@ -167,8 +167,8 @@ def same_half(old, new, part):
 
 def alike(old, new, sort):
     """True when the new one does the same sort of thing as the old one, about something else."""
-    if new and old == new == ("app", "Weather") and sort == "day":
-        return True  # it's all in there
+    if new and sort == "day" and (old == new == ("app", "Weather") or old[0] == new[0] == "answer"):
+        return True  # it's all in there, or Friday is tomorrow
     if new and sort in ("unit", "report"):
         return new[0] == old[0] and (new != old or str(new[1]).startswith(right_now.CALENDAR))  # "when's the Fed meeting?", then "what about CPI?": the same page, and another answer off it
     if new and sort == "media":  # "what about videos?", after pictures

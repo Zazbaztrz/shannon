@@ -5,7 +5,6 @@ Shift+B and Shift+S place orders. Clicking a link opens its address, the same as
 """
 
 import re
-import subprocess
 import time
 from difflib import SequenceMatcher
 from urllib.parse import parse_qs
@@ -21,6 +20,7 @@ import price_watch
 import scripts
 import spots
 import spotify
+import tabs as tab_list
 import tells
 from hud import tell
 
@@ -97,7 +97,7 @@ def close_these(tabs, quiet=False):
     elif quiet:
         pass
     elif done == 1 and len(tabs) == 1:
-        tell(f"Closed {(tabs[0]['title'] or without_www(tabs[0]['address']) or 'a blank tab')[:60]}")
+        tell(f"Closed {tab_list.called(tabs[0]['address'], tabs[0]['title'])[0]}")
     elif done:
         tell(f"Closed {done} tabs.")
     return done > 0
@@ -146,6 +146,22 @@ def close_some(how, what):
     elif how in ("right", "left"):
         side = row[spot + 1 :] if how == "right" else row[:spot][::-1]
         found = side[:1] if what else side
+    elif how == "playing":  # the one with sound
+        found = [one[0] for one in tab_list.with_sound(tabs) or [] if not one[1]]
+        if len(found) > 1 and not what:
+            tell(f"{len(found)} of them are playing: {tab_list.in_a_row([tab_list.name_of(tab) for tab in found])}. Say which one to close.")
+            return False
+        if not found:
+            tell("None of your tabs is making a sound.")
+            return False
+    elif how == "listed":  # by the numbers on the list she showed you
+        if max(what) > len(tab_list.LISTED["tabs"]):
+            tell(f"There are only {len(tab_list.LISTED['tabs'])} on the list, so I left them.")
+            return False
+        found = [tab for tab in tab_list.still_there(what, tabs) if tab]
+        if not found:
+            tell("That's closed already.")
+            return False
     elif how == "kind":
         found = [tab for tab in tabs if is_a(tab, what)]
         if not found:
@@ -551,7 +567,7 @@ def click_each(how_many, kind=""):
         tell("I couldn't find those on this page.")
         return False
     tell(f"Opening {len(chosen)} tab{'s' if len(chosen) > 1 else ''}: " + "; ".join(link.title[:40] for link in chosen))
-    done = [subprocess.run(["open", "-a", "Safari", link.address], capture_output=True).returncode == 0 for link in chosen]
+    done = [scripts.command(["open", "-a", "Safari", link.address], capture_output=True).returncode == 0 for link in chosen]
     VISITED.extend(link.address for link in chosen)
     return all(done)
 
@@ -632,7 +648,7 @@ def open_if_there(words, elsewhere=False):
     found = next((tab for tab in sorted(tabs, key=lambda one: one["current"]) if has_words(tab, words)), None)
     if not found or not go_to(found):
         return False
-    tell(f"Switched to {found['title'] or found['address']}")
+    tell(f"Switched to {tab_list.called(found['address'], found['title'])[0]}")
     VISITED.append(found["address"])
     return True
 
@@ -644,15 +660,22 @@ def switch_tab(how, looks, page):
     tabs = read_tabs()
     if tabs is None:
         return open_page(page, new_tab=True) if page else False
-    names = [t["title"] or without_www(t["address"]) or "a blank tab" for t in tabs]
-    if how == "list":
-        for number, (tab, name) in enumerate(zip(tabs, names), 1):
-            print(f"{'>' if tab['current'] else ' '} {number}. {name[:70]}")
-        spoken = [re.sub(r"[^\w\s&'.-]", " ", name)[:40] for name in names[:8]]
-        return mac.speak(f"You have {len(tabs)} tab{'' if len(tabs) == 1 else 's'} open. " + ". ".join(spoken))
-    tab = pick_tab(how, looks, tabs, VISITED)
+    if how in ("list", "count", "which", "where", "what"):
+        return tab_list.show(how, tabs, looks) if tabs else tell("I don't see any tabs open.") or False
+    if how in ("which plays", "to sound", "mute", "unmute"):
+        return tab_list.sound(how, looks, page, tabs)
+    if how == "listed":
+        if looks[0] > len(tab_list.LISTED["tabs"]):
+            tell(f"There are only {len(tab_list.LISTED['tabs'])} on the list.")
+            return False
+        tab = tab_list.still_there(looks, tabs)[0]
+        if not tab:
+            tell("That one's closed now.")
+            return False
+    else:
+        tab = pick_tab(how, looks, tabs, VISITED)
     if tab and go_to(tab):
-        tell(f"Switched to {tab['title'] or tab['address']}")
+        tell(f"Switched to {tab_list.called(tab['address'], tab['title'])[0]}")
         VISITED.append(tab["address"])
         return True
     if page:
@@ -662,7 +685,7 @@ def switch_tab(how, looks, page):
 
         if screen.in_safari() and screen.press((looks[0], "tab"), quiet=True):
             return True
-    tell("I couldn't find that tab. You have: " + ", ".join(name[:30] for name in names[:8]))
+    tell("I couldn't find that tab. You have: " + ", ".join(tab_list.called(tab["address"], tab["title"])[0][:40] for tab in tabs[:8]))
     return False
 
 
@@ -714,7 +737,7 @@ def open_page(page, new_tab=False):
         tell("Which chart? Hold the key and just say the name, like Nvidia or MCL.")
     page, button = outings.fares(page)
     before = looking_at() if button else ("", "")
-    opened = bool(page) and not new_tab and open_in_same_tab(page) or subprocess.run(["open", "-a", "Safari"] + ([page] if page else []), capture_output=True).returncode == 0
+    opened = bool(page) and not new_tab and open_in_same_tab(page) or scripts.command(["open", "-a", "Safari"] + ([page] if page else []), capture_output=True).returncode == 0
     if opened and button:  # "the cheapest flight to Denver"
         import screen
 

@@ -26,6 +26,7 @@ SINCE = KEPT.get("SINCE", time.time())  # when she started
 AT_ONCE = 8
 
 NEW = [  # what's new, newest first. test_aware.py tries every example
+    "Your tabs: \u201cwhat tabs do I have open?\u201d gives you a numbered list, then \u201cthe LinkedIn one\u201d or \u201cclose 3 and 5\u201d. And \u201cwhich tab is that sound coming from?\u201d, then \u201cmute it\u201d",
     "Ask, and I'll open it and tell you: \u201chow's the market doing?\u201d, \u201chow's my LinkedIn post doing?\u201d, \u201cwhat are the biggest gainers today?\u201d",
     "The numbers that move the market: \u201cany red folder news tomorrow?\u201d, \u201cwhen's CPI?\u201d, \u201cwhat did jobless claims come in at?\u201d",
     "The sites you live in: \u201cwho viewed my LinkedIn profile?\u201d, \u201cgo to my GitHub repos\u201d, \u201cshow me next week on Forex Factory\u201d, \u201cfind finance internships near Boston\u201d",
@@ -102,7 +103,7 @@ ANSWERED = [(re.compile(f"{OPENS}(?:{said})", re.I), action) for said, action in
     (rf"how (?:fast|quick|slow|responsive|speedy) (?:are|have|were) you(?: been)?{SO_FAR}|why are you (?:being |so |running |getting |this |taking )*(?:slow|slower|long|lagging|laggy){SO_FAR}|are you (?:getting |running |being )+(?:faster|slower|quicker|slow|laggy){SO_FAR}|"
      rf"how long (?:(?:do|did) you take|(?:does|did) it take you|do you need)(?: to (?:answer|respond|reply|hear me|do (?:something|things|stuff|it|that)|react))?{SO_FAR}|what(?:'s| is) taking you so long", ("speed", None)),
 )]
-IS_OPEN = re.compile(OPENS + r"(?:is (?P<a>[\w' .+&-]{2,30}?)(?: (?:already|still|currently))? (?:open|running|up|launched)|do i have (?P<b>[\w' .+&-]{2,30}?)(?: (?:already|still))? (?:open|running|up))(?: (?:right now|now|already|still|on my (?:mac|computer|laptop)|in a tab|somewhere))*", re.I)
+IS_OPEN = re.compile(OPENS + r"(?:is (?!there\b)(?P<a>[\w' .+&-]{2,30}?)(?: (?:already|still|currently))? (?:open|running|up|launched)|(?:do i have|have i got|is there) (?:(?:any|a|an) )?(?:tabs? (?:of|for|on) )?(?P<b>[\w' .+&-]{2,30}?)(?: tabs?)?(?: (?:already|still))? (?:open|running|up))(?: (?:right now|now|already|still|on my (?:mac|computer|laptop)|in a tab|somewhere))*", re.I)
 
 
 ROUNDABOUT = re.compile(rf"{OPENS}(?:(?:can|could|would) you )?(?:tell me|do you know|show me|let me know|i(?:'d like| want| need|'m trying) to (?:know|see|figure out)|i wanna know|i(?:'m| was| am)? wonder(?:ing)?|remind me)[\s,]+"
@@ -198,24 +199,36 @@ def just_before(text):
 
 
 GOOGLE = {"mail": "Gmail", "calendar": "Google Calendar", "drive": "Google Drive", "news": "Google News", "maps": "Google Maps", "translate": "Google Translate", "photos": "Google Photos", "keep": "Google Keep", "meet": "Google Meet", "scholar": "Google Scholar"}
+TWO_OF_THEM = {"music.youtube": "YouTube Music", "tv.youtube": "YouTube TV", "music.apple": "Apple Music", "tv.apple": "Apple TV", "music.amazon": "Amazon Music", "studio.youtube": "YouTube Studio"}
 WRITTEN = {"youtube": "YouTube", "cnbc": "CNBC", "tradingview": "TradingView", "linkedin": "LinkedIn", "github": "GitHub", "ebay": "eBay", "tiktok": "TikTok", "espn": "ESPN", "gmail": "Gmail", "bestbuy": "Best Buy", "homedepot": "Home Depot", "wsj": "the Wall Street Journal",
     "nytimes": "the New York Times", "marketwatch": "MarketWatch", "stockanalysis": "Stock Analysis", "openai": "OpenAI", "chatgpt": "ChatGPT", "imdb": "IMDb", "pgatour": "PGA Tour", "golfwrx": "GolfWRX", "finviz": "Finviz", "seekingalpha": "Seeking Alpha", "x": "X", "tdameritrade": "TD Ameritrade",
     "apnews": "AP News", "wikipedia": "Wikipedia", "barchart": "Barchart", "forexfactory": "Forex Factory", "samsclub": "Sam's Club", "traderjoes": "Trader Joe's", "lowes": "Lowe's", "macys": "Macy's", "kohls": "Kohl's", "dickssportinggoods": "Dick's Sporting Goods", "barnesandnoble": "Barnes & Noble"}
 
 
-def site_name(page):
-    """"YouTube" for https://www.youtube.com/watch?v=abc."""
+def known_site(page):
+    """"YouTube" for https://www.youtube.com/watch?v=abc. "" for a site she doesn't know the name of."""
+    return site_name(page, guess=False)
+
+
+def site_name(page, guess=True):
+    """"YouTube" for https://www.youtube.com/watch?v=abc. guess: a site she doesn't know is called by its address."""
     import names
 
     parts = urlparse(page)
     host = re.sub(r"^(?:www|m|smile|en|old|app)\.", "", parts.netloc.lower())
     pieces = host.split(".")
+    if ".".join(pieces[:2]) in TWO_OF_THEM:
+        return TWO_OF_THEM[".".join(pieces[:2])]
     if pieces[-2:-1] == ["google"]:
         docs = {"document": "Google Docs", "spreadsheets": "Google Sheets", "presentation": "Google Slides", "forms": "Google Forms"}
         return docs.get(parts.path.strip("/").split("/")[0], "Google Docs") if pieces[0] == "docs" else "Google Maps" if parts.path.startswith("/maps") else GOOGLE.get(pieces[0], "Google")
     base = pieces[-2] if len(pieces) > 1 else host
     base = pieces[-3] if base in ("co", "com", "org") and len(pieces) > 2 else base
-    return WRITTEN.get(base) or names.ready()["known"].get(base) or (base.upper() if len(base) <= 3 else base.capitalize())
+    if not guess and base not in WRITTEN and base not in names.ready()["known"]:
+        import commands
+
+        guess = base in commands.SITES
+    return WRITTEN.get(base) or names.ready()["known"].get(base) or ("" if not guess else base.upper() if len(base) <= 3 else base.capitalize())
 
 
 ASKS = ("search_query", "q", "k", "_nkw", "query", "keyword", "keywords", "searchTerm", "searchterm", "search_term", "search", "st", "s", "text", "term", "Ntt", "find_desc")
@@ -230,7 +243,7 @@ ON_THE_MAC = {  # {the kind: what it did, or how to say it from the details}
     "browser": lambda what: {"new tab": "opened a new tab", "close others": "closed the other tabs", "reload": "refreshed the page", "zoom in": "zoomed in", "zoom out": "zoomed out", "duplicate": "opened a copy of this tab", "private window": "opened a private window", "history": "opened your history",
         "reopen": "brought back the tab you closed", "forward": "went forward", "new window": "opened a new window"}.get(what),
     "close": lambda what: "closed the tab" if not what[0] else f"closed {site_name('https://' + what[0]) if '.' in str(what[0]) else what[0]}",
-    "close tabs": lambda what: "closed those tabs", "tab": lambda what: {"back": "went back to the tab before", "next": "went to the next tab", "previous": "went to the tab before", "list": "showed you your tabs"}.get(what[0], f"went to {site_name(what[2])}" if what[-1] and str(what[-1]).startswith("http") else "switched tabs"),
+    "close tabs": lambda what: "closed those tabs", "tab": lambda what: {"back": "went back to the tab before", "next": "went to the next tab", "previous": "went to the tab before", "list": "showed you your tabs", "count": "counted your tabs", "which": "asked which tab you meant", "where": "told you which tab it is", "what": "told you what that tab is", "which plays": "looked for the tab that's playing", "to sound": "went to the tab that's playing", "mute": "muted a tab", "unmute": "turned a tab's sound back on"}.get(what[0], f"went to {site_name(what[2])}" if what[-1] and str(what[-1]).startswith("http") else "switched tabs"),
     "say no": lambda what: "said no to what was being asked", "back to": lambda what: "went back to the list", "mine": lambda what: f"went to your {what[0]}", "press": lambda what: f"pressed \u201c{what[0]}\u201d", "click": lambda what: f"clicked \u201c{what[0]}\u201d" if what[0] else f"clicked {'the first' if what[1] == 1 else 'a'} {what[2] or 'link'}", "type": lambda what: "typed that",
     "key": lambda what: {"undo": "undid that", "redo": "redid that", "copy": "copied it", "paste": "pasted it", "cut": "cut it", "select all": "selected everything", "enter": "pressed Enter", "save": "saved it"}.get(what),
     "window": lambda what: {"minimize": "minimized it"}.get(what[0], "moved the window"), "hide": lambda what: "hid it", "side by side": lambda what: f"put {what[0]} on the left and {what[1]} on the right", "screenshot": lambda what: "took a screenshot",

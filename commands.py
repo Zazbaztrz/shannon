@@ -61,6 +61,7 @@ import stocks
 import sounds
 import spots
 import spotify
+import tabs
 import terms
 import videos
 import vocab
@@ -1574,6 +1575,13 @@ def fix_words(text):
     text = re.sub(r"\b((?:show|give|get) me|pull up|bring up|open(?: up)?|let me see) (?:your|yet|you're|her) (chart|graph) (of|for)\b", r"\1 a \2 \3", text, flags=re.I)  # "a" is a short word
     text = re.sub(r"\bC ?(?:&|and|N) ?B[.,]? see\b", "CNBC", text, flags=re.I)
     text = re.sub(r"\bUS Bank\b", "U.S. Bank", text)  # not a bank for us
+    if "github.com" not in (controls.FRONT.get("page") or ""):
+        text = re.sub(r"\b((?:what|which|how many)(?: of)?(?: my| the| these)?(?: open| safari)?) (?:tag|tap)(s?)(?= (?:do i have|have i got|am i on|are open|is open|are up|is (?:playing|making|that|the|this)|has (?:the )?(?:sound|music))\b)", r"\1 tab\2", text, flags=re.I)
+        text = re.sub(r"\b((?:open(?: up)?|pull up|bring up|show(?: me)?|list|read(?: me)?|count|close|see|go through|run through)(?: all)?(?: of)? my(?: open| other)?) (?:tags|taps)(?=\W*$)", r"\1 tabs", text, flags=re.I)
+        if not controls.CLAUDE_APP.search(controls.FRONT.get("app") or ""):  # "close the header tag" could be about a web page you're writing
+            text = re.sub(
+                r"^((?:\W*(?:shannon|hey|okay|ok|now|can you|please|and|so)\b\W*)*(?:(?:(?:go|switch|flip|jump|hop|take me|get me)(?: back)?(?: over)? to|close(?: out)?|shut|mute|unmute|reopen|duplicate|pin|open(?: up)?) (?:(?:the|this|that|my|a|another) )?)?(?:(?!(?:price|name|dog|gift|luggage|toll|sales?|clearance|beer|water|hash|div|body|head|header|html|meta|title|script|span|image|img|closing|opening|end|skin)\b)[\w'.]+ ){0,3}?)(?:tag|tap)(?=(?:\W*(?:please|now|again))?\W*$)",
+                lambda match: f"{match[1]}tab" if re.search(r"\b(?:go|switch|flip|jump|hop|take|get|close|shut|mute|unmute|reopen|duplicate|pin|open|next|previous)\b", match[1], re.I) else match[0], text, flags=re.I)
     ran_on = re.match(r"^Open(?P<x>[a-z]{3,})[\s.!]*$", text)  # "Opendell"
     if ran_on and (ran_on["x"] in SITES or app_named(ran_on["x"])) and ran_on["x"] not in ("sea", "table", "door", "weather", "office"):
         text = f"Open {ran_on['x']}"
@@ -1745,12 +1753,18 @@ def back_to_it(text):
     return f"go back to the {one['s']} tab" if one else text
 
 
+RIGHT_NOW = r"(?:right now|now|currently|at the moment)"
+OPEN_IN_SAFARI = re.compile(rf"(?:show me |tell me |let me see |list )?what(?:'s| is| all is| all do i have| do i have| have i got|(?: all)? i have)(?: all)? (?:open|up)(?: {RIGHT_NOW})? (?:in|on) safari(?: {RIGHT_NOW})?", re.I)
+
+
 def switch_tab(text):
     """"Go back to the YouTube tab" -> ("find", what to look for, page to open if it's not there)."""
     if re.search(r"\b(?:charts?|graphs?) (?:of|for) (?:the )?(?:pages?|tabs?|windows?)\W*$", text, re.I):
         return None  # Paychex, heard as "a chart of pages"
     if not CAN_SWITCH:
         return None
+    if OPEN_IN_SAFARI.fullmatch(tidy(text)):
+        return "tab", ("list", [], None)
     text = back_to_it(tidy(re.sub(r"\s+(?:in|on) (?:safari|(?:the|my) browser)\b", "", text, flags=re.I)))
     over = re.fullmatch(rf"(?:{SWITCH}|scoot|tab)(?: over)? (?P<n>\d|two|three|four|five|six|a couple(?: of)?) {TAB}(?: (?:over|down|up))?(?: to the)?(?: (?P<w>left|right|back|forward|ahead))?|(?:{SWITCH}|scoot|tab)(?: over)? (?:to the )?(?P<w2>left|right) (?P<n2>\d|two|three|four|five|six|a couple(?: of)?) {TAB}", text, re.I)
     if over:
@@ -1770,7 +1784,10 @@ def switch_tab(text):
     if re.match(r"^get (?!back\b|to\b|on\b|(?:me|us) (?:back|to|on)\b)", text, re.I):  # "get the text from the web page"
         return None
     text = re.sub(rf"\b(tabs?|pages?|windows?) (?:that |which )?{ALREADY_OPEN}$", r"\1", text, flags=re.I)
-    if re.match(r"^(?:(?:what|which) (?:tabs|pages)\b.*\b(?:open|up)|(?:list|show(?: me)?|let me see|see|look at|read(?: me)?|tell me|open(?: up)?|pull up|bring up|go to) (?:all )?(?:of )?(?:the|my|(?<=all )) ?(?:open |safari )?tabs(?: (?:that are |i have )?open| in safari)?|(?:open(?: up)?|pull up|bring up|go to) (?:all (?:of )?)?my (?:open )?(?:tags|taps)|how many tabs\b.*)$", text, re.I):
+    if re.fullmatch(rf"how many (?:safari )?(?:tabs|pages) (?:(?:do|have) (?:i|we)(?: (?:have|got))?|are|are there)(?: (?:open|up|{RIGHT_NOW}|in safari|altogether|in total|total))*|do i have (?:any|a lot of|many|too many) (?:safari )?tabs(?: (?:open|up|{RIGHT_NOW}|in safari))+", text, re.I):
+        return "tab", ("count", [], None)
+    if re.match(r"^(?:(?:what|which)(?: all)? (?:tabs|pages)\b.*\b(?:open|up)|(?:list|show(?: me)?|let me see|see|look at|read(?: me)?|tell me|open(?: up)?|pull up|bring up|go to) (?:all )?(?:of )?(?:the|my|(?<=all )) ?(?:open |safari )?tabs(?: (?:that are |i have )?open| in safari)?|(?:open(?: up)?|pull up|bring up|go to) (?:all (?:of )?)?my (?:open )?(?:tags|taps)|(?:show(?: me)?|give me|pull up|bring up|open|let me see|see|read(?: me)?) (?:a|the|my) list of (?:all )?(?:the |my |of my )?(?:open )?tabs(?: (?:i have )?open)?|what are (?:all )?(?:my|the) (?:open )?tabs"
+                r")$", text, re.I):
         return "tab", ("list", [], None)
     match = re.match(rf"^(?:{SWITCH} )?(?:the |my |one )?(next|previous|prior|following)(?: one| {TAB})?$", text, re.I)
     if match and (re.search(TAB, text, re.I) or re.match(SWITCH, text, re.I)):
@@ -3024,7 +3041,7 @@ def parse_it(text):
     PRICE_OF.clear()
     raw = BY_NAME.sub("", text)
     text = re.sub(r"(?<=\w)[\s,]+please and thank you[\s.!]*$", "", text.replace("\u2019", "'"), flags=re.I)
-    known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or videos.on(raw, bool(BY_NAME.match(text))) or inside.asked(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))))
+    known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or videos.on(raw, bool(BY_NAME.match(text))) or inside.asked(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))) or CAN_SWITCH and tabs.asked(raw))
     if known:
         return known if known != tips.FOR_CLAUDE_TOO else None
     if ABOUT_SHANNON.match(text) or HOW_IT_WORKS.match(text) or NEXT_TIME.fullmatch(text.strip()) or ME_AWAKE.search(text):
@@ -3210,6 +3227,8 @@ def taken_back(action):
         return "reminder off", tuple(action[1][-2:])
     if kind == "list" and action[1][0] == "add":
         return "list", ("undo", *action[1][1:])
+    if kind in ("window", "side by side") and action[1][0] not in ("other screen", "back"):
+        return ("bring back", None) if action[1][0] == "minimize" else ("window", ("back", None))
     return usual or controls.opposite(action) or (("tab", ("back", [], None)) if kind in ("tab", "click", *PAGES) else ("last app", None) if kind == "app" else ("timers", ("cancel", "<last>")) if kind in ("timer", "later") else ("routines", ("stop", "<last>")) if kind == "every" else None)
 
 

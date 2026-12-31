@@ -5,7 +5,6 @@ Nothing on your screen goes to Claude unless you ask about it, and never a banki
 """
 
 import re
-import subprocess
 import time
 from urllib.parse import parse_qs, quote
 
@@ -18,6 +17,7 @@ import mac
 import onward
 import replies
 import safari
+import scripts
 import stocks
 import videos
 from hud import tell
@@ -81,7 +81,7 @@ def press(what, quiet=False):
     found = buttons.things(app)
     choice = buttons.best(found, said, hint)
     if not choice and controls.CLAUDE_APP.search(place["app"]):  # not in Claude, so try the page
-        subprocess.run(["open", "-a", "Safari"], capture_output=True)
+        scripts.command(["open", "-a", "Safari"], capture_output=True)
         time.sleep(0.4)
         place = mac.front()
         app = ready(place)
@@ -344,7 +344,7 @@ def read(what):
 
 def new_chat(question=""):
     """Opens a fresh chat in Claude's app with the question typed in, using Claude's own link for it. voice.py presses Return."""
-    return subprocess.run(["open", "claude://claude.ai/new" + (f"?q={quote(question[:10_000])}" if question else "")], capture_output=True).returncode == 0
+    return scripts.command(["open", "claude://claude.ai/new" + (f"?q={quote(question[:10_000])}" if question else "")], capture_output=True).returncode == 0
 
 
 def off_limits(place):
@@ -408,7 +408,7 @@ def look(_question):
     if controls.CLAUDE_APP.search(place["app"]):  # you want it to see what's behind Claude, not Claude
         mac.hide("Claude")
         time.sleep(0.5)
-    if subprocess.run(["screencapture", "-x", "-c"], capture_output=True).returncode:
+    if scripts.command(["screencapture", "-x", "-c"], capture_output=True).returncode:
         tell("I couldn't take the picture.")
         return False
     return True

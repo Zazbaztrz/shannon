@@ -610,5 +610,10 @@ check("two reminders for tomorrow", got and got[0] == "steps" and [(what, f"{whe
 fresh("news")
 check("the same app on both sides", (commands.parse("Put Safari on the left and this on the right") or ("",))[0], "refuse")
 
+# a picture of one window, and a file by where it is and what it's called
+for text, wanted in {"Take a screenshot of this window": ("screenshot", "window"), "Screenshot this window": ("screenshot", "window"), "Take a screenshot of just this window": ("screenshot", "window"), "Take a picture of this window": ("screenshot", "window"), "Grab a window screenshot": ("screenshot", "window"), "Take a screenshot of the window and put it on my desktop": ("screenshot", "window"), "Take a screenshot": ("screenshot", "file"), "Take a screenshot of my screen": ("screenshot", "file"), "Copy a screenshot to the clipboard": ("screenshot", "clipboard"),
+        "Open the folder on my desktop called trading": ("file", ("trading", "open")), "Open the folder on my desktop named trading": ("file", ("trading", "open")), "Open the file on my desktop called budget": ("file", ("budget", "open")), "Find the folder in my documents called taxes": ("file", ("taxes", "show")), "Open the PDF in my downloads called syllabus": ("file", ("syllabus", "open")), "Pull up the spreadsheet on my desktop called budget": ("file", ("budget", "open")),
+        "Hide everything except Safari": ("steps", [("app", "Safari"), ("key", "hide others")]), "Minimize everything but Notes": ("steps", [("app", "Notes"), ("key", "hide others")]), "Hide everything except this": ("key", "hide others"), "Hide everything": ("desktop", None), "Put the window back where it was": ("window", ("back", None)), "How long until my battery dies?": ("answer", ("battery", "")), "When will my laptop be charged?": ("answer", ("battery", ""))}.items():
+    does(text, wanted)
 print(f"{checked} everyday things checked, {wrong} wrong")
 sys.exit(bool(wrong))

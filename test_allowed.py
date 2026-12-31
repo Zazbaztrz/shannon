@@ -28,7 +28,7 @@ pretend("ApplicationServices", AXIsProcessTrusted=lambda: MAC["buttons"], AXIsPr
 pretend("Quartz", CGPreflightPostEventAccess=lambda: MAC["typing"])
 import buttons  # noqa: E402
 
-buttons.subprocess = types.SimpleNamespace(run=run)
+buttons.scripts = types.SimpleNamespace(command=run)
 
 
 def on(version, pressing=True, typing=True):

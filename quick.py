@@ -6,7 +6,6 @@ of every word and Shannon knows what they mean, that's that. Otherwise its words
 
 import hashlib
 import json
-import subprocess
 import sys
 import tarfile
 import threading
@@ -14,6 +13,8 @@ import time
 import urllib.request
 from collections import namedtuple
 from pathlib import Path
+
+import scripts
 
 KEPT = globals()  # these survive when Shannon picks up new versions of its files
 HERE = Path(__file__).resolve().parent
@@ -116,11 +117,11 @@ def fetch(progress=lambda share: None):
 def library():
     """True when sherpa-onnx is installed here, adding it if it isn't (about 20 MB)."""
     def works():
-        return subprocess.run([sys.executable, "-c", "import sherpa_onnx"], capture_output=True).returncode == 0
+        return scripts.command([sys.executable, "-c", "import sherpa_onnx"], seconds=60, capture_output=True).returncode == 0
 
     if works():
         return ""
-    added = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary", ":all:", "sherpa-onnx"], capture_output=True, text=True)
+    added = scripts.command([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary", ":all:", "sherpa-onnx"], seconds=900, capture_output=True, text=True)
     return "" if works() else (added.stderr.strip().splitlines() or ["it's in, but it doesn't run here"])[-1]
 
 

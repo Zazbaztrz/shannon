@@ -8,6 +8,7 @@ import re
 from urllib.parse import urlencode, urlsplit
 
 import controls
+import tabs
 from onward import plain
 from videos import FIRST, LAST
 
@@ -359,7 +360,7 @@ def go_to_yours(found):
     choice = theirs(name, [link.title for link in there])
     open_already = next((one for one in safari.read_tabs() or [] if not one["current"] and re.search(rf"\bmy {re.escape(name)}\b", one["title"], re.I)), None) if choice is None else None
     if open_already and safari.go_to(open_already):
-        mac.tell(f"Switched to {open_already['title'][:60]}")
+        mac.tell(f"Switched to {tabs.called(open_already['address'], open_already['title'])[0]}")
         return True
     if choice is not None and not links.hands_off(there[choice].address) and safari.go_to(tab, there[choice].address):
         mac.tell(f"Opening your {name}")

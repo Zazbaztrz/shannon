@@ -174,6 +174,7 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `tells.py` | you ask something that opens a page, and Shannon says what it says: "what's coming out tomorrow?", "how's the market doing?", "did the tests pass?", "how's my post doing?" |
 | `econ.py` | the economic calendar: "any red folder news tomorrow?", "when's CPI?", "what did jobless claims come in at?" |
 | `facts.py` | what the page in front of you says about itself: "how long is this video?", "how much is it?", "when would it get here?", "who wrote this?", and a recipe one step at a time |
+| `tabs.py` | your open tabs as a numbered list, then "four" or "close 3 and 5". "Which tab is that sound coming from?", then "mute it" |
 | `picking.py` | "the second one", "the one from Golf Digest", "the next one": picks out of what's on the page. "Directions to the first one", with places on a map |
 | `aware.py` | "what did you just do?", "why did you do that?", "how often do you get it right?", "is Spotify open?" |
 | `plainly.py` | takes off what people say around a request: "hold on, do me a favor and..." |

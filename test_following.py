@@ -1,5 +1,6 @@
 """Checks follow-ups: "what about London?", "and Friday?", "make that 6", "get me directions there". Run: python3 test_following.py"""
 
+import re
 import sys
 import tempfile
 import time
@@ -73,7 +74,7 @@ time_in = lambda place: ("answer", ("time", place))
 talk("What time is it in Tokyo", ("What about London?", time_in("London")), ("And New York", time_in("New York")), ("How about in Paris", time_in("Paris")))
 talk("What time is it in Tokyo", ("What about London?", time_in("London")), app=CLAUDE)
 talk("What's 15 percent of 80", ("What about 20 percent", ("answer", ("say", "16"))), ("And of 90", ("answer", ("say", "18"))))
-talk("Is the market open tomorrow", ("What about Friday?", lambda got: "Friday" in got[1][1]), ("And Monday?", lambda got: "Monday" in got[1][1]))
+talk("Is the market open tomorrow", ("What about Friday?", lambda got: bool(re.search(r"Friday|tomorrow|today", got[1][1]))), ("And Monday?", lambda got: bool(re.search(r"Monday|tomorrow|today", got[1][1]))))  # the day before, Friday is "tomorrow"
 talk("What's the weather", ("What about tomorrow", ("app", "Weather")), ("And in Denver", ("url", GOOGLE + "weather+in+Denver+tomorrow")), ("What about this weekend", ("url", GOOGLE + "weather+in+Denver+this+weekend")), ("And Savannah", ("url", GOOGLE + "weather+in+Savannah+this+weekend")))
 talk("How far is Savannah", ("What about Charlotte", ("url", MAPS + "Charlotte")), ("And walking?", ("url", MAPS + "Charlotte&travelmode=walking")), ("What if I'm driving", ("url", MAPS + "Charlotte&travelmode=driving")))
 talk("Pull up the news on Nvidia", ("What about AMD", ("url", "https://finance.yahoo.com/quote/AMD/news/")), ("And the chart", ("url", CHART + "AMD")))

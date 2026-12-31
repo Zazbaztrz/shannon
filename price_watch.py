@@ -654,7 +654,7 @@ def ring(watch, price):
         whole = f"{said}. It's at {shown(price)}."
     hud.show(whole, 25)
     for _ in range(2):
-        subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
+        scripts.command(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
     mac.run('on run argv\ndisplay notification (item 1 of argv) with title "Shannon"\nend run', whole)
     mac.speak(said)
     if watch.get("then"):

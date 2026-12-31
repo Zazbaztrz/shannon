@@ -262,7 +262,7 @@ def to_browser():
     """Brings a browser to the front if it isn't already. Returns what's in front."""
     place = front()
     if place["name"] not in BROWSERS:
-        subprocess.run(["open", "-a", "Safari"], capture_output=True)
+        scripts.command(["open", "-a", "Safari"], capture_output=True)
         time.sleep(0.3)
         place = front()
     return place
@@ -333,7 +333,7 @@ SOUND_ON = re.compile(r"com\.apple\.audio\.\S*\.context\.preventuseridlesleep", 
 
 def making_sound():
     """True while something's playing, in any app or tab."""
-    return bool(SOUND_ON.search(subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True).stdout or ""))
+    return bool(SOUND_ON.search(scripts.command(["pmset", "-g", "assertions"], capture_output=True, text=True).stdout or ""))
 
 
 def quiet(what=None):
@@ -554,6 +554,11 @@ def key(name):
         return press("escape")
     if not safe_to_type(place, pressing_enter=name == "enter" or name[0] == "enter"):
         return False
+    if name == "hide others":  # by name, so they can come back
+        worked, shown = script(OTHERS_AWAY)
+        if worked:
+            PUT_AWAY[:] = [one for one in shown.strip().splitlines() if one]
+            return True
     if name in ("enter", "escape", "tab", "space", "down", "up"):
         return press(name)
     if name in ("new line", "new paragraph"):
@@ -628,6 +633,7 @@ def quit_app(name):
 
 
 PUT_AWAY = []  # what "hide everything", "hide this" or "minimize this" put away, so "bring it back" knows
+MOVED = KEPT.get("MOVED", [])  # where windows were before she moved them, the latest last: [[("Safari", [left, top, width, height])], ...]
 SHOW_AGAIN = """
 on run argv
     tell application "System Events"
@@ -638,6 +644,28 @@ on run argv
         end repeat
     end tell
 end run
+"""
+ALL_BACK = """
+set hiddenOnes to {}
+tell application "System Events"
+    try
+        set hiddenOnes to name of every process whose visible is false and background only is false
+    end try
+    set visible of (every process whose visible is false and background only is false) to true
+end tell
+set AppleScript's text item delimiters to linefeed
+return hiddenOnes as text
+"""
+OTHERS_AWAY = """
+set shown to {}
+tell application "System Events"
+    try
+        set shown to name of every process whose visible is true and frontmost is false and background only is false
+    end try
+    set visible of (every process whose visible is true and frontmost is false and background only is false) to false
+end tell
+set AppleScript's text item delimiters to linefeed
+return shown as text
 """
 UN_MINIMIZE = """
 tell application "System Events" to tell (first process whose frontmost is true)
@@ -655,10 +683,11 @@ def bring_back(_):
     """Shows what Shannon last put out of the way."""
     away, PUT_AWAY[:] = PUT_AWAY[:], []
     if not away:
-        return last_app(None)
+        worked, shown = script(ALL_BACK)
+        return bool(worked and shown.strip()) or last_app(None)
     if len(away) > 1:
         return script(SHOW_AGAIN, *away)[0]
-    worked = any(subprocess.run(["open", flag, away[0]], capture_output=True).returncode == 0 for flag in ("-b", "-a"))
+    worked = any(scripts.command(["open", flag, away[0]], capture_output=True).returncode == 0 for flag in ("-b", "-a"))
     if worked:
         time.sleep(0.3)
         run(UN_MINIMIZE)  # opening an app leaves a minimized window where it is when another one is showing
@@ -823,8 +852,39 @@ def next_screen():
     return script(PLACE, "", max(new[0], min(left, new[0] + new[2] - wide)), max(new[1], min(top, new[1] + new[3] - high)), wide, high)[0]
 
 
+def its_spot():
+    """[left, top, width, height] of the window you're in, or []."""
+    spot = [int(number) for number in re.findall(r"-?\d+", run(WINDOW_SPOT)[1])]
+    return spot if len(spot) == 4 else []
+
+
+def windows_back():
+    """Puts the last windows she moved back where they were."""
+    if not MOVED and PUT_AWAY:
+        return bring_back(None)
+    if not MOVED:
+        tell("I haven't moved any windows.")
+        return False
+    if not any([script(PLACE, app, *spot)[0] for app, spot in MOVED.pop()]):
+        tell("I couldn't put it back.")
+        return False
+    return True
+
+
+def place_it(*spot):
+    """Moves the window you're in, and remembers where it was."""
+    app, was = front()["name"], its_spot()
+    moved = script(PLACE, "", *spot)[0]
+    if moved and was:
+        MOVED.append([(app, was)])
+        del MOVED[:-8]
+    return moved
+
+
 def window(what):
     how, name = what
+    if how == "back":
+        return windows_back()
     if name and not bring_up(name):
         tell(f"I couldn't open {name}.")
         return False
@@ -834,15 +894,15 @@ def window(what):
     if how == "other screen":
         return next_screen()
     if how == "smaller":
-        spot = [int(n) for n in re.findall(r"-?\d+", run(WINDOW_SPOT)[1])]
-        return len(spot) == 4 and script(PLACE, "", spot[0] + spot[2] // 10, spot[1] + spot[3] // 10, spot[2] * 4 // 5, spot[3] * 4 // 5)[0]
+        spot = its_spot()
+        return bool(spot) and place_it(spot[0] + spot[2] // 10, spot[1] + spot[3] // 10, spot[2] * 4 // 5, spot[3] * 4 // 5)
     left, top, wide, tall = screen_space()
     spot = {
         "left": (left, top, wide // 2, tall), "right": (left + wide // 2, top, wide - wide // 2, tall), "top": (left, top, wide, tall // 2), "bottom": (left, top + tall // 2, wide, tall - tall // 2),
         "top left": (left, top, wide // 2, tall // 2), "top right": (left + wide // 2, top, wide - wide // 2, tall // 2), "bottom left": (left, top + tall // 2, wide // 2, tall - tall // 2), "bottom right": (left + wide // 2, top + tall // 2, wide - wide // 2, tall - tall // 2),
         "maximize": (left, top, wide, tall), "center": (left + wide // 6, top + tall // 10, wide * 2 // 3, tall * 4 // 5),
     }[how]
-    return script(PLACE, "", *spot)[0]
+    return place_it(*spot)
 
 
 def paste_into(name):
@@ -863,7 +923,11 @@ def side_by_side(pair):
     if not there:
         tell("There's only one app open. Say \u201csplit screen with\u201d and the other one.")
         return False
-    return window(("right", there)) and window(("left", here))
+    before = len(MOVED)
+    done = window(("right", there)) and window(("left", here))
+    if done and len(MOVED) > 1 and before < 8:
+        MOVED[-2:] = [MOVED[-2] + MOVED[-1]]  # they go back together
+    return done
 
 
 ALL_AWAY = """
@@ -904,7 +968,7 @@ def last_app(_):
     here = front()["name"]
     if CAME_FROM and here == "Claude":  # you asked something from there, and it may be on another desktop
         there, CAME_FROM = CAME_FROM, ""
-        return subprocess.run(["open", "-b", there], capture_output=True).returncode == 0
+        return scripts.command(["open", "-b", there], capture_output=True).returncode == 0
     name = app_before(here)
     if name:
         tell(f"Going to {name}")
@@ -919,17 +983,17 @@ def system(what):
     if what == "sleep":
         tell("Going to sleep.")
         time.sleep(0.6)
-        return subprocess.run(["pmset", "sleepnow"], capture_output=True).returncode == 0
+        return scripts.command(["pmset", "sleepnow"], capture_output=True).returncode == 0
     if what == "screen off":
-        return subprocess.run(["pmset", "displaysleepnow"], capture_output=True).returncode == 0
+        return scripts.command(["pmset", "displaysleepnow"], capture_output=True).returncode == 0
     if what == "screen saver":
-        return subprocess.run(["open", "-a", "ScreenSaverEngine"], capture_output=True).returncode == 0
+        return scripts.command(["open", "-a", "ScreenSaverEngine"], capture_output=True).returncode == 0
     return script(f'tell application "System Events" to tell appearance preferences to set dark mode to {"true" if what == "dark on" else "false"}')[0]
 
 
 def settings(pane):
     tell("Opening System Settings")
-    return subprocess.run(["open", f"x-apple.systempreferences:{pane}"], capture_output=True).returncode == 0
+    return scripts.command(["open", f"x-apple.systempreferences:{pane}"], capture_output=True).returncode == 0
 
 
 def brightness(steps):
@@ -965,15 +1029,28 @@ def can_see_screen(ask=True):
     return False
 
 
+def window_number():
+    """The Mac's own number for the window you're in. None when it won't say."""
+    try:
+        from Quartz import CGWindowListCopyWindowInfo
+
+        pid = int(front()["pid"] or 0)
+        return next((int(one["kCGWindowNumber"]) for one in CGWindowListCopyWindowInfo(1 | 16, 0) or [] if one.get("kCGWindowLayer") == 0 and int(one.get("kCGWindowOwnerPID", 0)) == pid and float((one.get("kCGWindowBounds") or {}).get("Height", 0)) > 60), None)
+    except Exception as error:
+        print(f"I couldn't tell which window that is: {error}")
+        return None
+
+
 def screenshot(where):
     if not can_see_screen():
         return False
     if where == "clipboard":
-        done = subprocess.run(["screencapture", "-x", "-c"], capture_output=True)
+        done = scripts.command(["screencapture", "-x", "-c"], capture_output=True)
         tell("Screenshot copied. Paste it wherever you like.")
         return done.returncode == 0
     path = picture_folder() / datetime.now().strftime("Screenshot %Y-%m-%d at %I.%M.%S %p.png")
-    done = subprocess.run(["screencapture", "-x", str(path)], capture_output=True)
+    only = window_number() if where == "window" else None
+    done = scripts.command(["screencapture", "-x", *(["-o", f"-l{only}"] if only else []), str(path)], capture_output=True)
     if done.returncode or not path.exists():
         tell("I couldn't take the screenshot.")
         return False
@@ -994,7 +1071,7 @@ def look_for(words, ends=()):
     wanted = links.tokens(words)
     if not wanted:
         return []
-    done = subprocess.run(["mdfind", "-onlyin", str(HOME), " && ".join(f'kMDItemFSName == "*{word}*"cd' for word in wanted)], capture_output=True, text=True)
+    done = scripts.command(["mdfind", "-onlyin", str(HOME), " && ".join(f'kMDItemFSName == "*{word}*"cd' for word in wanted)], capture_output=True, text=True)
     found = []
     for line in done.stdout.splitlines():
         path = Path(line)
@@ -1025,9 +1102,9 @@ def show_file(path, how="open"):
     controls.FOUND.update(path=str(path), when=time.time())
     if how == "open" and RUNS.search(path.name):
         tell(f"{path.name} is something that runs, so that one's yours to open. Here it is.", 6)
-        return subprocess.run(["open", "-R", str(path)], capture_output=True).returncode == 0
+        return scripts.command(["open", "-R", str(path)], capture_output=True).returncode == 0
     tell(f"{'Opening' if how == 'open' else 'Here it is:'} {path.name}  ({str(path.parent).replace(str(HOME), '~')})")
-    return subprocess.run(["open", str(path)] if how == "open" else ["open", "-R", str(path)], capture_output=True).returncode == 0
+    return scripts.command(["open", str(path)] if how == "open" else ["open", "-R", str(path)], capture_output=True).returncode == 0
 
 
 def file(what):
@@ -1221,7 +1298,7 @@ def ring(label):
     TIMERS[:] = [t for t in TIMERS if t[0] > time.time() + 0.5]
     hud.show(f"Time's up. {label}".strip(), 20)
     for _ in range(3):
-        subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
+        scripts.command(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True)
     run('on run argv\ndisplay notification (item 1 of argv) with title "Shannon"\nend run', label or "Time's up")
     speak(f"Time's up. {label}" if label else "Time's up.")
 
@@ -1328,7 +1405,7 @@ def caffeinating(pid):
         os.waitpid(pid, os.WNOHANG)  # clears it away if it ended
     except OSError:
         pass
-    return "caffeinate" in subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.replace("(caffeinate)", "")
+    return "caffeinate" in scripts.command(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.replace("(caffeinate)", "")
 
 
 def stay_awake(length=None):
@@ -1386,13 +1463,13 @@ def awake(what):
         if not stay_awake(length):
             tell("I couldn't keep your Mac awake.")
             return False
-        plug_in = " Plug it in if you can." if (length or 9999) > 3600 and "Battery Power" in subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout else ""
+        plug_in = " Plug it in if you can." if (length or 9999) > 3600 and "Battery Power" in scripts.command(["pmset", "-g", "batt"], capture_output=True, text=True).stdout else ""
         tell(f"Your Mac will stay awake {until_when(AWAKE['until'])}, as long as the lid is open.{plug_in}", 7)
         return True
     if how == "off":
         was = let_it_sleep()
         for_timers = {str(alarm.up.pid) for _, _, alarm in TIMERS if alarm.up} | {str(pid) for pid in ALSO_AWAKE}
-        others = [pid for pid in subprocess.run(["pgrep", "-x", "caffeinate"], capture_output=True, text=True).stdout.split() if pid not in for_timers]
+        others = [pid for pid in scripts.command(["pgrep", "-x", "caffeinate"], capture_output=True, text=True).stdout.split() if pid not in for_timers]
         done = "Okay, your Mac can sleep again." if was else "I wasn't keeping it awake."
         tell(done + (" A caffeinate command in Terminal still is, though. Press Control-C in that window to stop it." if others else "" if was else " It goes to sleep like it normally does."), 7 if others else None)
         return True
@@ -1525,14 +1602,15 @@ def say_again(what=None):
     return speak(hud.SAID[-1])
 
 
-def speak(words):
+def speak(words, shown=""):
+    """Says it out loud, and shows it too. shown: a list to put on the screen in its place."""
     global SPEAKING
     if not OUT_LOUD:
-        hud.tell(words, min(12, 3 + len(words) / 25))
+        hud.tell(shown or words, min(12, 3 + len(words) / 25))
         return True
     hush()
     print(words if len(words) < 300 else words[:300] + "...")
-    hud.show(words, min(12, 3 + len(words) / 25))
+    hud.show(shown or words, 6 + 1.2 * len(shown.splitlines()) if shown else min(12, 3 + len(words) / 25), *([True] if shown else []))
     SPEAKING = subprocess.Popen(["say"], stdin=subprocess.PIPE, text=True)
     SPEAKING.stdin.write(words)
     SPEAKING.stdin.close()
@@ -1568,12 +1646,13 @@ def answer(what):
     if kind == "apps":
         names = [n.strip() for n in run('tell application "System Events" to get name of (every process whose background only is false)')[1].split(",") if n.strip()]
         return speak("You have " + ", ".join(names[:-1]) + (" and " if len(names) > 1 else "") + names[-1] + " open." if names else "I can't tell which apps are open.")
-    done = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True)
+    done = scripts.command(["pmset", "-g", "batt"], capture_output=True, text=True)
     level = re.search(r"(\d+)%", done.stdout)
     if not level:
         return speak("I can't see a battery on this Mac.")
     left = re.search(r"(\d+):(\d\d) remaining", done.stdout)
-    state = "and plugged in" if "AC Power" in done.stdout else f"with about {spoken_length(int(left[1]) * 3600 + int(left[2]) * 60)} left" if left and left.group() != "0:00 remaining" else "on battery"
+    full = left and left.group() != "0:00 remaining" and "; charging" in done.stdout
+    state = f"and it'll be full in about {spoken_length(int(left[1]) * 3600 + int(left[2]) * 60)}" if full else "and plugged in" if "AC Power" in done.stdout else f"with about {spoken_length(int(left[1]) * 3600 + int(left[2]) * 60)} left" if left and left.group() != "0:00 remaining" else "on battery"
     return speak(f"Your battery is at {level[1]} percent, {state}.")
 
 
@@ -1778,17 +1857,17 @@ def text_message(what):
     if not number:
         return False
     if words == "<picture>":  # it's on the clipboard, and a link can't carry one
-        if subprocess.run(["open", f"sms:{number}"], capture_output=True).returncode:
+        if scripts.command(["open", f"sms:{number}"], capture_output=True).returncode:
             return False
         tell(f"The picture's copied. Press Cmd+V to put it in your text to {name}, then Return to send it.", 8)
         return True
     if not words:  # "text mom": you write it
-        if subprocess.run(["open", f"sms:{number}"], capture_output=True).returncode:
+        if scripts.command(["open", f"sms:{number}"], capture_output=True).returncode:
             return False
         tell(f"Your texts with {name}. Say \u201ctype\u201d and then what you want to say. Return is yours to press.", 7)
         return True
     pyperclip.copy(words)
-    if subprocess.run(["open", f"sms:{number}&body={quote(words)}"], capture_output=True).returncode:
+    if scripts.command(["open", f"sms:{number}&body={quote(words)}"], capture_output=True).returncode:
         return False
     tell(f"Your text to {name} is ready. Press Return to send it. If the box is empty, press Cmd+V first.", 8)
     return True
@@ -1796,7 +1875,7 @@ def text_message(what):
 
 def apple_shortcut(name):
     """Runs something you made in the Mac's own Shortcuts app."""
-    listed = [line for line in subprocess.run(["shortcuts", "list"], capture_output=True, text=True).stdout.splitlines() if line.strip()]
+    listed = [line for line in scripts.command(["shortcuts", "list"], capture_output=True, text=True).stdout.splitlines() if line.strip()]
     choice = max(listed, key=lambda each: links.likeness(name, each) + (0.3 if each.lower() == name.lower() else 0), default="")
     if not choice or links.likeness(name, choice) < 0.75:
         tell(f"There's no shortcut called {name} in the Shortcuts app.")
@@ -1853,7 +1932,7 @@ def at_login(on):
     if worked and count.strip() == ("1" if on else "0"):
         tell("Done. I'll start when you log in." if on else "Okay, I won't start by myself anymore.")
         return True
-    subprocess.run(["open", "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"], capture_output=True)
+    scripts.command(["open", "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"], capture_output=True)
     tell("Your Mac wants you to do this one. Press + under Open at Login and pick Start Shannon in the shannon folder." if on else "Your Mac wants you to do this one. Pick Start Shannon under Open at Login and press the minus.", 12)
     return False
 
@@ -1875,13 +1954,13 @@ def show_help(what):
         return hud.show(words, 25, lines=True)
     guide = Path(__file__).resolve().parent / "WHAT_TO_SAY.md"
     if guide.exists():
-        subprocess.run(["open", "-a", "TextEdit", str(guide)], capture_output=True)
+        scripts.command(["open", "-a", "TextEdit", str(guide)], capture_output=True)
     return speak("Here's the full list. You can ask me to open things, search, click, scroll, play, type, set timers and reminders, and show Claude what's on your screen.")
 
 
 DOES = {
     "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
-    "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: subprocess.run(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
+    "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: scripts.command(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
     "system": system, "settings": settings, "brightness": brightness, "brightness to": brightness_to, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder, "reminder moved": reminder_moved, "reminder off": reminder_off,
     "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,
 }

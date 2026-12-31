@@ -78,7 +78,7 @@ for text, wanted, *where in (
     ("Quit Shannon", ("quit shannon", None)), ("Good night, Shannon", ("quit shannon", None)), ("Reload Shannon", ("restart", None)), ("I need two tickets. One for me, one for my friend", ("url", "https://www.google.com/search?q=two+tickets+One+for+me+one+for+friend")),
     # and these aren't requests for Shannon at all
     ("Let me know when it's done", None), ("Let me think about it", ("nothing yet", None)), ("Hold on to that thought", None), ("Wait for it to load", None), ("Let me get back to you", None), ("I want to go to sleep", None), ("We should go over the plan tomorrow", None), ("Can I close this", None), ("First let me explain what happened", None),
-    ("Lock the computer when I leave", None), ("Pause it when the ad comes on", None), ("Close this when it's done", None), ("What would you do", None), ("Who can you ask", None), ("Hi Google please send mail to mom", None), ("Ok Google I need a meeting with the CFO on Thursday", None), ("Which tab is making noise", None),
+    ("Lock the computer when I leave", None), ("Pause it when the ad comes on", None), ("Close this when it's done", None), ("What would you do", None), ("Who can you ask", None), ("Hi Google please send mail to mom", None), ("Ok Google I need a meeting with the CFO on Thursday", None), ("Which tab is making noise", ("tab", ("which plays", [], None))),
     ("Wait, go back to the first design", None, "claude"), ("Yeah, open the second one", None, "claude"), ("What I need you to do is make the text bigger", None, "claude"), ("Actually, zoom in on the third point", None, "claude"), ("Hold on, pull up MNQ", ("url", CHART + "CME_MINI%3AMNQ1%21"), "claude"),
 ):
     check(f"{text}  ({(where or ['news'])[0]})", ask(text, *where), wanted)

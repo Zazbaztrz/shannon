@@ -445,6 +445,33 @@ check("minimize Notes", do("window", ("minimize", "Notes")) and mac.PUT_AWAY == 
 mac.PUT_AWAY[:] = ["Safari", "Notes"]
 MAC.did.clear()
 check("bring everything back", do("bring back", None) and MAC.did[-1][-2:] == ("Safari", "Notes") and not mac.PUT_AWAY, MAC.did)
+SHOWING = {"Safari": True, "Notes": True, "Finder": True, "Spotify": False}  # Spotify was hidden already
+
+
+def hides(code, words):
+    """The part of System Events that hides apps and shows them again."""
+    if "whose visible is true and frontmost is false" in code:
+        away = [name for name, up in SHOWING.items() if up and name != MAC.app]
+        SHOWING.update(dict.fromkeys(away, False))
+        return "\n".join(away), ""
+    if "whose visible is false" in code:
+        away = [name for name, up in SHOWING.items() if not up]
+        SHOWING.update(dict.fromkeys(away, True))
+        return "\n".join(away), ""
+    if "set visible of process (oneName as text) to true" in code:
+        SHOWING.update(dict.fromkeys(words, True))
+        return "", ""
+    return None
+
+
+really = MAC.script
+MAC.script = lambda code, words: hides(code, words) or really(code, words)
+MAC.app = "Safari"
+check("hide everything else", do("key", "hide others") and SHOWING == {"Safari": True, "Notes": False, "Finder": False, "Spotify": False}, SHOWING)
+check("and bring it all back, but not what was hidden before", do("bring back", None) and SHOWING == {"Safari": True, "Notes": True, "Finder": True, "Spotify": False}, SHOWING)
+SHOWING.update(Notes=False)  # hidden some other way
+check("whatever is hidden, when she didn't put it away herself", do("bring back", None) and all(SHOWING.values()), SHOWING)
+del MAC.script
 mac.controls.FRONT.update(app="")
 
 # video and music
@@ -1151,6 +1178,129 @@ def spoken():
     return " ".join(did[1] for did in MAC.did if did[0] == "say" and len(did) > 1)
 
 
+# the tabs you have open, by name and by number, and the one with sound
+A_ROW = [["1", "1", False, "https://www.tradingview.com/chart/?symbol=IONQ", "IONQ 34.00 \u25b2 +6.08% Unnamed"], ["1", "2", True, "https://www.cnbc.com/2026/12/30/a.html", "Stocks rise"], ["1", "3", False, "https://www.youtube.com/watch?v=x", "How to Fix a Slice: 3 Drills - YouTube"], ["1", "4", False, "https://mail.google.com/mail/u/0/#inbox", "Inbox (3) - someone@example.com - Gmail"]]
+
+
+class SafarisMute(Node):
+    """Window > Mute This Tab: it's about the tab in front, and its name says what it would do."""
+
+    title = property(lambda self: "Unmute This Tab" if self.now() == "unmute tab" else "Mute This Tab", lambda self, _: None)
+    enabled = property(lambda self: bool(self.now()), lambda self, _: None)
+
+    def now(self):
+        return self.speakers[self.tab()].about if self.tab() in self.speakers else ""
+
+    def tab(self):
+        return next((A_ROW.index(row) + 1 for tab in MAC.tabs if tab[2] for row in A_ROW if row[3] == tab[3]), 0)
+
+
+def a_row_of_tabs(playing=(), muted=(), app="Safari"):
+    """Safari with those four, and its little speakers on some of them. Pressing a speaker itself hangs Safari, so nothing may."""
+    MAC.reset(page=A_ROW[1][3])
+    MAC.app, MAC.tabs, speakers = app, [list(tab) for tab in A_ROW], {}
+    for number in (*playing, *muted):
+        speakers[number] = Node("AXButton", about="unmute tab" if number in muted else "mute tab", value="volume high")
+    row = [Node("AXRadioButton", tab[4], kind="AXTabButton", inside=[Node("AXStaticText", value=tab[4]), *([speakers[at]] if at in speakers else []), Node("AXButton", about="close tab")]) for at, tab in enumerate(A_ROW, 1)]
+    MAC.program = Program(Node("AXWindow", "Stocks rise", (0, 25, 1400, 800), [Node("AXToolbar", inside=[Node("AXButton", about="Back")]), Node("AXOpaqueProviderGroup", inside=row), Node("AXWebArea", inside=[Node("AXButton", "Mute (m)"), Node("AXButton", "Mute this tab, says the page")])]))
+    item = SafarisMute("AXMenuItem")
+    item.speakers = speakers
+    MAC.program.bar = Node("AXMenuBar", inside=[Node("AXMenuBarItem", name, inside=[Node("AXMenu", inside=items)]) for name, items in (("Apple", []), ("Edit", [Node("AXMenuItem", "Copy")]), ("Window", [Node("AXMenuItem", "Minimize"), item]))])
+    MAC.when_pressed = lambda name: item.now() and setattr(speakers[item.tab()], "about", "mute tab" if item.now() == "unmute tab" else "unmute tab") if name.endswith("This Tab") else None
+    voice.following.forget()
+
+
+a_row_of_tabs()
+check("your tabs, read the way you'd say them", tell_shannon("What tabs do I have open?") and spoken() == "4 tabs. You're on Stocks rise on CNBC, and the others are your IonQ chart, How to Fix a Slice on YouTube and Gmail.", spoken())
+check("and shown as a list", "1. IonQ chart, up 6.08%" in said() and "2. Stocks rise (CNBC) (you're here)" in said() and "someone@example.com" not in said() + spoken(), said())
+check("then just the number", tell_shannon("Three.") and MAC.page == A_ROW[2][3] and "Switched to How to Fix a Slice: 3 Drills (YouTube)" in said(), (MAC.page, said()))
+check("then close one by its number", tell_shannon("Close number four") and [tab[3] for tab in MAC.tabs] == [tab[3] for tab in A_ROW[:3]] and "Closed Gmail" in said(), (MAC.tabs, said()))
+check("the first one is still the first", tell_shannon("And go to the first one") and MAC.page == A_ROW[0][3], (MAC.page, said()))
+a_row_of_tabs()
+check("open up my tabs: nothing's read out", tell_shannon("Open up my tags.") and not spoken() and "4. Gmail" in said(), (spoken(), said()))
+check("how many", tell_shannon("How many tabs do I have open?") and spoken() == "4 tabs.", spoken())
+a_row_of_tabs(playing=[3])
+before = MAC.volume
+check("which one is playing", tell_shannon("Which tab is that sound coming from?") and spoken() == "How to Fix a Slice on YouTube, tab 3.", spoken())
+MAC.tabs[2][4] = "Putting Basics - YouTube"  # the next video has just come on, and Safari's row of tabs is a moment behind
+check("its name has just changed, so she goes by its place in the row", tell_shannon("Which tab is that sound coming from?") and spoken() == "Putting Basics on YouTube, tab 3.", spoken())
+MAC.tabs[2][4] = A_ROW[2][4]
+check("mute it: only that tab, not the Mac", tell_shannon("Mute it") and ("AXPress", "Mute This Tab") in MAC.did and MAC.page == A_ROW[1][3] and MAC.volume == before and "Muted How to Fix a Slice on YouTube." in said() and not any("output muted" in str(did) for did in MAC.did), (MAC.did, said()))
+check("unmute it", tell_shannon("Unmute it") and ("AXPress", "Unmute This Tab") in MAC.did and MAC.page == A_ROW[1][3] and "How to Fix a Slice on YouTube has sound again." in said(), (MAC.did, said()))
+check("go to it", tell_shannon("Go to the tab that's playing") and MAC.page == A_ROW[2][3], (MAC.page, said()))
+check("mute this tab", tell_shannon("Mute this tab") and ("AXPress", "Mute This Tab") in MAC.did and ("AXPress", "mute tab") not in MAC.did, (MAC.did, said()))
+check("it's muted already", tell_shannon("Mute the YouTube tab") and not any(did[0] == "AXPress" for did in MAC.did) and "muted already" in said(), (MAC.did, said()))
+check("and which one is playing now", tell_shannon("Which tab is playing?") and spoken() == "How to Fix a Slice on YouTube is playing, but it's muted.", spoken())
+a_row_of_tabs(playing=[2, 3])
+check("two of them", tell_shannon("Which tab is playing?") and spoken() == "2 of them: Stocks rise on CNBC and How to Fix a Slice on YouTube.", spoken())
+check("mute the others", tell_shannon("Mute all the other tabs") and MAC.did.count(("AXPress", "Mute This Tab")) == 1 and MAC.page == A_ROW[1][3] and "Muted How to Fix a Slice on YouTube." in said(), (MAC.did, said()))
+a_row_of_tabs(playing=[2, 3])
+check("mute all of them", tell_shannon("Mute all my tabs") and MAC.did.count(("AXPress", "Mute This Tab")) == 2 and "Muted Stocks rise on CNBC and How to Fix a Slice on YouTube." in said() and MAC.page == A_ROW[1][3], (MAC.did, said()))
+a_row_of_tabs(playing=[3], app="Notes")
+check("from another app, and back to it", tell_shannon("Mute the YouTube tab") and ("AXPress", "Mute This Tab") in MAC.did and MAC.app == "Notes", (MAC.did, MAC.app, said()))
+a_row_of_tabs(playing=[2], app="Notes")
+check("the tab that's up, when you're in another app", tell_shannon("Which tab is playing?") and spoken() == "Stocks rise on CNBC, tab 2.", spoken())
+check("going to it brings Safari up", tell_shannon("Go to the tab that's playing") and MAC.app == "Safari" and MAC.page == A_ROW[1][3], (MAC.app, said()))
+MAC.app = "Notes"
+check("and the list", tell_shannon("What tabs do I have open?") and spoken().startswith("4 tabs. The one that's up is Stocks rise on CNBC, and the others are") and "2. Stocks rise (CNBC) (this one's up)" in said(), (spoken(), said()))
+a_row_of_tabs(playing=[2, 3])
+check("two are playing, so she doesn't guess which to close", not tell_shannon("Close the tab that's playing") and len(MAC.tabs) == 4 and "2 of them are playing" in said(), (MAC.tabs, said()))
+a_row_of_tabs(playing=[3])
+check("close the one that's playing", tell_shannon("Close the tab that's making that noise") and [tab[1] for tab in MAC.tabs] == ["1", "2", "3"] and A_ROW[2][3] not in [tab[3] for tab in MAC.tabs], (MAC.tabs, said()))
+a_row_of_tabs()
+check("none of them", tell_shannon("Which tab is playing music?") and spoken() == "Nothing's making a sound right now.", spoken())
+MAC.noted = "pid 1(coreaudiod): PreventUserIdleSystemSleep named: \"com.apple.audio.BuiltInSpeakerDevice.context.preventuseridlesleep\""
+check("another app, then", tell_shannon("Which tab is playing music?") and "another app" in spoken(), (spoken(), mac.making_sound()))
+MAC.noted = ""
+check("that tab has no sound to mute", not tell_shannon("Mute that tab") and "isn't making a sound" in said() and MAC.volume == before, said())
+MAC.when_pressed = lambda name: None
+
+# windows go back where they were
+SPOTS = {"Safari": [100, 60, 900, 700], "Notes": [300, 200, 600, 500]}
+
+
+def windows_move(code, words):
+    """The part of System Events that knows where windows are."""
+    if "set spot to position of window 1" in code:
+        return " ".join(map(str, SPOTS.get(MAC.app, [0, 0, 10, 10]))), ""
+    if "set position of window 1" in code:
+        SPOTS[words[0] or MAC.app] = [int(word) for word in words[1:5]]
+        return "", ""
+    return None
+
+
+MAC.reset()
+real_script, MAC.app = MAC.script, "Safari"
+MAC.script = lambda code, words: windows_move(code, words) or real_script(code, words)
+WERE = {name: list(spot) for name, spot in SPOTS.items()}
+mac.MOVED.clear()
+check("to the left", tell_shannon("Move this window to the left") and SPOTS["Safari"] != WERE["Safari"], SPOTS)
+check("and back", tell_shannon("Put it back how it was") and SPOTS == WERE and not MAC.keys(), (SPOTS, MAC.did))
+mac.PUT_AWAY.clear()
+check("nothing left to put back", not tell_shannon("Move the window back where it was") and SPOTS == WERE and MAC.app == "Safari" and "haven't moved" in said(), (SPOTS, said()))
+check("smaller, then bigger", tell_shannon("Make this window smaller") and tell_shannon("Maximize this window") and SPOTS["Safari"] != WERE["Safari"], SPOTS)
+check("one step back", tell_shannon("Undo that") and SPOTS["Safari"] == [190, 130, 720, 560], SPOTS)
+check("and the one before", tell_shannon("Put the window back where it was") and SPOTS == WERE, SPOTS)
+check("two side by side", tell_shannon("Put Safari on the left and Notes on the right") and SPOTS["Safari"] != WERE["Safari"] and SPOTS["Notes"] != WERE["Notes"], SPOTS)
+check("both go back", tell_shannon("Put them back") and SPOTS == WERE, SPOTS)
+del MAC.script
+for words, wanted in {"How long until my battery dies?": "with about 4 hours and 12 minutes left", "How long will my battery last?": "with about 4 hours and 12 minutes left", "When will my battery die?": "with about 4 hours and 12 minutes left", "Is my battery low?": "83 percent"}.items():
+    MAC.reset()
+    check(words, tell_shannon(words) and wanted in spoken(), spoken())
+MAC.reset(app="Safari", page="https://www.nytimes.com/")
+MAC.windows = [{"kCGWindowLayer": 25, "kCGWindowOwnerPID": 501, "kCGWindowNumber": 7, "kCGWindowBounds": {"X": 0, "Y": 0, "Width": 1440, "Height": 25}}, {"kCGWindowLayer": 0, "kCGWindowOwnerPID": 77, "kCGWindowNumber": 8, "kCGWindowBounds": {"X": 0, "Y": 0, "Width": 900, "Height": 700}}, {"kCGWindowLayer": 0, "kCGWindowOwnerPID": 501, "kCGWindowNumber": 9, "kCGWindowBounds": {"X": 0, "Y": 0, "Width": 900, "Height": 700}}]
+real_list, sys.modules["Quartz"].CGWindowListCopyWindowInfo = sys.modules["Quartz"].CGWindowListCopyWindowInfo, lambda how, which: MAC.windows
+check("a picture of just the window you're in", tell_shannon("Take a screenshot of this window") and any(did[0] == "screencapture" and "-l9" in did for did in MAC.did) and "Saved to" in said(), (MAC.did, said()))
+sys.modules["Quartz"].CGWindowListCopyWindowInfo = real_list
+MAC.reset()
+MAC.battery = "Now drawing from 'AC Power'\n -InternalBattery-0\t61%; charging; 1:05 remaining present: true"
+check("charging: when it'll be full", tell_shannon("How long until it's fully charged?") and spoken() == "Your battery is at 61 percent, and it'll be full in about 1 hour and 5 minutes.", spoken())
+MAC.battery = "Now drawing from 'AC Power'\n -InternalBattery-0\t100%; charged; 0:00 remaining present: true"
+check("full", tell_shannon("How much battery do I have?") and spoken() == "Your battery is at 100 percent, and plugged in.", spoken())
+MAC.reset(app="Safari", page="https://www.nytimes.com/")
+check("everything but one app", tell_shannon("Hide everything except Safari") and MAC.app == "Safari" and any(did[0] == "script" and "set shown to" in did[1] for did in MAC.did), MAC.did)
+MAC.reset()
+
 for words, wanted in {"What time do they close?": "Second Cup closes at 10 PM.", "Are they open right now?": "Second Cup is open. It closes at 10 PM.", "What's their number?": "Second Cup: (217) 555-0113.", "Where is it?": "Second Cup is at 200 Oak Rd, Springfield.", "How expensive is it?": "Second Cup is $1 to $10 a person.", "What kind of place is it?": "Second Cup is a coffee shop.",
         "Is it any good?": "Second Cup has 4.6 stars from 1,234 reviews. People say this coffee shop has friendly staff, quick service, and the best cinnamon rolls in town.", "Do they have a drive-through?": "Yes: \u201cHas drive-through\u201d."}.items():
     a_cup()
@@ -1646,7 +1796,7 @@ check("the top right corner", do("window", ("top right", None)) and [d[-4:] for 
 check("a smaller window", do("window", ("smaller", None)) and [d[-4:] for d in MAC.did if d[0] == "script"][-1] == ("140", "105", "1120", "640"), MAC.did)
 check("restart", do("restart", None) and mac.QUITTING == "restart")
 mac.QUITTING = False
-usual = voice.platform, voice.threading, voice.subprocess, voice.ears.ON
+usual = voice.platform, voice.threading, voice.scripts.command, voice.ears.ON
 voice.platform, voice.threading = Bag(machine=lambda: "arm64"), Bag(Thread=lambda target, **_: Bag(start=target))
 checkup, chosen = voice.checkup, []
 usual_clips, checkup.clips = checkup.clips, lambda phrases=(): [("Scroll down.", None)]
@@ -1659,9 +1809,9 @@ check("get faster: what's here can use the chip", do("faster", None) and not any
 mac.QUITTING = False
 chosen.clear()
 voice.ears.quickest = lambda name, spoken, cores: 1 / 0
-voice.subprocess = Bag(run=lambda command, **_: Bag(returncode=1, stdout="", stderr="ERROR: no internet"))
+voice.scripts.command = lambda command, seconds=0, **_: Bag(returncode=1, stdout="", stderr="ERROR: no internet")
 check("get faster with no internet", do("faster", None) and "didn't go in" in said() and not mac.QUITTING and "no internet" in voice.MISSED.read_text(), said())
-voice.subprocess = Bag(run=lambda command, **_: Bag(returncode=int("-c" in command), stdout="", stderr=""))
+voice.scripts.command = lambda command, seconds=0, **_: Bag(returncode=int("-c" in command), stdout="", stderr="")
 check("mlx goes in but can't be used", do("faster", None) and "didn't go in" in said() and not mac.QUITTING, said())
 voice.ears.ON = "the graphics chip"
 check("already as fast as it goes", do("faster", None) and "already" in said() and not mac.QUITTING, said())
@@ -1670,7 +1820,7 @@ voice.platform = Bag(machine=lambda: "x86_64")
 check("get faster on an older Mac", not do("faster", None) and not mac.QUITTING, said())
 
 # "Shannon, finish setting up"
-voice.platform, voice.subprocess, voice.ears.ON = Bag(machine=lambda: "arm64"), usual[2], "the processor"
+voice.platform, voice.scripts.command, voice.ears.ON = Bag(machine=lambda: "arm64"), usual[2], "the processor"
 allowed_all = buttons.allowed, buttons.version, buttons.ask_for_it, buttons.only_some_apps
 opened = []
 buttons.version, buttons.ask_for_it, buttons.allowed, buttons.only_some_apps = lambda: (27, 3), lambda: opened.append("its page"), lambda: False, lambda: False
@@ -1709,7 +1859,7 @@ SHOWN.clear()
 check("only the first time", hands.hello()[1] and not SHOWN, said())
 check("then pictures of the screen", do("set up", None) and "Last one" in said() and not any("mcpb" in str(d) for d in MAC.did), said())
 MAC.screen_allowed = True
-check("nothing left", do("set up", None) and "Everything's set up" in said() and not MAC.did[1:], (said(), MAC.did))
+check("nothing left to open or to install", do("set up", None) and "Everything's set up" in said() and not any(did[0] == "open" or "pip" in did for did in MAC.did), (said(), MAC.did))
 scripts.remember(claude="")
 SHOWN.clear()
 check("nothing left to mention", hands.hello()[1] and "Claude is connected" in said() and "finish" not in said(), said())
@@ -1717,7 +1867,7 @@ check("nothing left to mention", hands.hello()[1] and "Claude is connected" in s
 scripts.remember(claude="")
 check("the extension file is gone", not do("set up", None) and "missing" in said() and "Press Install" not in said(), said())
 hands.HERE = Path(__file__).resolve().parent
-voice.platform, voice.threading, voice.subprocess, voice.ears.ON = usual
+voice.platform, voice.threading, voice.scripts.command, voice.ears.ON = usual
 checkup.clips = usual_clips
 MAC.did.clear()
 MAC.reset(app="Notes", page="")

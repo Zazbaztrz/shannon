@@ -14,7 +14,6 @@ import json
 import os
 import re
 import socket
-import subprocess
 import tempfile
 import threading
 import time
@@ -36,6 +35,7 @@ import safari
 import screen
 import scripts
 import spotify
+import tabs as tab_list
 import videos
 
 HERE = Path(__file__).resolve().parent
@@ -191,7 +191,7 @@ def look(everything=False, find="", picture=False):
     if place["name"] == "Safari":
         tabs = safari.read_tabs() or []
         if len(tabs) > 1:
-            top.append("Tabs: " + ", ".join(f"{tab['title'][:50]}{' (this one)' if tab['current'] else ''}" for tab in tabs[:20]))
+            top.append("Tabs: " + ", ".join(f"{number}. {tab_list.called(tab['address'], tab['title'])[0]}{' (this one)' if tab['current'] else ''}" for number, tab in enumerate(tabs[:20], 1)))
     hud.show(f"Claude is looking at {place['name']}", 2)
     if "tradingview" in links.host(place["page"] or ""):
         return "\n".join([*top, "It's a TradingView chart. To see it, look with picture: true. `do` can change the symbol and the timeframe. Shannon doesn't read or press anything else there."]), True
@@ -238,10 +238,10 @@ def take_picture(place):
     hud.clear()
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "screen.jpg"
-        taken = subprocess.run(["screencapture", "-x", "-m", "-t", "jpg", str(file)], capture_output=True).returncode == 0
+        taken = scripts.command(["screencapture", "-x", "-m", "-t", "jpg", str(file)], capture_output=True).returncode == 0
         if not taken or not file.exists():
             return "The picture didn't work.", False
-        subprocess.run(["sips", "-Z", "1400", "-s", "formatOptions", "60", str(file)], capture_output=True)
+        scripts.command(["sips", "-Z", "1400", "-s", "formatOptions", "60", str(file)], capture_output=True)
         seen = base64.b64encode(file.read_bytes()).decode()
     hud.show("Claude took a picture of your screen", 2)
     return in_front(place), True, seen
@@ -515,7 +515,7 @@ def connect(_=None):
         hud.tell("The extension file is missing from Shannon's folder.")
         return False
     hud.tell("Opening it in Claude. Press Install there, and I'll tell you when it's connected.", 10)
-    if subprocess.run(["open", "-a", "Claude", str(file)], capture_output=True).returncode:
+    if scripts.command(["open", "-a", "Claude", str(file)], capture_output=True).returncode:
         hud.tell("I couldn't open Claude's app. Open it yourself, then say that again.", 12)
         return False
     if not connected():
@@ -562,7 +562,7 @@ def wait_for_claude(mine, longest=300):
         elif not seen and not told and now - started > 12:
             told = True
             if showing is False:
-                subprocess.run(["open", "-R", str(HERE / "Shannon.mcpb")], capture_output=True)
+                scripts.command(["open", "-R", str(HERE / "Shannon.mcpb")], capture_output=True)
                 hud.tell("I don't see an Install button in Claude. Open Claude's Settings, then Desktop app, then Manage next to Extensions, and drag Shannon.mcpb onto that page from the folder I just opened.", 30)
             else:
                 hud.tell("If Claude isn't showing an Install button, open its Settings, then Desktop app, then Manage next to Extensions, and drag Shannon.mcpb onto that page from my folder.", 25)

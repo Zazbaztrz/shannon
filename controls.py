@@ -441,6 +441,12 @@ def windows(text, apps):
         return "desktop", None
     if full(r"(?:bring|put|get) (?:everything|all of (?:it|them)|(?:all )?(?:my|the) (?:windows|apps|stuff))(?: (?:right )?back)(?: up)?|(?:bring|put) back (?:everything|(?:all )?(?:my|the) (?:windows|apps|stuff))|(?:unhide|un-hide|show) (?:everything|all of (?:it|them)|(?:all )?(?:my|the) (?:windows|apps))(?: again)|(?:unhide|un-hide) (?:everything|all of (?:it|them)|(?:all )?(?:my|the) (?:windows|apps)|it|that|this)|show me (?:my|the) (?:windows|apps) again|(?:un-?minimi[sz]e|un minimi[sz]e)(?: (?:it|that|this|(?:the|that|this|my) window))?|(?:bring|get|put) (?:the|that|my) window back(?: up)?|bring back (?:the|that) window", text):
         return "bring back", None
+    if full(r"(?:put|move|set|get) (?:this|the|my|that) windows? back(?: to)? (?:where|how|the way) (?:it|they) (?:was|were)(?: before)?|put (?:this|the|my|that) window back (?:to|in) (?:its|the) (?:old|original|normal|last) (?:size|place|spot|position)", text):
+        return "window", ("back", None)
+    match = full(rf"(?:hide|minimi[sz]e|clear|put away) (?:every ?thing|every (?:app|window)|all(?: of)?(?: (?:the|my))?(?: other)? (?:windows|apps)|all the others?)(?: else)?,? (?:except|but|besides|other than|apart from)(?: for)? {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?", text)
+    if match and (match["a"].lower() in ("this", "this one", "window", "app", "it") or apps(match["a"])):
+        only = apps(match["a"]) if match["a"].lower() not in ("this", "this one", "window", "app", "it") else None
+        return ("steps", [("app", only), ("key", "hide others")]) if only else ("key", "hide others")
     match = full(rf"hide {THE}(?P<a>[\w .&'\-]+?)(?: {WINDOW})?", text)
     if match and (match["a"].lower() in ("it", "this", "that", "window", "app") or apps(match["a"])):
         return "hide", apps(match["a"]) if match["a"].lower() not in ("it", "this", "that", "window", "app") else None
@@ -679,6 +685,8 @@ def practice(text):
 
 
 def screenshots(text):
+    if full(r"(?:(?:take|grab|get|capture|snap|save|do|make)(?: me)?(?: a)? )?(?:screen ?shot|screen ?grab|picture|shot|snapshot|capture) (?:of )?(?:just |only )?(?:this|the|my|that) (?:window|app)(?: only| here)?(?:,? (?:and )?(?:save|put|drop)(?: it)? (?:to|on|onto|in) (?:my |the )?desktop| (?:to|on|onto) (?:my |the )?desktop| please| for me)*|(?:take|grab|get)(?: me)? a window (?:screen ?shot|screen ?grab|capture)(?: please)?", text):
+        return "screenshot", "window"
     opened = full(r"(?P<a>(?:(?:can|could) you |please )*(?:take|grab|get|snap)(?: me)?(?: a)? (?:screen ?shot|screen ?grab|picture of (?:my|the|this) screen).{0,30}?),? (?:and|then|and then) (?:then )?(?:open|show me|show|pull up|let me see|bring up)(?: up)? (?:it|that)(?: up)?(?: (?:for me|please))*", text)
     taken = opened and screenshots(opened["a"])
     if taken == ("screenshot", "file"):
@@ -687,7 +695,7 @@ def screenshots(text):
         return "screenshot", "clipboard"
     if full(r"(?:(?:take|grab|get|capture|snap|save|do|make)(?: me)?(?: a| another)? )?(?:screen ?shot|screen ?grab|screen capture|picture of (?:my|the|this) screen|snapshot of (?:my|the|this) screen)(?: (?:of|this|that|it|my|the|screen|page|everything|for me|please|and|save|put|drop|leave|to|on|onto|desktop|a))*", text) and not re.search(r"\b(?:send|claude|tell|explain|what)\b", text, re.I):
         return "screenshot", "clipboard" if re.search(r"\b(?:clipboard|copy)\b", text, re.I) else "file"
-    if full(r"(?:take|grab|get)(?: me)?(?: a)? screen ?shot(?: of .{1,20})? (?:and copy it|to (?:the|my) clipboard)|copy (?:my|the|this) screen", text):
+    if full(r"(?:take|grab|get)(?: me)?(?: a)? screen ?shot(?: of .{1,20})? (?:and copy it|to (?:the|my) clipboard)|copy (?:my|the|this) screen|copy a (?:new )?screen ?shot(?: of (?:this|my screen|the screen))?(?: to (?:the|my) clipboard)?", text):
         return "screenshot", "clipboard"
     return None
 
@@ -715,6 +723,9 @@ def files(text):
         return "file", (match["q"], "open")
     if full(PLAIN_FOLDER, text):
         return None  # commands.py opens these by name
+    there = full(rf"(?P<v>open|pull up|bring up|find|locate|show|get|where(?:'s| is))(?: me)?(?: up)? (?:the|that|my|a) {FILE} (?:(?:that's|that is) )?(?:on|in) (?:my |the )?(?:desktop|documents|downloads|computer|mac)(?: folder)? (?:called|named|titled) (?P<q>\S.{{0,60}}?)(?: (?:please|for me))*", text)
+    if there:
+        return "file", (there["q"], "open" if re.match(r"(?:open|pull|bring)", there["v"], re.I) else "show")
     match = full(r"where did i (?:save|saved|store|download) (?:my |the |that |those |it as )?(?P<q>(?!it\b|them\b|this\b).+?)(?: (?:file|document|doc))?", text)
     if match and len(match["q"].split()) <= 5:
         return "file", (match["q"], "show")
@@ -1422,6 +1433,10 @@ def from_today(text, today):
         left = (last - today).days
         if unit == "trading days":
             return None  # the market's own calendar knows about its holidays
+        if not left and unit in ("days", "weeks"):
+            return f"0 days. Today's the last day of the {whole}."
+        if left < 7 and unit == "weeks":
+            unit = "days"
         many = left if unit == "days" else left // 7 if unit == "weeks" else (last.month - today.month) if unit == "months" else sum((today + timedelta(days=n)).weekday() < 5 for n in range(1, left + 1))
         extra = left % 7 if unit == "weeks" else 0
         word = unit if many != 1 else unit[:-1]
@@ -1487,7 +1502,7 @@ def answers(text):
         return "answer", ("say", counted)
     if full(r"(?:what(?:'s| is)? (?:the |today's )?(?:date|day)(?: is it| today| is today)*|what day (?:of the week )?is (?:it|today)(?: today)?|what(?:'s| is) today(?:'s date)?|today's date|(?:tell|give) me the date)", text):
         return "answer", ("date", "")
-    if full(r"(?:how(?:'s| is) (?:my |the )?battery(?: (?:doing|looking|life))?|what(?:'s| is) (?:my |the )?battery(?: (?:at|level|percentage|life|percent|status))*|(?:check )?(?:my |the )?battery(?: (?:level|percentage|life|percent|status|check))?|how much (?:battery|charge|power) (?:do i have|have i got|is)(?: left)?|am i (?:charging|plugged in)|do i need (?:to (?:charge|plug in|plug this in|charge (?:up|this|it|my \w+))|my charger|a charge)|is (?:my|the) (?:computer|mac|laptop) (?:charging|plugged in))", text):
+    if full(r"(?:how(?:'s| is) (?:my |the )?battery(?: (?:doing|looking|life))?|what(?:'s| is) (?:my |the )?battery(?: (?:at|level|percentage|life|percent|status))*|(?:check )?(?:my |the )?battery(?: (?:level|percentage|life|percent|status|check))?|how much (?:battery|charge|power) (?:do i have|have i got|is)(?: left)?|how (?:long|much longer) (?:until|till|before) (?:my |the )?(?:battery|mac|laptop|computer) (?:dies|is dead|runs out|gives out|is empty|needs (?:a charge|charging|to (?:be )?charged?))|how long (?:until|till|before) (?:it's|it is|my \w+(?:'s| is)|the battery(?:'s| is)) (?:fully |all |done )?(?:charged|charging|full)|when will (?:it|my \w+|the battery) be (?:fully |all |done )?(?:charged|charging|full)|am i (?:charging|plugged in)|do i need (?:to (?:charge|plug in|plug this in|charge (?:up|this|it|my \w+))|my charger|a charge)|is (?:my|the) (?:computer|mac|laptop) (?:charging|plugged in))", text):
         return "answer", ("battery", "")
     when = days(text)
     if when:

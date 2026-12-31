@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import controls
 import links
+import tabs
 
 GO = r"(?:(?:go|take me|get me|head|jump|switch|bring me|hop)(?: back| over)*(?: (?:to|on|in|into|onto))?|open(?: up)?|show me|pull up|bring up|check(?: out)?|let me see|see|visit|view|click(?: on)?|look at|give me)"
 MY = r"(?:the |my |your |our )?"
@@ -384,7 +385,7 @@ def go_to_part(name):
         return False
     open_already = next((one for one in safari.read_tabs() or [] if not one["current"] and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", one["title"], re.I)), None)
     if open_already and safari.go_to(open_already):
-        mac.tell(f"Switched to {open_already['title'][:60]}")
+        mac.tell(f"Switched to {tabs.called(open_already['address'], open_already['title'])[0]}")
         safari.VISITED.append(open_already["address"])
         return True
     there = [link for link in safari.read_page(tab) if len(link.title.split()) <= len(name.split()) + 3]  # a menu's words are short. "The leaderboard" isn't a headline with it in the middle

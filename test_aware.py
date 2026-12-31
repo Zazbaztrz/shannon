@@ -239,6 +239,7 @@ import asking
 import following
 import onward
 import picking
+import tabs
 import re
 import shortcuts
 import videos
@@ -251,6 +252,8 @@ for one in aware.NEW:  # every example she gives has to work, in the order she g
         if up:
             go_to(SAFARI, up)
         did = understood(example)
+        if did == ("tab", ("list", [], None)):  # these are the ones she'd have listed
+            tabs.LISTED["tabs"] = [{"window": "1", "index": str(at), "current": at == 1, "address": address, "title": title} for at, (address, title) in enumerate((("https://www.tradingview.com/chart/?symbol=NVDA", "NVDA 187.54"), ("https://www.linkedin.com/feed/", "Feed | LinkedIn"), (NEWS, "Stocks rise"), ("https://www.espn.com/", "ESPN"), ("https://www.youtube.com/", "YouTube")), 1)]
         if did:
             following.did(example, did)
             onward.heard(example, did)

@@ -101,13 +101,13 @@ def fast_cores():
     """How many of the Mac's quick cores to use. The slow ones only hold the others up."""
     if not IS_MAC:
         return 0
-    found = subprocess.run(["sysctl", "-n", "hw.perflevel0.logicalcpu"], capture_output=True, text=True)
+    found = scripts.command(["sysctl", "-n", "hw.perflevel0.logicalcpu"], capture_output=True, text=True)
     return max(4, int(found.stdout)) if found.returncode == 0 and found.stdout.strip().isdigit() else 0
 
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "econ", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "videos", "inside", "tells", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "econ", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "tabs", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "videos", "inside", "tells", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -150,7 +150,7 @@ def newer_me():
     if changed == ME["version"] or time.time() - latest / 1e9 < 4 or any(not alarm.does or when - time.time() < 20 for when, _, alarm in mac.TIMERS) or mac.DICTATING:
         return False
     ME["version"] = changed
-    starts = subprocess.run([sys.executable, "-c", "import voice"], cwd=HERE, capture_output=True, text=True)
+    starts = scripts.command([sys.executable, "-c", "import voice"], cwd=HERE, seconds=60, capture_output=True, text=True)
     if starts.returncode:
         print(f"The new voice.py doesn't start, so I'm staying on this one: {(starts.stderr.strip().splitlines() or ['no reason given'])[-1]}")
     return not starts.returncode
@@ -249,7 +249,7 @@ def run_command(kind, target):
             replies.sent(target)
             time.sleep(0.4)
             if came_from:
-                subprocess.run(["open", "-b", came_from])
+                scripts.command(["open", "-b", came_from])
         tell("Asked in a new chat." if target and SEND else "New chat.")
         return True
     if not IS_MAC:
@@ -260,7 +260,7 @@ def run_command(kind, target):
         if kind in part.DOES:
             return bool(part.DOES[kind](target))
     tell(f"Opening {target}" if kind == "app" else f"Opening your {Path(target).name} folder")
-    opened = mac.bring_up(target) if kind == "app" else None if subprocess.run(["open", str(Path.home() / target)], capture_output=True).returncode else True
+    opened = mac.bring_up(target) if kind == "app" else None if scripts.command(["open", str(Path.home() / target)], capture_output=True).returncode else True
     if opened is None and kind == "app" and target in vocab.WEB_VERSIONS:
         tell(f"{target} isn't on this Mac, so here's the website.")
         return run_command("url", vocab.WEB_VERSIONS[target])
@@ -375,8 +375,8 @@ def time_of(job):
 
 
 def add_mlx():
-    added = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary", ":all:", "mlx"], capture_output=True, text=True)
-    works = not added.returncode and subprocess.run([sys.executable, "-c", "import mlx.core as mx; assert mx.metal.is_available()"], capture_output=True).returncode == 0
+    added = scripts.command([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary", ":all:", "mlx"], seconds=900, capture_output=True, text=True)
+    works = not added.returncode and scripts.command([sys.executable, "-c", "import mlx.core as mx; assert mx.metal.is_available()"], seconds=60, capture_output=True).returncode == 0
     if works:
         mac.restart(None)
         return
@@ -517,7 +517,7 @@ def focus_claude():
                 return True
         return False
     if IS_WINDOWS:
-        done = subprocess.run(
+        done = scripts.command(
             [
                 "powershell",
                 "-NoProfile",
@@ -601,7 +601,7 @@ def deliver(text, to_claude, send, extra="", picture=False):
     else:
         pyperclip.copy(kept or "")
     if came_from and not stay and not here_already:
-        subprocess.run(["open", "-b", came_from])
+        scripts.command(["open", "-b", came_from])
     if to_claude and IS_MAC:
         replies.sent(text)
     return True
