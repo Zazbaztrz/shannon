@@ -539,10 +539,10 @@ def language(text):
 
 
 def words(text):
-    match = full(rf"{ASK}how (?:do|would|does|is) (?:you|i|we|one|someone)? ?(?:spell|spelled)(?: the word)? (?P<x>(?!(?:it|that|this|them|out|my|your|his|her)\b)[\w'-]+(?: [\w'-]+)?)", text) or full(rf"{ASK}spell(?: out)?(?: the word)? (?P<x>(?!check|it|that|out)[\w'-]+)(?: (?:out|for me|please))*", text)
+    match = full(rf"{ASK}how (?:do|would|does|is) (?:you|i|we|one|someone)? ?(?:spell|spelled)(?: the word)? (?P<x>(?!(?:it|that|this|them|out|my|your|his|her)\b)[\w'-]+(?: [\w'-]+){{0,3}})", text) or full(rf"{ASK}spell(?: out)?(?: the words?)? (?P<x>(?!check|it|that|out)[\w'-]+(?: (?!(?:out|for|please)\b)[\w'-]+){{0,3}})(?: (?:out|for me|please))*", text)
     if match:
         said = match["x"]
-        return "answer", ("say", f"{said}: {', '.join(letter.upper() for letter in said if letter.isalnum())}.")
+        return "answer", ("say", f"{said}: " + " ".join(f"{', '.join(letter.upper() for letter in word if letter.isalnum())}." for word in said.split()))
     match = full(rf"{ASK}(?:define|what(?:'s|s| is) the definition of|(?:give me |show me )?(?:the |a )?definition of|look up the word)(?: the word)? (?P<x>(?!it\b|that\b|this\b|my\b|our\b)[\w'-]+(?: [\w'-]+)?)", text)
     if match:
         return "define", match["x"].lower()

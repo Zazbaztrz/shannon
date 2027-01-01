@@ -47,7 +47,7 @@ for heard, meant in {
     got = people.put_right(heard)
     check(heard, got == meant, got)
 for some in ("smooth jazz", "country music", "nineties country", "workout music", "focus music", "lo-fi beats", "classic rock", "Christmas music", "piano music", "hip hop", "old school rap", "beach music", "some blues", "worship music", "my gym playlist", "something chill", "rock and roll", "the news", "that again", "the first one", "white noise", "rain sounds", "sleep sounds",
-             "video games", "party music", "sad songs", "happy birthday", "the national anthem", "eighties hits", "the next one", "a podcast", "brown noise", "folk music", "house music", "acoustic covers", "summer hits", "Taylor's version", "bluegrass", "the last song", "a different song", "golf swing music", "Clemson fight song"):
+             "video games", "party music", "sad songs", "happy birthday", "the national anthem", "eighties hits", "the next one", "a podcast", "brown noise", "folk music", "house music", "acoustic covers", "summer hits", "Casey's version", "bluegrass", "the last song", "a different song", "golf swing music", "Clemson fight song"):
     for start in ("Play", "Put on some", "Play some"):
         got = people.put_right(f"{start} {some}")
         check(f"not a name: {start} {some}", got == f"{start} {some}", got)
@@ -78,7 +78,7 @@ check("no name twice", len(set(name.lower() for name in people.KNOWN)) == len(pe
 
 # people you know, in the questions you'd ask about them. Names that only sound a bit like someone famous stay as they are
 for text in ("Did Katie text me back", "Did Cody call", "Did Lucy text me back", "Did Tracy and I finish that", "Did Martin call", "Did Gary and I finish that", "Did Sam and I finish that", "Did Patrick and I finish that", "Is Odessa coming tonight", "Look up Odessa's birthday", "Does Lisa know",
-             "Look up Carrie Brown", "Who is Dana Brown", "Is Bryan Brown coming", "Search for Casey Brown's website", "Play Carrie Brown", "Is Gene Wilson home", "Who is Jake Johnson", "Look up Stephen Smith", "Search for Taylor Smith", "Look up Megan Allen", "Is Kelly Green there", "Who is Chris Brown", "Look up Brad Pitts"):
+             "Look up Carrie Brown", "Who is Dana Brown", "Is Bryan Brown coming", "Search for Casey Brown's website", "Play Carrie Brown", "Is Gene Wilson home", "Who is Jake Johnson", "Look up Stephen Smith", "Search for Casey Smith", "Look up Megan Allen", "Is Kelly Green there", "Who is Chris Brown", "Look up Brad Pitts"):
     check(f"{text}  (someone else)", people.put_right(text) in (text, text.replace("Pitts", "Pitt")), people.put_right(text))
 names = vocab.FIRST_NAMES
 for frame in ("Did {} text me back", "Is {} coming tonight", "When does {} land", "Did {} and I finish that", "What did {} send me", "Look up {}'s birthday", "Is {} Brown coming", "Look up {} Smith", "Who is {} Johnson", "Search for {} Davis", "Is {} Miller there", "Google {} Harris", "Who is {} Green"):

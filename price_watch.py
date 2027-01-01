@@ -33,8 +33,8 @@ TELL = (r"(?:let me know|give me (?:a (?:heads[- ]?up|shout|ping|holler|buzz|war
 WHEN = r"(?:for )?(?:when(?:ever)?|if|once|as soon as|the (?:second|minute|moment)(?: that)?|in case)"
 PRICE = r"\$?(?:\d{1,3}:\d\d|\d(?:[\d,]*\d)?(?:\.\d+)?(?: ?k\b| \d[\d.]*)?|(?!(?:a|an)\b(?! (?:hundred|thousand|million)))" + controls.NUMBER + r")(?: (?:dollars?|bucks|a share|even|flat|points?))*"
 GOES = r"(?:goes?|gets?|is|trades?|moves?|comes?|pushes|closes?|crosses|pops?|breaks?)"
-ABOVE = rf"(?:(?:{GOES}|climbs|rises|rallies|runs)(?: back)?(?: up)? (?:above|over|past|higher than|more than)|tops|clears|takes out|reclaims|retakes)"
-BELOW = rf"(?:(?:{GOES}|falls|drops|dips|slips|sinks)(?: back)?(?: down)? (?:below|under|beneath|lower than|less than)|loses)"
+ABOVE = rf"(?:(?:{GOES}|climbs?|rises?|rall(?:ies|y)|runs?)(?: back)?(?: up)? (?:above|over|past|higher than|more than)|tops?|clears?|takes? out|reclaims?|retakes?)"
+BELOW = rf"(?:(?:{GOES}|falls?|drops?|dips?|slips?|sinks?)(?: back)?(?: down)? (?:below|under|beneath|lower than|less than)|loses?|lost)"
 HITS = r"(?:(?P<past>hit)|hits|reach(?:es)?|touch(?:es)?|tags?|crosses|breaks(?: through)?|(?:gets?|goes|comes|climbs|rises|rallies|runs|falls|drops|dips|pulls)(?: back)?(?: up| down)? to|(?:is|gets|trades)(?: back)? at|prints)"
 MOVE = rf"(?:(?P<up>{ABOVE})|(?P<down>{BELOW})|(?P<hits>{HITS}))"
 AFTER = r"(?:[\s,]+(?:either way|in either direction|again|today|tonight|please|for me|right away|on the chart|on trading ?view|this (?:morning|afternoon|week)|tomorrow|thanks|thank you|bro|man))*"
@@ -376,18 +376,20 @@ def shown(price):
 
 
 HOW_NOW = r"(?: (?:right now|now|at the moment|currently|today|so far|on (?:this|the day|the chart|here)|of (?:this|it)))*"
+STILL_LOADING = re.compile(r"(?:Live stock, .*|TradingView|Untitled|Loading\b.*|https?://.*)$", re.I)  # a chart's tab before its price is in the name
 WHATS_THE_PRICE = re.compile(
     rf"^{FIRST}(?:shannon[\s,]+)?(?:(?:so |and )?(?:what(?:'s| is| was)?|tell me|read me|give me|check|show me|say)(?: me)? (?:the|its) (?:current |live |latest |last )?(?:price|quote)|(?:the )?(?:price|quote)(?: check)?|what (?:price|level) (?:is|are) (?:it|this|we)(?: at| trading at)?"
-    rf"|(?:what|where)(?:'s| is|'re| are) (?:it|this|we|price|that)(?: (?:at|trading(?: at)?|sitting(?: at)?|going for))|how much is (?:it|this)(?: (?:at|trading (?:at|for)|going for))|where(?:'s| is) (?:it|this) trading|how(?:'s| is) (?:it|this|that|the stock|the market) (?:doing|trading|moving)"
+    rf"|(?:what|where)(?:'s| is|'re| are) (?:it|this|we|price|that)(?: (?:at|trading(?: at)?|sitting(?: at)?|going for))|how much is (?:it|this)(?: (?:at|trading (?:at|for)|going for))|where(?:'s| is) (?:it|this) trading|how(?:'s| is) (?:it|this|that|the stock) (?:doing|trading|moving)"
     rf"|(?:is|are) (?:it|this|we) (?:(?:up|down|green|red)(?: or (?:up|down|green|red|not))?)|how (?:much|far) (?:is|are) (?:it|this|we) (?:up|down)|(?:what|how many) percent(?:age)? (?:is|are) (?:it|this|we) (?:up|down)|what(?:'s| is) (?:it|this) (?:up|down)(?: (?:on the day|by))?){HOW_NOW}[\s.?!]*$", re.I)
 
 
+HOW_FAR_IS = re.compile(r"^(?:shannon[\s,]+)?how (?:far|many points|many dollars|much)(?: (?:away|off|up|down))? is (?:it (?:from|to) )?(?P<n>[$\d][\d.,]*)(?: (?:from here|from now|away|off))?[\s.?!]*$", re.I)
 HOW_FAR = re.compile(rf"^{FIRST}(?:shannon[\s,]+)?how (?:far|close|near|much|many)(?: (?:more|further|farther|higher|lower|away|off|points|dollars|bucks|percent))*(?: (?:is|are|am|does|'s) (?:we|it|this|that|i|the price|price))?(?: (?:away|off|have|has|need))?(?: (?:from|to|till|until|of|before))+ (?:(?:go|get|hit|reach|break|hitting|reaching|getting|breaking|we hit|it hits) (?:to |back to )?)?(?P<n>[$\w][\w$.,' -]*?)(?: (?:from here|now|right now|away|again))*[\s.?!]*$", re.I)
 
 
 def how_far(text):
     """"How far are we from 28,000?", with its chart up: how many points or dollars, and the percent."""
-    chart, asked = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or ""), HOW_FAR.match(text.replace("\u2019", "'").strip())
+    chart, asked = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or ""), HOW_FAR.match(text.replace("\u2019", "'").strip()) or HOW_FAR_IS.match(text.replace("\u2019", "'").strip())
     if not chart or not asked:
         return None
     now = float(chart["p"].replace(",", "").replace("\u2212", "-"))
@@ -403,8 +405,13 @@ def how_far(text):
 
 def price_here(text):
     """"What's the price?" with a chart in front of you: ("answer", ("say", ...)), read off the tab. None when that isn't what you asked, or there's no price there."""
-    chart = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or "")
-    if not chart or not WHATS_THE_PRICE.match(text.replace("\u2019", "'").strip()):
+    title, asked = controls.FRONT.get("title") or "", text.replace("\u2019", "'").strip()
+    here = "tradingview.com/chart" in controls.FRONT["page"]
+    chart = here and IN_THE_NAME.match(title)
+    far = HOW_FAR.match(asked) or HOW_FAR_IS.match(asked)
+    if here and STILL_LOADING.match(title) and (WHATS_THE_PRICE.match(asked) or far and controls.number(far["n"]) is not None):
+        return "answer", ("on the chart", text)
+    if not chart or not WHATS_THE_PRICE.match(asked):
         return how_far(text)
     return "answer", ("say", in_words(chart, controls.FRONT["title"]))
 

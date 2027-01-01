@@ -103,7 +103,7 @@ def somewhere_else(said, old, before):
         kind = {"vid": "videos", "rev": "reviews", "new": "news"}.get(videos["k"][:3].lower(), "pictures")
         if kind == "videos" and "udm=2" in old[1]:  # from pictures of a place to videos of it
             return ("url", commands.search_site("youtube", words)), f"search YouTube for {words}"
-        page = commands.google(words if kind in ("videos", "pictures") else f"{words} {kind}") + {"videos": "&udm=7", "pictures": "&udm=2"}.get(kind, "")
+        page = f"https://www.google.com/search?{urlencode({'q': words, 'udm': 7 if kind == 'videos' else 2})}" if kind in ("videos", "pictures") else commands.google(f"{words} {kind}")
         return ("url", page), f"search for {kind} {'about' if kind == 'news' else 'of'} {words}"
     match = full(
         rf"{SO}(?:(?P<v>do|try|run|search|look|check|pull|bring|find|show|get|see|use|go|put)(?: me)?(?: (?:up|for))?(?: (?P<o>the same(?: (?:thing|search|one))?|that(?: one)?|it|this|them|those|some|one))?(?: up)?|(?:the |that )?same(?: (?:thing|search|one))?|(?P<w>(?:what|how) about)|it|that)?\s*"
@@ -115,11 +115,11 @@ def somewhere_else(said, old, before):
         return None  # "what about Publix?", after Harris Teeter's hours, is about its hours
     if site == "spotify" if old[0] == "spotify" else commands.names_of(old[1]) & {commands.norm(site).replace(" ", "")}:
         return None  # it's there already
-    words = re.sub(r"^(?:pictures|photos|images|videos) of ", "", re.sub(r" near me$", "", words), flags=re.I)
+    words = re.sub(r"^(?:pictures|photos|images|videos) of ", "", words if site in ("google", "bing", "duckduckgo", "duck duck go") else re.sub(r" near me$", "", words), flags=re.I)
     return ("url", commands.google(words) if site == "google" else commands.search_site(site, words)), f"search {site} for {words}"
 
 
-FILTERS = [(re.compile(rf"{SO}(?:(?:find|show|give|get)(?: me)?|i want|just|only|sort(?: it| them| these)?(?: by)?|from|put|do you have|are there|any|some|something|anything|the ones|ones|the|with)?(?: (?:just|only|something|anything|some|any|the|ones?|by|from|with|that are|that's))*\s*(?:{asks})"
+FILTERS = [(re.compile(rf"{SO}(?:(?:find|show|give|get)(?: me)?|i want|just|only|(?:sort|filter)(?: it| them| these)?(?: by)?|from|put|do you have|are there|any|some|something|anything|the ones|ones|the|with)?(?: (?:just|only|something|anything|some|any|the|ones?|by|from|with|that are|that's))*\s*(?:{asks})"
     rf"(?: (?:ones?|videos?|first|at the top|instead|only))*{AFTER}|{SO}(?:play |watch |put on |open |click |show me )?(?:the )?(?:one with the )?(?:{alone})(?: one| video)?{AFTER}", re.I), code) for asks, alone, code in (  # YouTube's own filters, the way it writes them in the address. It can't sort by date anymore, so the newest are this month's
     (r"longer|long(?= )|full[- ]length", r"long(?:est|er)", "EgIYAg"), (r"shorter|short(?= )|quick(?:er)?(?= )", r"short(?:est|er)", "EgIYAQ"), (r"newest|most recent|latest|newer|upload date|date uploaded|recent", r"newest|latest|most recent", "EgIIBA"),
     (r"most popular|most viewed|most views|most watched|popular(?:ity)?|view count|views", r"most (?:popular|viewed|watched|views)", "CAM"),
@@ -133,7 +133,11 @@ def on_youtube(said, old, before):
         return None
     code = next((code for asks, code in FILTERS if asks.fullmatch(said)), None)
     words = parse_qs(page.query).get("search_query", [""])[0]
-    return (("url", f"https://www.youtube.com/results?{urlencode({'search_query': words})}&sp={code}{'%253D' * (-len(code) % 4)}"), before) if code and words else None
+    if not code or not words:
+        return None
+    filtered = ("url", f"https://www.youtube.com/results?{urlencode({'search_query': words})}&sp={code}{'%253D' * (-len(code) % 4)}")
+    play_it = re.match(r"(?:(?:and|then|now|okay|ok|just|can you|please)\s+)*(?:play|watch|put on|open|click(?: on)?|start)\b(?! (?:only|just)\b)", said, re.I)  # "play the newest one"
+    return (("steps", [filtered, ("click", ("", 1, ""))]) if play_it else filtered), before
 
 
 KIND_OF = rf"{SO}(?:(?:just|only|any|some|show me|find(?: me)?|what about|how about|do they have|are there|got)\s+)*(?P<x>used|new|refurbished|free|left[- ]handed|right[- ]handed|lefty|vintage|official|better|nicer|smaller|bigger|lighter)(?: (?:ones?|versions?|models?))?{AFTER}"
@@ -156,7 +160,7 @@ def of_a_kind(said, old, before):
 
 def only_those(said, old, before):
     """"Only the Nikes", "just Titleist", with a store's search up."""
-    match = full(rf"{SO}(?:only|just)(?: (?:show me|the|want|the ones (?:from|by|made by)))* (?P<x>[\w'& -]{{3,30}}?)(?: (?:ones?|stuff|brand))?{AFTER}", said)
+    match = full(rf"{SO}(?:only|just)(?: (?:show me|the|want|the ones (?:from|by|made by)|(?:the )?ones?(?= with\b)))* (?P<x>[\w'& -]{{3,30}}?)(?: (?:ones?|stuff|brand))?{AFTER}", said)
     store, words = (shopping.last_search(old[1]) or ("", "")) if match and old[0] == "url" else ("", "")
     if not words or full(r"(?:one|this|that|those|these|for now|a second|a minute|kidding)", match["x"]):
         return None

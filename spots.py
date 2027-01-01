@@ -251,7 +251,7 @@ def by_words(said):
             return None
         if what == "number" and not {"number", "reach", "contact"} & set(words) and not re.search(r"in touch with|hold of", said):
             return None
-        if what == "address" and ({"i", "we"} & set(words) or not re.match(r"(?:what|which|where\w*|give|tell|show|get|can you|could you|(?:is|are)\b.*\blocated|(?:the |their |its )?(?:address|location))\b", said) or not {"address", "located", "location", "whereabouts"} & set(words) and not re.match(r"(?:what|which)\b", said)):
+        if what == "address" and ({"i", "we", "look", "looks"} & set(words) or not re.match(r"(?:what|which|where\w*|give|tell|show|get|can you|could you|(?:is|are)\b.*\blocated|(?:the |their |its )?(?:address|location))\b", said) or not {"address", "located", "location", "whereabouts"} & set(words) and not re.match(r"(?:what|which)\b", said)):
             return None
         if what == "menu" and not re.match(r"(?:what|show|let|can|could|do|does|see|open|pull|is|are|(?:the |their |its |a )?menu|give|look|how|i want)\b", said):
             return None
@@ -325,6 +325,10 @@ def on(text, by_name=False):
     said = straight(first if more and not re.search(r"\?|^(?:open|show|go|call|take|pull|get|give|find|tell)\b", more, re.I) else plain(text))  # "Do they have vegan options? My sister's vegan."
     if not (is_place(page) or is_list(page) or way) or not 1 <= len(said.split()) <= 16:
         return None
+    and_call = re.fullmatch(r"(?P<x>.*\bnumber\b.*?),? (?:and then|and|then) (?:call|ring|dial|phone) (?:it|them|that(?: number)?|the number)(?: (?:please|for me))*", said, re.I)
+    if and_call:  # "get the number for the first one and call it"
+        number = on(and_call["x"], by_name)
+        return ("spot", ("call", *number[1][1:])) if number and number[0] == "spot" and number[1][0] == "number" else None
     once_more = the_same_again(said, page)
     if once_more:
         return once_more

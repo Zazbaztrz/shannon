@@ -35,6 +35,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - "Find a Mexican restaurant with a patio", "a coffee shop that's open late", "search for golf courses that are walkable" near you, or in a town you name
 - "When does the PGA Tour start back up?", "when do the clocks go back?", "see what Lululemon has on sale", "watch the highlights from the Panthers game"
 - "Go to Target and look for lamps" ... then "what about Costco?", "in black", "under 50 dollars"
+- "Add the first one to my cart", and "take the golf balls out of my cart". Checking out is always yours
 - "Find me a flight to Denver on Friday", "I'm hungry for pizza", "book a table for four at a steakhouse in Savannah" opens the page, and the booking is yours to make
 - "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "how far is Atlanta from Charlotte?", "take me to the closest gas station", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium"
 - "What time does Costco close?", "is Target open on Sunday?", "what's the number for Domino's?", "call Pizza Hut": she finds the nearest one and tells you. A call only gets as far as your Mac asking you
@@ -42,7 +43,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - With a list of places up: "which one has the best reviews?", "which ones are open?", "what are my options?", "is the first one open?", "take me to the best one", "the cheapest one", "directions to the second one". Then "take me there" is the one she just told you about
 - "What are the movie times nearby?", "is Wicked still in theaters?", "what's playing at Regal?", "where can I watch The Bear?", "get me the trailer for Top Gun"
 - "Find me the book called Project Hail Mary", "look up the song Tennessee Whiskey", "find the TV show The Bear"
-- "Play Drake on Apple Music", "use Spotify to play some jazz", "let me hear some Drake". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too, and without a name it's YouTube
+- "Play Drake on Apple Music", "use Spotify to play some jazz". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too. Without a name, a singer or a song she knows plays in Spotify's app if you have it, and anything else is looked up on YouTube
 - "Go to CNN", "open the New York Times", "go to MrBeast's channel", "show me the news about the Fed", or any site by name
 - Addresses said out loud: "go to github.com slash anthropics", "pull up the golf subreddit", "open localhost 3000"
 - "Open Spotify", "pull up my email", "open my downloads", "open sound settings", "make a new Google Doc", "new email"
@@ -54,6 +55,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - With a Google search up: "images", "just the news", "only from this week", "show it on the map", and "what about Pebble Beach?" swaps the right part, so Pinehurst tee times becomes Pebble Beach tee times
 - "Open the first three" opens each in a tab of its own, up to six at once. "Open the first two videos" works too
 - On Amazon and other stores: "go to my orders", "where's my package?", "read the reviews", "today's deals"
+- By name: "Titleist GT3 reviews", "what's the number for Pebble Beach?", "reserve a bay at TopGolf", "how's the drive home?"
 - "Put on some Morgan Wallen", "find me a tee time at Bethpage", "go to YouTube for golf tips", "open two tabs, one for ESPN and one for CNBC"
 - "Go to my charts", "put on some lofi", "put on something relaxing", "turn on CNBC", "log into Schwab" (your password stays yours to type)
 
@@ -110,7 +112,8 @@ Shannon opens Forex Factory's calendar, reads it there, and tells you. The times
   TradingView only keeps so many charts connected (2 on the free plan) and cuts off the oldest one when you open more. If a price you're watching stops moving while it trades, Shannon tells you: within about a minute for futures and the busy names, and five for a quiet one
   Nothing is watched while your Mac is closed, and Shannon says so when you open it again. For a price you can't miss, use the platform you trade on
 - "When MNQ hits 22,000, open my Topstep dashboard", "if Nvidia drops below 180, open CNBC". It tells you, then does it. It works for anything that opens, plays or changes a setting, and never for a trade
-- "What alerts do I have?", "move my MNQ alert to 22,100", "cancel the 21,900 alert", "cancel my price alerts"
+- "What alerts do I have?", "move my MNQ alert to 22,100", "cancel the 21,900 alert", "cancel my price alerts", "stop watching it"
+- "How far are we from 28,000?", "how close is it to 40?": how many points or dollars away, and the percent
 - "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
 - "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
 - "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean
@@ -145,10 +148,12 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "He", "her" and "it" are who or what you were just talking about: "look up Scottie Scheffler" ... "pictures of him" ... "how tall is he?". Questions like the last one go to Claude with the name in them
 - "Look up the Biltmore Estate" ... "is it open today?" ... "how do I get there?"
 - "What's the weather in Denver?" ... "This weekend". "Remind me at 5 to call Katie" ... "actually tomorrow"
+- With Google Maps up: "satellite view", "regular map", "show the traffic", "bike lanes", "zoom in on the map", "street view", "search this area", "try sushi instead", and "show me a satellite view of Augusta National" from anywhere
 - "Directions to Savannah" ... "from Columbia instead" ... "stop at Buc-ee's on the way" ... "avoid tolls" ... "how long will it take?" reads it off the map
+- "Find flights to Denver" ... "find me a hotel there" ... "what's the weather there?" ... "what's there to do there?"
 - "Find me the cheapest flight to Denver on Friday" ... "make it two people" ... "nonstop only". "Flights to Denver January 15 to January 18 for four people" works in one go
 - "Find a Mexican restaurant near me" ... "something cheaper" ... "which ones are open now?" ... "with outdoor seating"
-- "Search Amazon for running shoes" ... "in size 11" ... "only the Nikes" ... "used ones"
+- "Search Amazon for running shoes" ... "in size 11" ... "only the Nikes" ... "used ones" ... "open the cheapest one", or "the best rated one"
 - "Look up the Durham Bulls" ... "how do I get tickets?" ... "the schedule". "Look up Tesla" ... "pull up the chart"
 - "Set a timer for 20 minutes" ... "add another 5" ... "how much is left?"
 
@@ -170,6 +175,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 - Highlight something, then "look this up", "Google that", "find this on Amazon", "look it up on YouTube", "pull up a chart of this", "what does this word mean?" or "open that link".
   Nothing highlighted? Then "find this on Amazon" goes by the page you're on, and "look that up on Target" by the last thing you searched for
 - "Open the link I copied", "Google what I copied". "Share this page" copies its link
+- "Share this on LinkedIn", "post this article on X", "share it to Reddit" opens the page for it. Posting is yours
 - "Send this to Katie", "text mom this article" gets a text ready with the link. "Email this to Keith" opens a new Gmail message with the link in it. Send is yours either way
 
 ## Press things
@@ -180,12 +186,13 @@ Say only the part that's different. It works for about two minutes after Shannon
 
 ## Watch and listen
 - "Pause", "play", "skip 30 seconds", "go back 10 seconds", "skip the ad", "start it over"
-- On YouTube: "go to my subscriptions", "my watch later", "jump to ten thirty", "go to the comments", "play the one by Rick Shiels", "go to this guy's channel", "play his latest video", "play it again", "turn off autoplay", "run that back"
+- On YouTube: "go to my subscriptions", "my watch later", "jump to ten thirty", "go to the comments", "play the one by Rick Shiels", "go to this guy's channel", "play his latest video", "play the newest Rick Shiels video", "what's new from Good Good?", "play it again", "turn off autoplay", "what was that?" (goes back ten seconds)
 - "Next video", "previous video", "next song". On Shorts, Reels and TikTok, "next" and "go back to the last one"
-- With Spotify's app on your Mac, music plays there, and you stay in the app you're in: "play my liked songs", "shuffle my liked songs", "play Drake on Spotify", "play Last Night by Morgan Wallen on Spotify", "play my gym playlist on Spotify", "play this on Spotify" from a YouTube video
+- With Spotify's app on your Mac, music plays there, and you stay in the app you're in: "put on some Morgan Wallen", "play some country", "play my liked songs", "shuffle my liked songs", "play Drake on Spotify", "play Last Night by Morgan Wallen on Spotify", "play my gym playlist on Spotify", "play this on Spotify" from a YouTube video
+- "Add Cover Me Up by Morgan Wallen to my queue", "play Last Night after this", "what song is next?", "show me the lyrics", "how long is this song?", "when did this song come out?", "play this whole album", "stop after this song"
 - "Start from the first song in my liked songs", "play my gym playlist from the top on Spotify", "play the third song in my liked songs"
 - "On Spotify, skip this song", "on Spotify, skip two songs", "on Spotify, go back", "pause Spotify", "like this song", "on Spotify, put this on repeat", "turn on shuffle on Spotify". Right after a Spotify request you can leave its name out: "next song", "play Zach Bryan", "what about Luke Combs?"
-- "Play my daylist", "play the DJ", "what playlists do I have?", "open my gym playlist" (only shows it). After a song: "play something else", "who's this by?", "play this song on repeat"
+- "Play my daylist", "play the DJ", "what playlists do I have?", "open my gym playlist" (only shows it). After a song: "play something else", "who's this by?", "play this song on repeat", "play something like this", "go to the album", "go to the artist"
 - "Open Spotify and play Drake" brings the app up too. "Search Spotify for country music" only looks. "Play Drake on Spotify in Safari" uses the website, and so does all of this if you don't have the app
 - "Full screen", "turn on captions", "no more captions", "play it at one and a half speed", "like this video"
 - "Turn it down", "volume 40", "mute", "what song is this?"
@@ -194,7 +201,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 ## Type
 - "Type I'm running late", "press enter", "new line", "scratch that"
 - "Start dictation" types everything you say until "stop dictation"
-- In an email or a post, name the box: "make the subject stocks", "put Taylor in the recipients", "in the message write let's plan for Friday". Or all in one go: "to Taylor, subject stocks, and in the message say let's plan for Friday". Someone in your Contacts gets their address filled in. You press Send
+- In an email or a post, name the box: "make the subject stocks", "put Casey in the recipients", "in the message write let's plan for Friday". Or all in one go: "to Casey, subject stocks, and in the message say let's plan for Friday". Someone in your Contacts gets their address filled in. You press Send
 - "Copy that", "paste it into Notes", "undo", "select all", "what's on my clipboard?"
 - "Go to the end of the line", "select this paragraph", "delete the last three words", "undo the last three things", "go down two lines", "hit enter twice", "copy everything"
 - "Add a comma", "type today's date", "type my email address" (from your own card in Contacts), "make a bulleted list", "make this a heading", "make it all caps"
@@ -209,11 +216,11 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Find the file called Series 65", "where's my resume?", then "open it". "Pull up the pitch deck slides", "open the Q3 earnings PDF"
 - "Switch to my AirPods", "change my wallpaper", "start the screen saver", "open my camera"
 - "Open the spreadsheet I was working on yesterday", "pull up the PDF from this morning", "open my recent files", "open this in Chrome"
-- In Gmail: "show me my unread emails", "go to my sent mail", "reply to this", "archive this", "mark this as unread", "next email", "back to my inbox". Deleting and sending are yours
+- In Gmail: "show me my unread emails", "go to my sent mail", "reply to this", "archive this", "mark this as unread", "next email", "back to my inbox", and from anywhere, "how many unread emails do I have?" Deleting and sending are yours
 - "Find the email from Keith about the audit" (searches Gmail), "record my screen", "paste without formatting", "open Gmail and Google Calendar side by side", "make a Google Doc called meeting notes"
 - "Open my resume", "pull up my Series 65 notes", "find the grocery list in my notes", "show me the pictures from last night", "do I have any texts?"
 - "What's my volume?", "am I in dark mode?", "how long has my computer been on?", "are there any updates for my Mac?", "is low power mode on?", "how hot is my computer?"
-- "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "run a speed test"
+- "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "how fast is my internet?"
 
 ## In the app you're in
 These go by what's in front of you, or by the app you open first: "open Excel and add a row".
@@ -224,7 +231,7 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 - Calendar and Google Calendar: "week view", "next month", "go to today"
 - Preview: "next page", "go to page 12", "highlight this", "rotate this", "find revenue". Photos: "next photo", "favorite this", "rotate it"
 - Mail: "reply", "reply all", "forward this", "archive this", "next email". Notes: "find golf", "pin this note", "check that off"
-- Word, Pages and Google Docs: "add a comment", "word count", "page break". In Google Docs: "suggesting mode", "add a footnote", "find revenue"
+- Word, Pages and Google Docs: "add a comment", "word count", "page break". In Google Docs: "suggesting mode", "add a footnote", "find revenue", "download this as a PDF"
 - Google Slides: "duplicate this slide", "present from the beginning", "show my speaker notes"
 - Messages: "next conversation", "new message", "show me my unread messages", "search my messages for golf"
 - Spotify: "go to my library", "show me my queue", "open my podcasts", "new releases"
@@ -254,10 +261,11 @@ These go by what's in front of you, or by the app you open first: "open Excel an
 - "Put lunch with Katie on my calendar tomorrow at noon", "schedule a 30 minute call with Keith Thursday at 2" fill in Google Calendar's form. You press Save
 - "Email Katie" starts a new Gmail message to them, with the address from your Contacts. "Write an email to Katie about Friday" is for Claude
 - "Text Katie I'm running late", or "tell Katie I'm on my way", gets the text ready in Messages. You press Return to send it. "Text mom" opens the conversation
+- "Text Katie and ask if she's coming tonight", "ask mom what time dinner is": it's written the way you'd send it, "Are you coming tonight?"
 - "Call mom", "FaceTime Katie". You press Call
 
 ## Quick answers
-- "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?", "how long until it's fully charged?"
+- "What time is it in London?", "what's 15 percent of 80?", "20 percent off 85", "convert 5 miles to kilometers", "how's my battery?", "how charged are my AirPods?", "what's a 20 percent tip on 84 dollars?", "split 120 dollars four ways with a 20 percent tip"
 - Futures: "how much is 20 points on MNQ?", "what's a tick worth on ES?", "what's my risk on 3 MNQ with a 15 point stop?", "how many can I trade risking 200 dollars with a 20 point stop?" (say which contract), "if I buy 2 MNQ at 21,500 and sell at 21,550". It's only the arithmetic, and nothing gets traded
 - Pay: "if I make 22 dollars an hour, how much is that a year?", "what's 60,000 a year hourly?"
 - Money: "percent change from 187 to 203", "85 basis points on 2 million", "10,000 at 7 percent for 30 years", "500 a month at 7 percent for 30 years", "how long to double at 8 percent?", "the payment on a 300,000 dollar loan at 6.5 percent for 30 years", "tax equivalent yield of 4 percent in the 24 percent bracket"
@@ -286,10 +294,17 @@ With a practice test in front of you in Safari:
 - "Summarize this article" sends the page. "Explain this" sends the words you've highlighted
 - "Pull up a chart of Nvidia and ask Claude if it looks bullish"
 - "Start a new chat", or "in a new chat, ask Claude what gamma is"
-- "Read me Claude's answer" reads the last one out loud. "Read your answers out loud" does it every time, until "stop reading your answers"
+- "Read me Claude's answer" reads the last one out loud. "Read your answers out loud" does it every time, until "stop reading your answers". "Copy your last answer" puts all of it on your clipboard
 - Start with "Claude" to send something to Claude no matter what
 - "Shannon, finish setting up" installs the extension that lets Claude use your Mac through Shannon. After that, ask for anything:
   "find the cheapest flight on this page and open it", "read through these reviews and tell me the complaints". Say "stop" to end it
+
+## When you say it some other way
+
+- Shannon tries what you said in the words she knows before she gives up: "can you find out who wrote this" is "who wrote this", and "pull the news up on this one" is "pull up the news on this"
+- On macOS 27 she can also ask the small language model that comes with your Mac. It's free, it runs on your Mac, and it only puts your words another way: what happens after that still
+  goes by all the rules here. Apple wants you to agree to its terms once: type `sudo fm license` in Terminal. Shannon finds it by herself after that, and "no" keeps her from taking that one the same way again
+- Anything else goes to Claude
 
 ## It learns as you use it
 - When Claude does something for you that Shannon didn't know, Shannon remembers how. Say "slap on some Morgan Wallen" once, and the next time
@@ -306,6 +321,17 @@ With a practice test in front of you in Safari:
 - "Search YouTube for piano music, play the first one, and turn it down"
 - "Close this tab and open Notes"
 - "Open TradingView and pull up MNQ and make it the hourly": the first part opens while you're still saying the rest
+- Each part knows what the one before it brought up: "search for Italian restaurants in Savannah, open the best one and get me directions", "show me golf shirts on Amazon, only Prime, under 40 bucks", "find me a video on lag putting and make it full screen", "open the first one and read it to me"
+- "Pull up Nvidia, AMD and Micron, then go to the first one". After that, "go to the second one"
+- "Remind me to call the dentist at noon tomorrow and text Casey that I'm running late", "make a note that says call the bank and set a reminder for it tomorrow at 10"
+- "Remind me tomorrow at 9 to email Katie and put it on my calendar": the reminder's set, and Google Calendar's form is filled in for you to save
+- "New note, call it packing list, and add socks, shoes and a charger". "Make a new folder called taxes and open it"
+- "Find flights to Denver and then look at hotels there", "check the weather for Saturday and find me a tee time for that morning"
+- "Sort by price, then open the cheapest one with four stars", "search YouTube for bunker shots, filter by this week and play the first one"
+- "Look for internships in Denver and filter by past week". The same works on LinkedIn: "find finance internships on LinkedIn posted in the last 24 hours"
+- "Show me gold and silver side by side on the one hour", "pull this up on the daily, then the weekly, then the monthly"
+- "Open my email and my calendar side by side". With a chart up, "put this on the left and the news for it on the right"
+- If there's a part Shannon can't do, the whole thing usually goes to Claude, so you don't get half of it
 
 ## Your own shortcuts
 - "Shannon, when I say morning routine, open TradingView and Gmail" ... then just "morning routine"

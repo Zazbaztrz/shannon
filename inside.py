@@ -21,7 +21,7 @@ POSTS = r"(?:(?:last|latest|recent|newest|new|most recent) )?posts?"
 SITES = {  # {its address: (what you'd call it, ((what you'd call one of its pages, or the whole question, where that is), ...))}
     "linkedin.com": (r"linked ?in", (
         (r"profile|>page", "/in/me/"),
-        (r"(?:(?:past|old|recent|previous|earlier) )?posts|(?:recent )?activity|posts i(?:'ve| have)? (?:made|posted|written)", "/in/me/recent-activity/all/"),
+        (r"(?:(?:past|old|recent|previous|earlier) )?posts|(?:recent )?activity|?(?:what|see what|show me what) (?:are )?(?:people|everyone|everybody|they)(?: are|'re)? (?:saying|commenting|said|commented|think)(?: (?:on|about|under))+ my (?:(?:last|latest|new) )?posts?|?(?:read|see|show me|check) (?:me )?the comments (?:on|under) my (?:(?:last|latest|new) )?posts?|posts i(?:'ve| have)? (?:made|posted|written)", "/in/me/recent-activity/all/"),
         (rf"(?:(?:post|content|creator) )?(?:analytics|stats|statistics|impressions|insights|metrics|numbers)(?: (?:on|for|of) {MINE}{POSTS})?|(?:views|likes) (?:on|for) {MINE}{POSTS}", "/analytics/creator/content/"),
         (rf"?how (?:is|are|did) {MINE}{POSTS} (?:doing|performing|going|do|looking)|?how is my (?:(?:last|latest|new) )?post|?what is my (?:(?:last|latest|new) )?post (?:at|up to)|?how many (?:people )?(?:views?|impressions|likes|reactions|people|comments)(?: (?:does|did|do|has|have|saw|seen|looked at|liked))* {MINE}{POSTS}(?: (?:have|get|got|gotten|at|received))?", "/analytics/creator/content/"),
         (r"(?:creator )?dashboard", "/dashboard/"),
@@ -123,7 +123,7 @@ POST_IT = re.compile(r"(?:post|tweet|share)[\s,:]+(?!(?:to|in|on)\b)(?!(?:that|t
 TO_WRITE = {"linkedin.com": ("https://www.linkedin.com/feed/?shareActive=true", "text"), "x.com": ("https://x.com/intent/post", "text"), "reddit.com": ("https://www.reddit.com/submit", "title")}
 FOR_A_WRITER = re.compile(r"^(?:something|about|how|why|what|thanks to|thank you to)\b|\b(?:your|you)\b|\b(?:and|but|then) (?:make|keep|have|let|add|put|include|mention|don't|do not)\b|\bsounds?\b|\bprofessional(?:ly)?\b", re.I)
 FIND = r"(?:show me(?: what)?|see (?:if )?(?:there(?:'s| is| are))(?: any)?|find(?: me)?|search(?: for)?|look(?:ing)?(?: up| for)?|look at|pull up|get me|give me|are there(?: any)?|is there(?: any| an?)?|do they have(?: any)?|let me see|see|any|what|which)"
-NOT_A_JOB = r"(?:me|us|it|them|i|my|saved|these|those|this|his|her|their|your|more|other|good|best|better|later|different|given|salary|what|which|that|than|of|to|from|on|at|about|with|for|and|or|an?|the|is|are|was|there|some|any|great|nice|find|show|search|look|looking|pull|get|give|see|do|does|did|have|help|need|want|apply|go|open|take|how|who|when|why|steve|name|suggest|list|describe|one|two|three|four|five|six|ten|several|\d+)"
+NOT_A_JOB = r"(?:up|me|us|it|them|i|my|saved|these|those|this|his|her|their|your|more|other|good|best|better|later|different|given|salary|what|which|that|than|of|to|from|on|at|about|with|for|and|or|an?|the|is|are|was|there|some|any|great|nice|find|show|search|look|looking|pull|get|give|see|do|does|did|have|help|need|want|apply|go|open|take|how|who|when|why|steve|name|suggest|list|describe|one|two|three|four|five|six|ten|several|\d+)"
 FIELDS = r"finance|marketing|accounting|(?:investment )?banking|wealth management|private equity|asset management|venture capital|trading|sales|tech(?:nology)?|software|engineering|health ?care|nursing|education|teaching|real estate|construction|law|consulting|insurance|data science|design|media|hospitality|retail|economics|golf|sports|the (?:golf|finance|tech|sports) industry"
 ANY_KIND = r"(?:(?:some|any|the|new|open|all|all the|a|an) )*"
 WHERE_TO = r"(?: (?:are|is) (?:there|out there|open|available))?(?: (?P<n>in|near|around|based in|out of) (?P<c>[\w .,'-]+?))?(?: (?:right now|today|this week|for me|that are open|open))?"
@@ -131,22 +131,29 @@ JOBS = re.compile(rf"(?P<f>{FIND} )?{ANY_KIND}(?P<w>(?!jobs?\b)(?!{NOT_A_JOB}\b)
 ANY_JOBS = re.compile(rf"(?P<f>{FIND} )?{ANY_KIND}(?P<k>jobs?|internships?|job openings) (?:(?:are|is) (?:there )?)?(?P<n>in|near|around) (?P<c>[\w .,'-]+?)", re.I)
 
 
+LATELY = re.compile(r"(?:,? and|,)? (?:filter(?:ed)?(?: (?:it|them|those|these))? (?:by|to|for)|only(?: show)?(?: me)?(?: the)?(?: ones?)?(?: (?:from|in|posted(?: in)?))?|(?:that were |that are )?posted(?: in| within)?|from|in) (?:the )?(?P<t>(?:past|last) (?:week|24 hours|day|month))$", re.I)
+
+
 def search_jobs(said, site, here=False):
     """LinkedIn or Indeed when one of them is up or named, and Google's jobs page from anywhere else. Only looking: applying is yours."""
+    lately = LATELY.search(said)
+    said = said[: lately.start()].strip(" ,") if lately else said
     match = JOBS.fullmatch(said) or ANY_JOBS.fullmatch(said)
-    if not match or site not in ("linkedin.com", "indeed.com", "") or not (match["f"] or match["c"] or here):
+    if not match or re.search(r"\b(?:filter|sort)\b", said, re.I) or site not in ("linkedin.com", "indeed.com", "") or not (match["f"] or match["c"] or here):
         return None
     what, where = match.groupdict().get("w") or "", match["c"] or ""
     if re.fullmatch(FIELDS, where, re.I):  # "jobs in finance"
         what, where = f"{what} {re.sub(r'^the ', '', where, flags=re.I)}".strip(), ""
     what = what[:1].lower() + what[1:] if what[1:].islower() else what
     if not site:
-        return "https://www.google.com/search?" + urlencode({"q": " ".join(filter(None, (what, match["k"].lower(), f"{match['n']} {where}" if where else ""))), "udm": "8"})
+        posted = f"posted in the {lately['t'].lower()}" if lately else ""
+        return "https://www.google.com/search?" + urlencode({"q": " ".join(filter(None, (what, match["k"].lower(), f"{match['n']} {where}" if where else "", posted))), "udm": "8"})
     what = f"{what} internship".strip() if match["k"].lower().startswith("intern") else what
     where = "" if re.fullmatch(r"(?:me|here|my area|the area|this area)", where, re.I) else where.strip(" ,.")
     if site == "indeed.com":
         return "https://www.indeed.com/jobs?" + urlencode({"q": what, **({"l": where} if where else {})})
-    return "https://www.linkedin.com/jobs/search/?" + urlencode({"keywords": what, **({"location": where} if where else {})})
+    since = {"day": 86400, "24 hours": 86400, "week": 604800, "month": 2592000}.get(re.sub(r"^(?:past|last) ", "", lately["t"].lower())) if lately else None
+    return "https://www.linkedin.com/jobs/search/?" + urlencode({"keywords": what, **({"location": where} if where else {}), **({"f_TPR": f"r{since}"} if since else {})})
 
 
 def to_write(said, site, named):
@@ -210,7 +217,7 @@ def without(said, called):
     said = re.sub(rf"^(post|tweet|share) (?:to|on|in) (?:my )?(?:{called})(?: page| feed| profile| account)?,? (?:that |saying |which says )?(?=\S)", r"\1 ", said, flags=re.I)
     said = re.sub(rf"\b(viewed|viewing|looked at|looking at|looks at|seen|visited|visiting|checked out|checking out|stalking) my (?:{called})$", r"\1 my profile", said, flags=re.I)
     said = re.sub(rf"^(?:go (?:to|on|onto|in|into)|open(?: up)?|on|in|get on|hop on|jump on|head to|pull up) (?:my |the )?(?:{called})(?: and(?: then)?|,| then) (?:(?:just |go )(?=see |check |look |make |start |find ))?", "", said, flags=re.I)
-    said = re.sub(rf"\s*,? (?:on|in|from|at|to|with|using|for) (?:my |the )?(?:{called})(?: (?:page|site|website|app|tab|account))?(?=$| (?:that says|saying|that reads|which says)\b)", "", said, flags=re.I)
+    said = re.sub(rf"\s*,? (?:on|in|from|at|to|with|using|for) (?:my |the )?(?:{called})(?: (?:page|site|website|app|tab|account))?(?=$| (?:posted|(?:from|in) the (?:past|last)|,? ?and filter|filter|that says|saying|that reads|which says)\b)", "", said, flags=re.I)
     said = re.sub(rf"^search (?:my |the )?(?:{called}) for ", "search for ", said, flags=re.I)
     said = re.sub(rf"\bmy (?:{called})$", "my profile", said, flags=re.I)
     return re.sub(rf"\b(?:{called})(?:'s)? ", "", said, flags=re.I).strip()

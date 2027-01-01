@@ -73,8 +73,9 @@ def on(text, by_name=False):
     here = a_list(page) or lately and page == PICKED["page"]
     from_it = not here and lately and same_place(page)
     if not here and not from_it:
-        story = by_number(said) if page.startswith("http") and not links.hands_off(page) else None  # "the second story", on a front page
-        return story if story and story[1][2] == "result" and full(r".*\b(?:story|article|headline|post)\b.*", said) else None
+        story = by_number(said) if page.startswith("http") and not full(r"(?:what's|what is|who|when|how|why)\b.*", said) and not links.hands_off(page) else None  # "the second story", on a front page
+        story = story if story and story[1][2] == "result" and full(r".*\b(?:story|article|headline|post)\b.*", said) else None
+        return ("steps", [story, ("read", "page")]) if story and full(r"(?:.*\b)?read me\b.+", said) else story
     click = here and "/maps/search" in page and the_way(said, page) or by_number(said) or following_on(said, page, here) or by_what(said, PICKED["page"] if from_it else page)
     if not click or click[0] != "click":
         return click or None

@@ -6,6 +6,7 @@
 It presses Spotify's own buttons, the way VoiceOver does, so you can stay in the app you're in.
 parse(text) -> ("spotify", (what to do, the words, True to bring Spotify up)), or None. do(what) does it on the Mac.
 """
+import itertools
 import re
 import threading
 import time
@@ -63,7 +64,24 @@ KINDS = {"song": "song", "track": "song", "album": "album", "record": "album", "
 
 
 MORE_LIKE_IT = re.compile(r"(?:(?:play|put on|give me|find(?: me)?|show me|i want|throw on|queue up)(?: me)? )?(?:(?:some(?:thing)?|stuff|songs?|music|more(?: songs| music| stuff)?|a song|other songs?|another (?:song|one))(?: (?:that's|that is|that sounds?|sounding))? )+(?:just |kind of |more )?(?:like|similar(?: to)?)(?: (?:this|that|it|this (?:song|one|artist)|that (?:song|one)))?|(?:start |play |go to )?(?:the |a )?(?:song|artist) radio|play (?:this|the) (?:song|artist)'s radio", re.I)
+ITS_ALBUM = re.compile(r"(?:play|put on|start|listen to)(?: me)? (?:the rest of )?(?:this|the|that|its)(?: (?:whole|entire|full))? (?:album|record|ep)(?: (?:this|it|the song)(?: is|'s)? (?:on|from))?(?: from the (?:top|beginning|start))?", re.I)
+THEIR_SONGS = re.compile(r"(?:play|put on|throw on|hear|give me|let me hear)(?: me)? (?:(?:their|his|her|this (?:guy|artist|band|singer)'s|this (?:guy|artist|band|singer)s) (?:(?:top|best|biggest|most popular|greatest|other|hit|famous) )*(?:songs?|hits|tracks|music|stuff)|(?:more|other|another|some more)(?: (?:songs?|music|stuff|tracks|one))?(?: (?:by|from|of))+ (?:them|him|her|this (?:guy|artist|band|singer)|the same (?:guy|artist|band|singer)))", re.I)
+ITS_VERSION = re.compile(r"(?:play|put on|throw on|find|hear|switch to|is there)(?: me)? (?:the|an?) (?P<v>(?:acoustic|remix(?:ed)?|instrumental|karaoke|slowed(?: down)?|sped[- ]up)(?= |$)|(?:live|clean|explicit|extended|original|radio|studio|piano)(?= (?:version|one|edit|mix|recording|take|remix)))(?: (?:version|one|edit|mix|recording|take|remix))?(?: (?:of|to) (?:this|it|the song|this song))?", re.I)
+ON_WHICH_ALBUM = re.compile(r"(?:what|which) (?:album|record|ep) (?:is|was|does) (?:this|that|it)(?: (?:song|track|one))?(?: (?:from|on|off|off of|come (?:from|off)))+", re.I)
 ITS_PAGE = re.compile(r"(?:go to|open|show me|take me to|pull up|see|let me see|what's)(?: me)? (?:the|this|that|its|his|her|their) (?:(?:song|track)'s )?(?:album|record|ep|artist|singer|band|artist's (?:page|profile))(?: (?:it's on|this is on|page|for this|of this|this is from|it's from))*", re.I)
+
+
+NOT_A_SONG = r"(?!(?:it|this|that|them|these|those|something|anything|some|any|a|an|the (?:next|first|second|third|last|other|previous)|my|number|one|next|more|up)\b)"
+TO_THE_QUEUE = re.compile(
+    rf"(?:queue(?: up)?|line up) {NOT_A_SONG}(?P<a>\S.*?)(?: (?:after|next|behind)(?: (?:that|this|it|this (?:one|song)|that (?:one|song)))?)?|(?:add|put|throw|stick|drop|toss) {NOT_A_SONG}(?P<b>\S.*?) (?:to|in|into|on|onto) (?:my |the )?(?:spotify )?queue"
+    rf"|(?:play|put on|throw on) {NOT_A_SONG}(?P<c>\S.*?) (?:next|(?:after|when) this(?: (?:one|song|track))?(?: (?:ends|is over|is done|finishes))?)"
+    rf"|(?:next up|(?:after|when) this(?: (?:one|song|track))?(?: (?:ends|is over|is done|finishes))?)[\s,]+(?:play|put on|throw on) {NOT_A_SONG}(?P<d>\S.*)", re.I)
+NEXT_UP = re.compile(r"(?:what(?:'s| is)?|which|tell me what(?:'s| is)?|show me what(?:'s| is)?) (?:(?:the )?(?P<s>song|track|music) )?(?:is |comes |plays )?(?:(?P<p>playing|coming) )?(?:the )?(?:up )?next(?: (?P<s2>song|track))?(?: (?:in|on) (?:the|my) queue)?(?: on spotify)?", re.I)
+WORDS_TO_IT = re.compile(r"(?:(?P<off>turn off|hide|close|get rid of|exit|no)|(?:(?:show|give|get)(?: me)?|see|pull up|bring up|open(?: up)?|turn on|put up|view|display|let me see))?(?:^| )?(?:the |its )?lyrics(?: (?:to|for|of) (?:this|the|that)(?: (?:song|track|one))?)?(?: (?:up|on))?", re.I)
+ABOUT_IT = (
+    ("long", r"how long is (?:this|the|that) (?:song|track|tune)|what(?:'s| is) the (?:length|runtime) of this (?:song|track)"), ("left", r"how (?:much|long)(?: (?:of|is) (?:this|the) (?:song|track))?(?: is| do we have)? left(?: (?:in|on|of) (?:this|the) (?:song|track))?|how much time(?: is|'s) left (?:in|on) (?:this|the) (?:song|track)"),
+    ("came out", r"(?:when|what year|how long ago) (?:did|was|is) (?:this|the|that) (?:song|track|album)(?: (?:come out|released?|made|from|recorded|drop|put out))+|how old is (?:this|that) (?:song|track|album)"), ("wrote", r"who (?:wrote|writes|produced|made the beat for|made the beat on|is the writer of) (?:this|that) (?:song|track|beat|tune)|who (?:this|that) (?:song|track) (?:was|is) (?:written|produced) by"),
+)
 
 
 def have():
@@ -91,7 +109,27 @@ def lately(minutes=10):
     return False
 
 
+IN_A_MOOD = re.compile(
+    r"something (?:(?:a (?:little|bit|little bit|lot)|way|much|even|really) )*(?:more )?(?P<m>chill|mellow|upbeat|relaxing|relaxed|energetic|hype|calm|calming|happy|sad|quiet|soft|slow|slower|acoustic|modern|old[- ]school|lively|soothing|peaceful|fun|country|rock|jazzy|classic|low[- ]key|laid[- ]back|romantic)"
+    r"(?: (?:than (?:this|that)|please|instead|now))*", re.I)
+
+
+def in_that_mood(words):
+    """"Something a little more upbeat" is upbeat music."""
+    mood = IN_A_MOOD.fullmatch(words)
+    return words if not mood else {"sad": "sad songs", "slow": "slow songs", "slower": "slow songs", "jazzy": "jazz", "country": "country", "rock": "rock", "relaxed": "relaxing music"}.get(mood["m"].lower(), f"{mood['m'].lower()} music")
+
+
+AND_THEN_BACK = re.compile(r"(?:,| and| then|, and|, then| and then)+ (?:(?:come|go|switch|jump|flip|get|bring me|take me) back (?:to|here)\b|(?:open|close|pull up|text|e-?mail|call|remind me|set a|show me|bring up) \S+|(?:turn|make|put|set) (?:it|the|my) \S+).*", re.I)
+
+
 def parse(text):
+    """What to do in Spotify for that, or None. A name with another thing to do in it isn't a name: "my liked songs, then come back to Safari"."""
+    action = all_of(text)
+    return None if action and action[0] == "spotify" and any(isinstance(part, str) and AND_THEN_BACK.search(part) for part in action[1]) else action
+
+
+def all_of(text):
     """What you want from Spotify. Without its app, only the ways of saying "liked songs" the rest of Shannon doesn't know."""
     said = re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")
     if len(said.split()) > 24:
@@ -131,8 +169,20 @@ def parse(text):
         return None  # "play Drake on YouTube"
     here = named or in_front()
     near = not here and lately()
+    after = what_else(what, show, here, near)
+    if after:
+        return after
     if (here or near) and MORE_LIKE_IT.fullmatch(what):
         return "spotify", ("similar", "", show)
+    if (here or near) and ITS_ALBUM.fullmatch(what):
+        return "spotify", ("its", "album from the top", show)
+    if (here or near) and ON_WHICH_ALBUM.fullmatch(what):
+        return "spotify", ("its", "album", True)
+    if (here or near) and THEIR_SONGS.fullmatch(what):
+        return "spotify", ("its", "top songs", show)
+    version = (here or near) and ITS_VERSION.fullmatch(what)
+    if version:
+        return "spotify", ("its", f"version: {version['v'].lower()}", show)
     its_own = (here or near) and ITS_PAGE.fullmatch(what)
     if its_own:
         return "spotify", ("its", "album" if re.search(r"\b(?:album|record|ep)\b", what, re.I) else "artist", True)
@@ -167,9 +217,30 @@ def parse(text):
     return None
 
 
+def what_else(what, show, here, near):
+    """What plays after this one, its lyrics, how long it is, and when it came out."""
+    page, music_said = controls.FRONT.get("page") or "", re.search(r"\b(?:songs?|track|music|playing|queue)\b", what, re.I)
+    if "youtube" in page or controls.VIDEO_PAGE.search(page):  # a video has a queue and a length of its own
+        return None
+    match = TO_THE_QUEUE.fullmatch(what)
+    song = match and next(part for part in match.groups() if part)
+    if song and (here or near or match["b"] or re.search(r" by \S", song) or known(f"play {song}")) and not re.search(r"\b(?:videos?|episodes? of|movies?|playlist|list|cart|calendar)\b|\b(?:by|the|an?|on|to|and|of)$|^(?:the )?(?:song|track|music)\b", song, re.I):
+        return "spotify", ("queue", song, show)
+    match = NEXT_UP.fullmatch(what)
+    if match and (here or near or match["s"] or match["s2"] or match["p"]):
+        return "spotify", ("next up", "", show)
+    match = "lyrics" in what.lower() and WORDS_TO_IT.fullmatch(what)
+    if match and (here or near or match["off"] or len(what.split()) > 1):
+        return "spotify", ("lyrics", "off" if match["off"] else "on", show or not match["off"])
+    about = next((which for which, said in ABOUT_IT if re.fullmatch(said, what, re.I)), "")
+    return ("spotify", ("about", about, show)) if about and (here or near or music_said) else None
+
+
 STYLES = (
     r"(?:(?:new|old|old school|classic|[5-9]0'?s|2000s|nineties|eighties|seventies|sixties|throwback|chill|slow|smooth|sad|happy|upbeat|relaxing|calm|soft|good|top|outlaw|southern|modern|red dirt|texas|bro|yacht|beach|christmas|study|studying|workout|gym|party|summer|driving|road trip|sleep|focus|dinner|background|instrumental|acoustic|piano|morning) )*"
     r"(?:country|jazz|rap|hip[ -]?hop|r ?(?:&|and|n) ?b|rock(?: (?:and|n|&) roll)?|pop|classical|blues|bluegrass|folk|indie|metal|punk|soul|funk|gospel|reggaeton|reggae|k-?pop|edm|house|techno|trap|drill|electronic|worship|lo-?fi|oldies|motown|disco|grunge|salsa|bachata|ambient|christmas|piano|workout|study)(?: (?:music|songs?|tunes|hits|beats|classics))?")
+FEELING = r"(?:(?:chill|slow|smooth|sad|happy|upbeat|relaxing|calm|calming|soft|background|instrumental|acoustic|piano|study|studying|workout|gym|party|summer|driving|road trip|sleep|focus|dinner|morning|romantic|hype|pump up|pre ?game|beach|golf|quiet|mellow|feel good|old school|throwback) )+"
+DOING_WHAT = r"(?:(?:my |the |a )?(?:study|studying|work|working|sleep|sleeping|relax|relaxing|chill|drive|driving|run|running|work out|working out|lift|lifting|cook|cooking|clean|cleaning|focus|focusing|read|reading|dinner|party|gym|golf|golfing|beach|wake up|waking up|homework|code|coding|trade|trading|road trip|shower|pregame|grill|grilling))"
 TO_WATCH = re.compile(r"\b(?:videos?|clips?|interviews?|podcasts?|episodes?|highlights?|trailers?|movies?|shows?|game|concerts?|tutorials?|lessons?|cartoons?|official|youtube|stream|tv|documentary|radio station)\b", re.I)
 SINGERS = set()
 
@@ -184,8 +255,10 @@ def known(what):
     match = PLAY.fullmatch(what)
     if not match or TO_WATCH.search(match["q"]):
         return False
-    said = re.sub(r"^(?:(?:me|some|a little|a little bit of|a bit of|any|more|a few|the|that|this|new|old|latest|newest|best|greatest|top|good) )+(?=\S)", "", match["q"].strip(" ,.?!").lower())
+    said = re.sub(r"^(?:(?:me|some|a|an|a little|a little bit of|a bit of|any|more|a few|the|that|this|new|old(?! school)|latest|newest|best|greatest|top|good) )+(?=\S)", "", match["q"].strip(" ,.?!").lower())
     by = re.fullmatch(r"(?:.+ )?(?:by|from) (?:the )?(?P<n>.+)", said)
+    if re.fullmatch(rf"{FEELING}(?:music|songs?|tunes|beats|playlist|mix|vibes)|{DOING_WHAT} (?:music|songs?|tunes|beats|playlist|mix)|(?:{FEELING})?(?:music|songs?|tunes|beats|playlist) (?:to|for) {DOING_WHAT}(?: (?:to|with|by|at|in))?", said, re.I):
+        return True
     name = by["n"] if by else re.sub(r"(?:'s|(?<=s)')?(?: (?:new|newest|latest|best|greatest|top|biggest|old|old school|first|last|debut))*(?: (?:songs?|music|albums?|hits|stuff|tracks?|tunes|playlist|mix|ep|single|discography))+$", "", said)
     return name in SINGERS or bool(re.fullmatch(STYLES, said, re.I) or re.fullmatch(STYLES, name, re.I))
 
@@ -275,6 +348,9 @@ def music(what, show, named):
         words = re.sub(r"^(?:(?:some|a little|a bit of|a few|any|something by|anything by|music by|songs? by|something from|stuff by) )+", lambda m: "artist " if re.search(r"\b(?:by|from) $", m.group(), re.I) else "", words, flags=re.I)
         words = re.sub(r",(?= by\b)", "", words, flags=re.I)  # "Sorry, by Justin Bieber"
         words = re.sub(r"^(?:that|this|the|a) (?:new |old |one )?songs? (?:by|from) (?=\S)", "artist ", words, flags=re.I)  # "that song by OneRepublic"
+        words = re.sub(r"^an? (?=\S.* (?:playlist|mix)$)", "", words, flags=re.I)
+        words = in_that_mood(words)
+        words = re.sub(r",? but (?:not|keep it|turn it|make it|don't|low|quiet)\b.*$", "", words, flags=re.I) or words
         nth = NTH.fullmatch(words)
         if nth:
             said = (nth["n"] or nth["d"] or nth["d2"]).lower()
@@ -302,6 +378,12 @@ def music(what, show, named):
 def taken_back(action):
     """What puts it back, for "never mind"."""
     kind, words, _ = action[1]
+    if kind == "stop after":
+        return "timers", ("cancel", "<last>")
+    if kind == "lyrics":
+        return "spotify", ("lyrics", "off" if words == "on" else "on", False)
+    if kind in ("queue", "next up", "about") or kind == "its" and words in ("album", "artist"):
+        return None  # nothing started or stopped
     back = {"pause": ("resume", ""), "next": ("previous", ""), "previous": ("next", ""), "shuffle": ("shuffle", "off" if words == "on" else "on"), "repeat": ("repeat", "off" if words == "on" else "on")}.get(kind, ("pause", ""))
     return ("spotify", (*back, False)) if kind not in ("like", "list") else None
 
@@ -420,7 +502,7 @@ def bar(found):
             has.setdefault("shuffle", thing)
         elif re.match(r"add to |remove from |save to |saved", thing.name, re.I):
             has.setdefault("like", thing)
-        elif thing.role != "AXStaticText":
+        elif thing.role not in ("AXStaticText", "AXCheckBox"):  # a radio has a "Hide in this playlist" to tick here
             break
     if names:
         has.update(song=names[0], by=", ".join(names[1:]), links=[thing for thing in found[max(0, at - 14) : at] if thing.role == "AXLink"])
@@ -620,6 +702,7 @@ def play(words, show):
     import hud
 
     query, kind = what_kind(words)
+    repeated, LOOKED["asked"] = LOOKED.get("asked") == query.lower(), query.lower()
     if not go("spotify:search:" + quote(query), show):
         return False
     start, before, old, last, looks, raised = time.time(), "", None, None, 0, show
@@ -640,8 +723,10 @@ def play(words, show):
         names = [row.name for row in options[:6]]
         old = names if old is None else old  # the last search's results stay up until the new ones are in
         there = looked_for(found) == query.lower()
-        LOOKED.update(looks=looks, took=time.time() - start, box=there, sure=sure)
-        if choice and (there and sure >= 0.8 or names == last and (names != old or time.time() - start > 3)):
+        so_far = time.time() - start
+        stuck = names == old and not repeated and sure < 0.45 and so_far < 5.5  # behind another app, the last search's results can stay up for seconds
+        LOOKED.update(looks=looks, took=so_far, box=there, sure=sure)
+        if choice and (there and sure >= 0.8 or names == last and (names != old or so_far > 3) and not stuck):
             choice = choice if sure >= 0.45 else options[0]  # Spotify's own best match
             if not choice.on and not push(choice.button):
                 break
@@ -650,17 +735,161 @@ def play(words, show):
                 hud.tell(f"Playing {choice.name}", 4)
             return True
         last = names
-        if not found and not raised and time.time() - start > 3:
+        if (not found or stuck) and not raised and so_far > 3:
             raised = get_ready(True)
     hud.tell(f"Here's {query} in Spotify. Press play on the one you want.", 6)
     go("spotify:search:" + quote(query), True)
     return True
 
 
+def press_in_menu(name, seconds=3):
+    """Something in the menu that just opened."""
+    until = time.time() + seconds
+    while time.time() < until:
+        time.sleep(0.2)
+        item = next((thing for thing in look(lambda found: found[-1].role == "AXMenuItem" and found[-1].name == name) if thing.role == "AXMenuItem" and thing.name == name), None)
+        if item:
+            return push(item)
+    return False
+
+
+def its_menu(found, row):
+    """The "More options" button that goes with a row, or None for one that has none, like the card at the top."""
+    at = next((n for n, thing in enumerate(found) if thing is row.button), len(found))
+    after = itertools.takewhile(lambda thing: not re.match(r"(?:play|pause)\b", thing.name, re.I) or thing.role != "AXButton", found[at + 1 : at + 12])
+    return next((thing for thing in after if thing.role == "AXPopUpButton" and thing.name.startswith("More options for")), None)
+
+
+def queue(words, show):
+    """Puts a song right after the one that's on, without stopping it. With nothing on, it plays."""
+    import hud
+
+    if not bar(look(past_the_bar)).get("on"):
+        return play(words, show)
+    query, _ = what_kind(words)
+    if not go("spotify:search:" + quote(query), show):
+        return False
+    start, last = time.time(), None
+    while time.time() - start < 7:
+        time.sleep(0.25)
+        found = look()
+        options = [(row, its_menu(found, row)) for row in rows(results(found))]
+        singer = next((row for row, _ in options if row.kind == "artist" and pick([row], words)[1] >= 0.9), None)  # "queue up Morgan Wallen": one of his songs
+        songs = [row for row, menu in options if menu and row.kind != "artist" and (not singer or row.kind == "song")]
+        choice, sure = pick(songs, f"{songs[0].name} by {singer.name}" if singer and songs else words)
+        names = [row.name for row in songs[:6]]
+        if choice and looked_for(found) == query.lower() and names == last and (sure >= 0.6 or time.time() - start > 3):
+            by = f" by {choice.by[0]}" if choice.by else ""
+            if push(next(menu for row, menu in options if row is choice)) and press_in_menu("Add to queue"):
+                hud.tell(f"{choice.name}{by} is in the queue.", 5)
+                return True
+            hud.tell(f"I couldn't add {choice.name} to the queue. Right-click it in Spotify, then \u201cAdd to queue\u201d.", 7)
+            return False
+        last = names
+    hud.tell(f"I didn't find {query} in Spotify.", 5)
+    return False
+
+
+def next_up():
+    """The song after this one. It's beside the song that's playing, or else in the queue."""
+    import hud
+
+    def read(found, after):
+        at = next((n for n, thing in enumerate(found) if re.match(after, thing.name, re.I)), None)
+        return next((match for match in (re.fullmatch(r"play (?P<n>.+?)(?: by (?P<by>.+))?", thing.name, re.I) for thing in found[at + 1 :] if thing.role == "AXButton") if match), None) if at is not None else None
+
+    found = look()
+    song = read(found, r"next in queue|open queue")
+    if not song:
+        button = next((thing for thing in found if thing.role == "AXCheckBox" and thing.name == "Queue"), None)
+        if not button or not push(button):
+            hud.tell("I can't see what's playing. Play something first.", 5)
+            return True
+        until = time.time() + 3
+        while not song and time.time() < until:
+            time.sleep(0.3)
+            song = read(look(), r"next (?:in queue|from|up)")
+    hud.tell(f"Next is {song['n']}" + (f" by {song['by']}" if song["by"] else "") + "." if song else "Nothing's lined up after this one.", 6)
+    return True
+
+
+def lyrics(how):
+    import buttons
+    import hud
+    import mac
+
+    button = next((thing for thing in look(past_the_bar) if thing.role == "AXCheckBox" and thing.name == "Lyrics"), None) or next((thing for thing in look() if thing.role == "AXCheckBox" and thing.name == "Lyrics"), None)
+    if not button:
+        hud.tell("This one has no lyrics in Spotify, or nothing's playing.", 5)
+        return True
+    if how == "on":
+        mac.bring_up("Spotify")
+    up = buttons.ask(button.element, "AXValue")[0] in (1, True, "1")
+    return push(button) if up != (how == "on") else True
+
+
+def look_it_up(words):
+    import safari
+
+    return safari.open_page("https://www.google.com/search?q=" + quote(words).replace("%20", "+"))
+
+
+def how_far_along(found, now):
+    """[seconds played, seconds long] of the song that's on, off the bar along the bottom. Shorter when it doesn't say."""
+    at = next((n for n, thing in enumerate(found) if thing is now.get("previous")), 0)
+    times = [thing.name for thing in found[at : at + 14] if thing.role == "AXStaticText" and re.fullmatch(r"(?:\d+:)?\d?\d:\d\d", thing.name)]
+    return [sum(int(part) * 60**n for n, part in enumerate(reversed(each.split(":")))) for each in times[:2]]
+
+
+def stop_after():
+    """The music stops when this song ends."""
+    import hud
+    import mac
+
+    found = look()
+    now = bar(found)
+    seconds = how_far_along(found, now) if now.get("on") else []
+    if len(seconds) < 2:
+        hud.tell("Nothing's playing right now." if not now.get("on") else f"I can't see how long {now['song']} has left.", 5)
+        return True
+    left = max(1, seconds[1] - seconds[0])
+    done = mac.DOES["later"]((time.time() + left, "pause the music"))
+    hud.tell(f"I'll stop the music when {now['song']} ends.", 5)
+    return done
+
+
+def about(which):
+    """How long the song that's on is, how much is left, when it came out and who wrote it."""
+    import hud
+
+    found = look()
+    now = bar(found)
+    if not now.get("song"):
+        hud.tell("I can't see what's playing. Play something first.", 5)
+        return True
+    name = now["song"] + (f" by {now['by'].split(', ')[0]}" if now.get("by") else "")
+    if which in ("came out", "wrote"):
+        return look_it_up(f"when did the song {name} come out" if which == "came out" else f"who wrote the song {name}")
+    seconds = how_far_along(found, now)
+    if len(seconds) < 2:
+        hud.tell(f"I can't see how long {now['song']} is.", 5)
+        return True
+    left = seconds[1] - seconds[0] if which == "left" else seconds[1]
+    said = " and ".join(f"{number} {unit}{'' if number == 1 else 's'}" for number, unit in ((left // 60, "minute"), (left % 60, "second")) if number)
+    hud.tell(f"There's {said} left of {now['song']}." if which == "left" else f"{now['song']} is {said} long.", 6)
+    return True
+
+
 def under(found):
-    """What comes after a playlist's own play and shuffle buttons, or None when this isn't a playlist's page."""
-    at = next((i for i in range(len(found) - 1) if re.match(r"(?:play|pause) \S", found[i].name, re.I) and "shuffle for" in found[i + 1].name.lower()), None)
-    return found[at + 2 :] if at is not None else None
+    """What comes after a playlist's or an album's own shuffle button, or None when this isn't one's page. The bar along the bottom has a shuffle button too, right before Previous."""
+    at = next((i for i in range(len(found) - 1) if "shuffle for" in found[i].name.lower() and found[i + 1].name != "Previous"), None)
+    return found[at + 1 :] if at is not None else None
+
+
+def whose(found):
+    """Whose page that is: "One Thing At A Time"."""
+    after = under(found)
+    return re.sub(r"^.*?shuffle for ", "", found[len(found) - len(after) - 1].name, flags=re.I) if after is not None else ""
 
 
 def listed(found):
@@ -769,19 +998,39 @@ def playing():
 
 
 def its(which):
-    """The album or the artist of what's playing: its name along the bottom is a link to each."""
+    """The album or the artist of what's playing: its name along the bottom is a link to each. Or more by whoever it is, or another version of it."""
     import hud
     import mac
 
-    now = bar(look(past_the_bar))
+    now, from_the_top = bar(look(past_the_bar)), which == "album from the top"
+    if which == "top songs" or which.startswith("version: "):
+        who = (now.get("by") or "").split(", ")[0]
+        if not who:
+            hud.tell("I can't see what's playing. Play something first.", 5)
+            return True
+        name = re.sub(r" (?:- .*|\((?:feat|with|live|acoustic|remix).*)$", "", now["song"], flags=re.I)
+        return play(f"artist {who}" if which == "top songs" else f"{name} {which[9:]} by {who}", False)
+    which = which.split()[0]
     links = now.get("links") or []
     link = links[0] if which == "album" and links else next((link for link in links if now.get("by") and link.name == now["by"].split(", ")[0]), None)
     if not link:
         hud.tell("I can't see what's playing. Play something first.", 5)
         return True
     mac.bring_up("Spotify")
-    hud.tell(f"Opening the album {now['song']} is on." if which == "album" else f"Opening {link.name}.", 4)
-    return push(link)
+    hud.tell(f"{'Playing' if from_the_top else 'Opening'} the album {now['song']} is on." if which == "album" else f"Opening {link.name}.", 4)
+    was = whose(look()) if from_the_top else ""
+    if not push(link):
+        return False
+    start = time.time()
+    while from_the_top and time.time() - start < 7:  # its page takes a moment, and the first song on it plays the rest after it
+        time.sleep(0.25)
+        found = look()
+        songs, album = rows(under(found) or []), whose(found)
+        if songs and (album != was or time.time() - start > 1.5):
+            push(songs[0].button if not songs[0].on else bar(found).get("previous", songs[0].button))
+            hud.tell(f"Playing {album} from the top.", 5)
+            break
+    return True
 
 
 def similar(show):
@@ -802,6 +1051,12 @@ def carry_out(kind, words, show):
         return its(words)
     if kind == "similar":
         return similar(show)
+    if kind == "queue":
+        return queue(words, show)
+    if kind == "stop after":
+        return stop_after()
+    if kind in ("next up", "lyrics", "about"):
+        return next_up() if kind == "next up" else lyrics(words) if kind == "lyrics" else about(words)
     if kind == "liked":
         return liked(words, show)
     if kind in ("mine", "list"):

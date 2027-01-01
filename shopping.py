@@ -10,7 +10,7 @@ sounds like a trade ("buy 100 shares") is left alone. The names live in shop_nam
 import re
 import unicodedata
 from functools import lru_cache
-from urllib.parse import parse_qs, quote, quote_plus, unquote, unquote_plus, urlencode
+from urllib.parse import parse_qs, quote, quote_plus, unquote, unquote_plus, urlencode, urlsplit
 
 import shop_names as known
 import sounds
@@ -79,8 +79,12 @@ def town(place):
     return f"city of {place[:1].upper()}{place[1:]}" if place.lower() in A_CITY_TOO else place
 
 
+HOME = re.compile(r"(?:my|our) (?:house|place|apartment|home|condo|crib|own place)|back home", re.I)
+
+
 def directions(place, way=""):
     place = re.sub(r" (?:from|near) (?:here|me)$", "", place, flags=re.I)
+    place = "home" if HOME.fullmatch(place.strip()) else place  # Google Maps knows that word, once you've told it where that is
     by = BY.fullmatch(place)  # "to Charlotte by train"
     way = way.lower() or (by["m"] or by["m2"]).lower() if way or by else ""
     way = "walking" if way in ("foot", "walking", "walk", "run") else "bicycling" if way.startswith(("bik", "bicy", "cycl")) else "driving" if way in ("car", "driving", "drive") else "transit" if way else ""
@@ -851,6 +855,8 @@ def sentences(text, symbols, on_chart):
 
 def shop(text, symbols=(), on_chart=False):
     """Returns the page to open if this is a shopping request (a list for several stores), otherwise None."""
+    if re.match(r"google (?!(?:pixel|home|nest|maps?|chromecast|tv|watch|fit|glass|one|play|store|phones?|ads?|docs|drive|speakers?)\b)", text, re.I):
+        return None  # "google golf courses near Savannah" is a web search
     if re.match(r"(?:so |and |hey )*how (?:much|many) (?:[\w'%]+ ){0,3}?(?:is|are|do i have|have i got|have i)\b.*\b(?:left|remaining|used|taken|free|got)\b", text, re.I) and re.search(r"\bmy\b|\bi\b", text, re.I):
         return None  # "how much room is left on my phone"
     if FOR_ASSISTANT.match(text) or re.search(
@@ -1131,7 +1137,7 @@ SAME_ELSEWHERE = re.compile(
 LEAD = re.compile(
     rf"^{AGAIN}(?:show(?: me)?|find(?: me)?|get(?: me)?|give me|make (?:it|them|that)|i(?:'d)? (?:want|need|like|prefer|rather have)|do (?:you|they) have|does it come|do they come|are there|is there|got|(?:what|how) about|filter (?:it |them |by |for |to |that )*|narrow (?:it|that|them) (?:down )?(?:to)?|change (?:it|that|them) to|see|sort (?:it |them )?by|only show(?: me)?|just show(?: me)?)?\s*", re.I)
 SORT = re.compile(
-    rf"^{AGAIN}(?:(?:sort|order|arrange|rank|organize)(?: it| them| these| those| that| the results| results)?(?: by| from)?|show(?: me)?|put|what(?:'s| is)|which(?: one)?(?: is|'s)?|find(?: me)?|give me|see)?\s*(?:the )?(?:(?P<cheap>(?:price )?low(?:est)? to high(?:est)?|(?:lowest |cheapest )?prices?(?: low to high)?|lowest price|cheapest|least expensive)|(?P<dear>high(?:est)? to low(?:est)?|most expensive|highest price)|"
+    rf"^{AGAIN}(?:(?:sort|order|arrange|rank|organize)(?: it| them| these| those| that| the results| results)?(?: by| from)?|show(?: me)?|put|what(?:'s| is)|which(?: one)?(?: is|'s)?|find(?: me)?|give me|see)?\s*(?:the )?(?:(?P<cheap>(?:price )?low(?:est)? to high(?:est)?|(?:from )?(?:the )?(?:cheapest|least expensive) to (?:the )?(?:most expensive|priciest)|(?:lowest |cheapest )?prices?(?: low to high)?|lowest price|cheapest|least expensive)|(?P<dear>(?:prices? )?(?:from )?high(?:est)? to low(?:est)?|(?:from )?(?:the )?(?:most expensive|priciest) to (?:the )?(?:cheapest|least expensive)|most expensive|highest price)|"
     r"(?P<rated>(?:best|top|highest)[\s\-](?:rated|reviewed|reviews?|ratings?)|(?:customer )?(?:reviews?|ratings?))|(?P<new>newest|new arrivals|latest|most recent)|(?P<popular>best[\s\-]?sell(?:ers?|ing)|most popular|popularity))(?: first| ones?| items?| products?| options?)?$", re.I)
 OPEN_CART = re.compile(r"^(?:(?:go to|open|show me|take me to|view|pull up|see|bring up|let me see)\s+)+(?:my |the )?(?:shopping )?(?:cart|basket|bag|buggy)$", re.I)
 
@@ -1196,6 +1202,8 @@ def follow_up(text, page, age, opened_store=None):
         said = text[:mention.start] + S + text[mention.end:]
         match = SAME_ELSEWHERE.match(said)
         if match and not re.search(r"\b(?:nearest|closest|local)\b", said, re.I) and mention.names[0] not in (store,) and (mention.sure is not False or re.search(r"\b(?:at|on|from|about|try|check)\b", said, re.I)) and not re.match(r"^(?:go to|open|pull up)\b", said, re.I):
+            if store in RETAILER and mention.names[0] not in RETAILER and not re.search(rf"\b(?:{PREP}|from|try|check|go to|site|website|store)\b", said, re.I):
+                return search_again(store, f"{text[mention.start:mention.end]} {query}")  # "how about Callaway?", on Amazon: that's who makes it
             pages = [store_url(n, query) for n in mention.names]
             return pages if re.search(r"\bcompare\b|\bversus\b", text, re.I) or len(pages) > 1 else pages[0]
     if stores or any(m.kind == "food" for m in found):
@@ -1206,7 +1214,12 @@ def follow_up(text, page, age, opened_store=None):
     if match:
         how = next(k for k, v in match.groupdict().items() if v)
         extra = SORTS.get(store, {}).get(how)
+        if extra and store == "amazon" and "rh=" in page:  # four stars and up, or under 25 dollars, stays picked
+            asked = parse_qs(urlsplit(page).query)
+            return "https://www.amazon.com/s?" + urlencode({key: asked[key][0] for key in ("k", "i", "rh") if key in asked}) + extra
         return search_again(store, query) + extra if extra else search_again(store, re.sub(rf"^(?:{'|'.join(SORT_WORDS.values())}) ", "", query) and f"{SORT_WORDS[how]} {re.sub('^(?:' + '|'.join(SORT_WORDS.values()) + ') ', '', query)}")
+    one_thats = re.fullmatch(r"(?:(?:is|are) there|do (?:they|you|we) have|have (?:they|you) got|got|any chance of) (?:any|one|ones|some|a|something)(?: (?:that(?:'s| is| are| come)|in|which (?:is|are)))+ (?P<c>[\w ]+)", text, re.I)
+    text = f"in {one_thats['c']}" if one_thats else text  # "is there one that's blue?"
     lead = LEAD.match(text)
     change = item_change(text[lead.end():])
     change = change[:1].lower() + change[1:] if plain(change).split()[:1] and plain(change).split()[0] in REFINE else change
@@ -1223,6 +1236,7 @@ SIZES = {"six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "elev
 
 
 def item_change(text):
+    text = re.sub(r"^(?:(?:just|only) )?(?:the )?ones? (?=with\b)", "", text, flags=re.I)  # "only ones with free returns"
     text = re.sub(rf"\bsize ({'|'.join(sorted(SIZES, key=len, reverse=True))})\b( and a half)?", lambda m: f"size {SIZES[m[1].lower()]}{'.5' if m[2] else ''}", text, flags=re.I)
     for pattern, number in MONEY:
         text = pattern.sub(f"${number}", text)

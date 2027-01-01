@@ -30,6 +30,7 @@ import mac
 import meaning
 import mic
 import moments
+import on_device
 import price_watch
 import quick
 import replies
@@ -412,6 +413,17 @@ def looks(hear, name, cores):
         story = scripts.settings().get("came_up") or {}
         return True, " ".join(f"{name}: {words}" for name, words in story.items())
 
+    def apples_model():
+        """The model that comes with macOS 27, for wordings no rule covers: whether it's there, and how many of its practice sentences it gets right."""
+        if not on_device.look():
+            return None, {"license": "it's on this Mac, and it helps once you've agreed to Apple's terms: type sudo fm license in Terminal", "off": "Apple Intelligence is off in System Settings", "missing": "it comes with macOS 27"}.get(on_device.STATE["why"], "the Mac is still getting it ready")
+        kept, these = scripts.settings().get("on_device") or {}, hashlib.md5(repr((on_device.GRADED, on_device.ASKS, on_device.EXAMPLES, on_device.ANYWHERE)).encode()).hexdigest()
+        if kept.get("these") != these:
+            right, left, missed, each, done = on_device.grade()
+            kept = {"these": these, "said": f"{right} of {done} practice sentences right, {left} left to Claude, {each:.1f} seconds each" + (f". Not right: {'; '.join(missed)}" if missed else "")}
+            scripts.remember(on_device=kept)
+        return True, kept["said"]
+
     def finds_files():
         """Whether Spotlight can find a file by the words in its name. It looks for one that has to be here: its own."""
         return bool(mac.look_for("voice test")) or None, "" if mac.look_for("voice test") else "Spotlight found nothing"
@@ -444,7 +456,7 @@ def looks(hear, name, cores):
     return [
         ("Understanding you", lambda: (known > 50, f"{known} kinds of command")), ("The talk key", talk_key), ("Microphone", microphone), ("Muting while you talk", lambda: (mic.can_mute() or None, "" if mic.can_mute() else "this speaker can't be muted, so what's playing stays on")), ("Hearing you", lambda: speech(hear, spoken)), ("Speed", speeds), ("Low Power Mode", low_power), ("Speed when you use it", everyday), ("Staying ready", staying_ready), ("The screen", screen_on), ("Messages on the screen", messages), ("Which app you're in", lambda: (bool(mac.front()["pid"]), "")), ("Pressing keys and buttons", may_press),
         ("Asking apps directly", direct), ("Scripts your Mac understands", scripts_read_well), ("Bringing an app forward", comes_forward), ("Finding a file by name", finds_files), ("Knowing when something's playing", knows_its_playing), ("Prices on your charts", prices), ("Price alerts", alerts), ("All the tabs at once", tabs_at_once), ("Safari's tabs", tabs), ("Links on a page", page), ("Links on the screen", on_the_screen), ("Questions about a page", about_the_page), ("Buttons in a window", pressable), ("Reading Claude's window", claudes_window), ("Spotify's buttons", spotifys_buttons), ("Menus", commands_in_menus), ("Volume", lambda: (volume.isdigit(), f"{volume}%")), ("Pictures of the screen", pictures),
-        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("The quick ear", lambda: quick_ear(spoken)), ("Your own voice", own_voice), ("Noticing when something happens", noticing), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
+        ("Your clipboard comes back", lambda: (isinstance(mac.copied(), list), "")), ("Scrolling", pointer), ("The dictionary", dictionary), ("What it has learned", learned), ("Apple's model on this Mac", apples_model), ("The quick ear", lambda: quick_ear(spoken)), ("Your own voice", own_voice), ("Noticing when something happens", noticing), ("Keeping your Mac awake", staying_awake), ("Claude's hands", claudes_hands), ("Claude's answers", lambda: (None if not replies.LAST_TIME else "never" not in replies.LAST_TIME, replies.LAST_TIME or "you haven't asked anything since Shannon started")),
     ]
 
 

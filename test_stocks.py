@@ -160,8 +160,8 @@ for text in ("Is this a good entry", "Do you see a double top", "Do you see that
 for text in ("What's the spread between NQ and ES", "Pull up the spread between NQ and ES"):
     check(text, ask(text), ("url", CHART + "?symbol=CME_MINI%3ANQ1%21-CME_MINI%3AES1%21"))
 check("What's the gold to silver ratio", ask("What's the gold to silver ratio", "https://www.cnbc.com/", ""), ("url", CHART + "?symbol=TVC%3AGOLD%2FTVC%3ASILVER"))
-for text in ("What's the spread on the game tonight", "What's the point spread on the Panthers game"):
-    check(text, ask(text, "https://www.cnbc.com/", ""), None)
+check("What's the spread on the game tonight", ask("What's the spread on the game tonight", "https://www.cnbc.com/", ""), None)  # which game?
+check("What's the point spread on the Panthers game", ask("What's the point spread on the Panthers game", "https://www.cnbc.com/", ""), ("url", "https://www.google.com/search?q=Panthers+game+point+spread"))
 for text in ("Save this chart", "Save my layout"):
     check(text, (ask(text) or ("",))[0], "refuse")
     check(f"{text} (somewhere else)", (ask(text, "https://www.cnbc.com/", "") or ("",))[0] == "refuse", False)

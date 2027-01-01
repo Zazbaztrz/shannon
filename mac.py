@@ -211,9 +211,14 @@ def wait_for_your_hand(limit=20):
         time.sleep(0.03)
 
 
+STILL_SLIDING = [0.0]  # until when something's sliding in or out of full screen. A key pressed in the meantime gets lost
+
+
 def press(key, *held, times=1):
     """press("r", "command") or press("page down", times=3)."""
     wait_for_your_hand()
+    if STILL_SLIDING[0] > time.time():
+        time.sleep(min(STILL_SLIDING[0] - time.time(), 2))
     held = "" if not held else " using " + (f"{held[0]} down" if len(held) == 1 else "{" + ", ".join(f"{h} down" for h in held) + "}")
     one = f"key code {CODES[key]}" if key in CODES else 'keystroke "' + key.replace("\\", "\\\\").replace('"', '\\"') + '"'
     if times == 1:
@@ -380,7 +385,9 @@ def video(what):
             worked = press("right" if amount > 0 else "left", times=max(1, min(round(size / (5 if youtube else 10)), 90))) and worked
         return worked
     if how == "full screen":
-        return press("f") if amount else press("escape")
+        done = press("f") if amount else press("escape")
+        STILL_SLIDING[0] = time.time() + 1.3
+        return done
     if how == "restart":
         return press("0") if youtube else press("left", times=60)
     if how == "speed":
@@ -481,13 +488,45 @@ end tell
 """
 
 
+def on_the_map(name, times=1, seconds=5):
+    """Presses one of Google Maps' own buttons, by its exact name, once the map has come up. False if it doesn't."""
+    place, stop = front(), time.time() + seconds
+    app = buttons.program(int(place["pid"]), place["name"]) if place["pid"] and buttons.allowed() else None
+    while app:
+        button = next((thing for thing in buttons.things(app) if thing.role == "AXButton" and thing.name.lower() == name), None)
+        if button:
+            return all([buttons.press(button) and (time.sleep(0.25) or True) for _ in range(times)])
+        if time.time() > stop:
+            return False
+        time.sleep(0.4)
+    return False
+
+
 def zoom_the_map(what):
     """On Google Maps, zooming is its own button. The keys would only make the words on the page bigger."""
-    import screen
+    return on_the_map("zoom in" if "zoom in" in what else "zoom out", 3 if "a lot" in what else 1)
 
-    way = "zoom in" if "zoom in" in what else "zoom out"
-    done = [screen.press((way, "button"), quiet=True) for _ in range(3 if "a lot" in what else 1)]
-    return bool(done[0])
+
+def map_view(which):
+    """Google Maps from above, from the street, or the regular map again."""
+    if which == "street":
+        import map_view as maps
+        import safari
+
+        stop = time.time() + 4
+        while time.time() < stop:  # a search for one place turns into that place's page after a moment
+            seen = maps.from_the_street(front()["page"])
+            if seen:
+                return safari.open_page(seen)
+            time.sleep(0.4)
+        tell("Open one of the places first, then say \u201cstreet view\u201d.")
+        return False
+    above = which == "satellite"
+    if not on_the_map("layers" if above else "map"):
+        tell("The map isn't ready yet. Say that again in a second.")
+        return False
+    tell("That's from above. Say \u201cregular map\u201d to go back." if above else "Back to the regular map.")
+    return True
 
 
 def browser(what):
@@ -533,10 +572,33 @@ def browser(what):
         again = safari.same_chart(tab) if tab else ""
         if again:
             return safari.go_to(tab, again)
+    if what == "reader" and place["name"] == "Safari":
+        return reader_view(place)
     much = 3 if what.endswith("a lot") else 1
     what = what.replace(" a lot", "")
     key, *held = {"reader": ("r", "command", "shift"), "reload": ("r", "command"), "back": ("[", "command"), "forward": ("]", "command"), "reopen": ("t", "command", "shift"), "new tab": ("t", "command"), "new window": ("n", "command"), "private window": ("n", "command", "shift"), "bookmark": ("d", "command"), "reading list": ("d", "command", "shift"), "history": ("y", "command"), "bookmarks": ("b", "command", "option"), "show reading list": ("2", "command", "control"), "address bar": ("l", "command"), "stop": (".", "command"), "favorites bar": ("b", "command", "shift"), "zoom in": ("=", "command"), "zoom out": ("-", "command"), "zoom reset": ("0", "command")}[what]
     return press(key, *held, times=much)
+
+
+def reader_view(place):
+    """Safari's reader view, on or off. Its menu says Hide Reader while it's up, and only an article has one."""
+
+    def in_the_menu():
+        return " ".join(item.name for item in buttons.menus(buttons.program(int(place["pid"]), place["name"]), only="View") if "Reader" in item.name)
+
+    before = in_the_menu()
+    if not press("r", "command", "shift"):
+        return False
+    if "Show" not in before:
+        return True
+    stop = time.time() + 2.5
+    while time.time() < stop:
+        time.sleep(0.25)
+        if "Hide" in in_the_menu():
+            tell("Just the words. Say \"reader view\" to go back.")
+            return True
+    tell("This page has no reader view. That's for articles.")
+    return False
 
 
 def as_written(words, page):
@@ -892,10 +954,41 @@ def place_it(*spot):
     """Moves the window you're in, and remembers where it was."""
     app, was = front()["name"], its_spot()
     moved = script(PLACE, "", *spot)[0]
+    if moved and was and its_spot() == was and any(abs(old - new) > 20 for old, new in zip(was, spot)):
+        tell("This window won't let me move it.")
+        return False
     if moved and was:
         MOVED.append([(app, was)])
         del MOVED[:-8]
     return moved
+
+
+def swap_windows():
+    """The two windows in front trade places."""
+    from Quartz import CGWindowListCopyWindowInfo
+
+    seen = []
+    for one in CGWindowListCopyWindowInfo(1 | 16, 0) or []:
+        spot, whose = one.get("kCGWindowBounds") or {}, one.get("kCGWindowOwnerName") or ""
+        if one.get("kCGWindowLayer") == 0 and spot.get("Width", 0) > 200 and spot.get("Height", 0) > 150 and whose and whose not in [name for name, _ in seen]:
+            seen.append((whose, tuple(int(spot[key]) for key in ("X", "Y", "Width", "Height"))))
+    if len(seen) < 2:
+        tell("I only see one window, so there's nothing to swap it with.")
+        return False
+    (one, here), (other, there) = seen[:2]
+    if not (script(PLACE, one, *there)[0] and script(PLACE, other, *here)[0]):
+        return False
+    MOVED.append([(one, here), (other, there)])
+    del MOVED[:-8]
+    tell(f"Swapped {one} and {other}.")
+    return True
+
+
+def in_full_screen():
+    """True when the window you're in has a desktop to itself. It can't be moved, minimized or made smaller there."""
+    place = front()
+    main = buttons.window(buttons.program(int(place["pid"]), place["name"]))[0] if place["pid"] and buttons.allowed() else None
+    return bool(main) and buttons.ask(main, "AXFullScreen")[0] in (True, 1)
 
 
 def window(what):
@@ -905,6 +998,26 @@ def window(what):
     if name and not bring_up(name):
         tell(f"I couldn't open {name}.")
         return False
+    if how in ("full screen", "out of full screen"):
+        already_so = in_full_screen() == (how == "full screen")
+        if already_so:
+            tell("It's already in full screen." if how == "full screen" else "It isn't in full screen.")
+            return True
+        done = press("f", "control", "command")
+        STILL_SLIDING[0] = time.time() + 1.3
+        return done
+    if in_full_screen():
+        if how == "maximize":
+            tell("It's already in full screen. Say \u201cexit full screen\u201d to get out of it.")
+            return True
+        tell("Taking it out of full screen first.")
+        press("f", "control", "command")
+        stop = time.time() + 3
+        while in_full_screen() and time.time() < stop:
+            time.sleep(0.25)
+        time.sleep(0.6)  # it's still sliding back to its desktop
+    if how == "swap":
+        return swap_windows()
     if how == "minimize":
         PUT_AWAY[:] = [name or controls.FRONT["app"]] if name or controls.FRONT["app"] else []
         return press("m", "command")
@@ -914,6 +1027,9 @@ def window(what):
         spot = its_spot()
         return bool(spot) and place_it(spot[0] + spot[2] // 10, spot[1] + spot[3] // 10, spot[2] * 4 // 5, spot[3] * 4 // 5)
     left, top, wide, tall = screen_space()
+    if how == "other side":  # from the left half to the right, or the other way around
+        now = its_spot()
+        how = "left" if now and now[0] + now[2] / 2 > left + wide / 2 else "right"
     spot = {
         "left": (left, top, wide // 2, tall), "right": (left + wide // 2, top, wide - wide // 2, tall), "top": (left, top, wide, tall // 2), "bottom": (left, top + tall // 2, wide, tall - tall // 2),
         "top left": (left, top, wide // 2, tall // 2), "top right": (left + wide // 2, top, wide - wide // 2, tall // 2), "bottom left": (left, top + tall // 2, wide // 2, tall - tall // 2), "bottom right": (left + wide // 2, top + tall // 2, wide - wide // 2, tall - tall // 2),
@@ -1158,11 +1274,27 @@ on run argv
 end run"""
 
 
+PARTLY = re.compile(r"\.(?:crdownload|download|part|partial|opdownload|tmp)$", re.I)  # still coming in
+
+
+def last_download():
+    """"What was the last thing I downloaded?": what it's called, and how long ago."""
+    import right_now
+
+    place = HOME / "Downloads"
+    found = [path for path in place.iterdir() if not path.name.startswith(".") and not PARTLY.search(path.name)] if place.is_dir() else []
+    if not found:
+        return speak("There's nothing in your Downloads folder.")
+    latest = max(found, key=lambda path: path.stat().st_mtime)
+    controls.FOUND.update(path=str(latest), when=time.time())
+    return speak(f"{latest.name}, {right_now.wait(datetime.now(), datetime.fromtimestamp(latest.stat().st_mtime))} ago. Say \u201copen it\u201d to see it.")
+
+
 def newest(kind):
     places = {"screenshot": [picture_folder(), HOME / "Desktop", HOME / "Pictures" / "Screenshots"], "download": [HOME / "Downloads"]}.get(kind, [HOME / "Desktop", HOME / "Documents", HOME / "Downloads"])
     endings = {"pdf": (".pdf",), "photo": PICTURES, "picture": PICTURES, "image": PICTURES, "spreadsheet": (".xlsx", ".csv", ".numbers"), "presentation": (".pptx", ".key"), "video": (".mov", ".mp4")}.get(kind)
     found = [p for place in places if place.is_dir() for p in place.iterdir() if p.is_file() and not p.name.startswith(".")]
-    found = [p for p in found if (not endings or p.suffix.lower() in endings) and (kind != "screenshot" or re.match(r"screen ?shot|screen ?recording", p.name, re.I))]
+    found = [p for p in found if not PARTLY.search(p.name) and (not endings or p.suffix.lower() in endings) and (kind != "screenshot" or re.match(r"screen ?shot|screen ?recording", p.name, re.I))]
     if not found:
         tell(f"I couldn't find a {kind}.")
         return False
@@ -1638,6 +1770,8 @@ def answer(what):
     kind, detail = what
     if kind == "say":
         return speak(detail)
+    if kind == "on the chart":
+        return off_the_chart(detail)
     import everyday  # it needs this file too
 
     if kind in everyday.ANSWERS:
@@ -1671,6 +1805,22 @@ def answer(what):
     full = left and left.group() != "0:00 remaining" and "; charging" in done.stdout
     state = f"and it'll be full in about {spoken_length(int(left[1]) * 3600 + int(left[2]) * 60)}" if full else "and plugged in" if "AC Power" in done.stdout else f"with about {spoken_length(int(left[1]) * 3600 + int(left[2]) * 60)} left" if left and left.group() != "0:00 remaining" else "on battery"
     return speak(f"Your battery is at {level[1]} percent, {state}.")
+
+
+def off_the_chart(asked):
+    """A question about the price, when the chart was still loading: the price goes in the tab's name once it's up."""
+    import price_watch
+    import safari
+
+    stop = time.time() + 5
+    while time.time() < stop:
+        controls.FRONT["title"] = (safari.front_tab() or {}).get("title", "")
+        found = price_watch.price_here(asked)
+        if found and found[1][0] == "say":
+            return speak(found[1][1])
+        time.sleep(0.3)
+    tell("The chart's still loading. Ask me again in a second.")
+    return False
 
 
 def dictionary(word):
@@ -1976,7 +2126,7 @@ def show_help(what):
 
 
 DOES = {
-    "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
+    "volume": volume, "media": media, "space": space, "playing": playing, "clipboard": clipboard, "text": text_message, "apple shortcut": apple_shortcut, "video": video, "scroll": scroll, "browser": browser, "map view": map_view, "find": find, "key": key, "type": type_words, "type mine": type_mine, "scratch": scratch, "dictation": dictation, "quit": quit_app, "close app": quit_app, "hide": hide,
     "window": window, "side by side": side_by_side, "paste into": paste_into, "desktop": desktop, "mission control": lambda _: scripts.command(["open", "-a", "Mission Control"], capture_output=True).returncode == 0, "last app": last_app, "bring back": bring_back,
     "system": system, "settings": settings, "brightness": brightness, "brightness to": brightness_to, "screenshot": screenshot, "file": file, "found again": found_again, "newest": newest, "copy newest": copy_newest, "say again": say_again, "quiet": quiet, "new folder": new_folder, "note": note, "timer": timer, "timers": timers, "later": later, "reminder": reminder, "reminder moved": reminder_moved, "reminder off": reminder_off,
     "awake": awake, "answer": answer, "refuse": refuse, "quit shannon": stop_shannon, "restart": restart, "help": show_help, "at login": at_login,

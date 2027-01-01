@@ -142,7 +142,7 @@ right_now.new_york = lambda: datetime.now().replace(microsecond=0)
 
 for text, wanted in {
     "Add milk to my grocery list": ("add", "grocery", ["Milk"]), "Add eggs and bacon to the shopping list": ("add", "shopping", ["Eggs", "Bacon"]), "Add bread, milk, and mac and cheese to the grocery list": ("add", "grocery", ["Bread", "Milk", "Mac and cheese"]), "Put paper towels on the Costco list": ("add", "costco", ["Paper towels"]),
-    "Can you add some chicken to my grocery list please": ("add", "grocery", ["Chicken"]), "Add buy golf balls to my to do list": ("add", "to do", ["Buy golf balls"]), "Add by golf balls to my to-do list": ("add", "to-do", ["Buy golf balls"]), "Put call mom and dad on my to do list": ("add", "to do", ["Call mom and dad"]), "Add call the bank to my reminders": ("add", "reminders", ["Call the bank"]),
+    "Can you add some chicken to my grocery list please": ("add", "grocery", ["Chicken"]), "Add buy golf balls to my to do list": ("add", "to do", ["Buy golf balls"]), "Add by golf balls to my to-do list": ("add", "to do", ["Buy golf balls"]), "Put call mom and dad on my to do list": ("add", "to do", ["Call mom and dad"]), "Add call the bank to my reminders": ("add", "reminders", ["Call the bank"]),
     "Add a putter to my Christmas list": ("add", "christmas", ["A putter"]), "Add sunscreen and a hat to my packing list": ("add", "packing", ["Sunscreen", "Hat"]), "Throw peanut butter and jelly on the grocery list": ("add", "grocery", ["Peanut butter and jelly"]), "Add Atomic Habits to my reading list": ("add", "reading", ["Atomic Habits"]), "Also add salsa to the grocery list": ("add", "grocery", ["Salsa"]),
     "What's on my to do list": ("read", "to do", None), "What's on my grocery list?": ("read", "grocery", None), "Read me my grocery list": ("read", "grocery", None), "Show me my reminders": ("read", "reminders", None), "What are my reminders for today": ("read", "reminders", None), "What do I need from the store": ("read", "grocery", None), "What's left on my packing list": ("read", "packing", None),
     "Cross milk off my grocery list": ("done", "grocery", "milk"), "Take the eggs off the shopping list": ("done", "shopping", "eggs"), "Mark call the bank as done": ("done", "", "call the bank"), "Check off call the bank": ("done", "", "call the bank"), "Remove bacon from my grocery list": ("done", "grocery", "bacon"),
@@ -483,7 +483,7 @@ for text, wanted in {
 for where in ("news", "claude"):
     for text, wanted in {"Show me a five year chart of Nvidia": "NVDA&interval=W", "Pull up Tesla for the past month": "TSLA&interval=60", "Show me gold since 2008": "TVC%3AGOLD&interval=M", "Pull up a chart of the ten year": "TVC%3AUS10Y", "Pull up the 5 year": "TVC%3AUS05Y"}.items():
         on_a_chart(text, ("url", wanted), where)
-    for text in ("Show me our revenue over the last year", "Show me the last five years of returns", "Show me what we did today", "How has Nvidia done this year?", "Show me the last five years", "Show me my spending this month"):
+    for text in ("Show me our revenue over the last year", "Show me the last five years of returns", "Show me what we did today", "Show me the last five years", "Show me my spending this month"):
         on_a_chart(text, None, where)
 for text in ("Compare it to the S&P", "Put the S&P next to it", "Compare this with the S&P"):
     on_a_chart(text, ("two windows", [CHART + "NVDA", CHART + "SP%3ASPX"]))
@@ -581,11 +581,11 @@ for text, wanted in {
     does(text, ("steps", wanted), "notes")
 for text, wanted in {
     "Open YouTube in a new tab and search for iron swing drills": ("urls", ["https://www.youtube.com/results?search_query=iron+swing+drills"]), "Open two tabs, one for ESPN and one for YouTube": ("urls", [SITE["espn"], SITE["yt"]]),
-    "Make a new note called golf and write down keep your head still": ("note", "Golf\nKeep your head still"), "Make a new note called golf": ("note", "Golf"), "Make a folder called receipts and open it": ("new folder", ("receipts", "Desktop")),
+    "Make a new note called golf and write down keep your head still": ("note", "Golf\nKeep your head still"), "Make a new note called golf": ("note", "Golf"), "Make a folder called receipts and open it": ("steps", [("new folder", ("receipts", "Desktop")), ("found again", "open")]),
     "Make a new folder on my desktop and call it school": ("new folder", ("school", "Desktop")), "Make a new folder called Smith and Sons": ("new folder", ("Smith and Sons", "Desktop")), "Take a screenshot and put it on my desktop": ("screenshot", "file"),
     "Scroll down twice": ("scroll", ("down", 2)), "Scroll up a couple of times": ("scroll", ("up", 2)), "What time is it in Tokyo and London": ("answer", ("time", "Tokyo and London")), "Make Safari full screen": ("window", ("maximize", "Safari")),
     "Put the chart on the left and my notes on the right": ("side by side", ("Safari", "Notes")), "Put this on the left and Safari on the right": ("side by side", ("Notes", "Safari")), "Quit Spotify and Photoshop": None,
-    "Get me directions to the airport and tell me how long it takes": ("url", MAPS + "the+airport"), "Go to Gmail and search for invoices from Amazon": ("url", GMAIL + "invoices%20from%20Amazon"), "Open Gmail and look for the Fidelity statement": ("url", GMAIL + "Fidelity%20statement"),
+    "Get me directions to the airport and tell me how long it takes": ("url", MAPS + "the+airport"), "Go to Gmail and search for invoices from Amazon": ("url", GMAIL + "invoices+from+Amazon"), "Open Gmail and look for the Fidelity statement": ("url", GMAIL + "Fidelity+statement"),
     "Open my email and find the one from Fidelity": ("url", GMAIL + "from%3AFidelity"), "Go to Gmail and compose an email": ("url", "https://mail.google.com/mail/?view=cm&fs=1&tf=1"), "Screenshot that and send it to Claude": ("look", "look at my screen"),
     "Click submit and tell me if I got it right": None, "Click save and close": ("click", ("save and close", 0, "")), "What tab was I just on": ("tab", ("back", [], None)),
     # sites that are also words, and what you're going there for

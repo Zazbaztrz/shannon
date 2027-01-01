@@ -139,6 +139,18 @@ def main():
     check(not links.up_to_date("https://www.youtube.com/results?search_query=mrbeast", SEARCH), "an older search shouldn't count as this page")
     check(links.up_to_date("https://www.youtube.com/results?search_query=alex+warden+ordinary", SEARCH), "YouTube corrected the spelling")
     check(not links.up_to_date(W + "PP8IctW9aMw", WATCH), "an older video shouldn't count as this page")
+    # a news site's menus are made of headlines too, and the stories are the ones with a date in the address
+    front = links.on_page("https://www.cnbc.com/world/", """<h3><a href="/pro/news/">Pro News and Analysis</a></h3><h3><a href="/analyst-calls-of-the-day/">Calls of the Day</a></h3><h2><a href="/markets/">Markets</a></h2>
+        <h2><a href="/2026/12/31/stock-market-today-live-updates.html">Stocks close out a strong year</a></h2><a href="/2026/12/31/oil-prices-slip.html">Oil slips on the last day of trading</a><h3><a href="https://www.cnbc.com/2026/12/30/fed-minutes.html">Fed minutes show a split</a></h3><a href="/video/2026/12/31/what-to-watch.html">What to watch in January</a>""")
+    check([links.pick(front, "", number, "result").title[:12] for number in (1, 2, 3)] == ["Stocks close", "Oil slips on", "Fed minutes "], ("the first stories on a news site", [(link.kind, link.title) for link in front]))
+    check(links.pick(front, "calls of the day", 0, "").title == "Calls of the Day", ("its menu still works by name", front))
+    small = links.on_page("https://www.example-times.com/", """<h3><a href="/politics/council-votes-on-the-new-bridge-plan">Council votes on the new bridge plan</a></h3><h3><a href="/sports/tigers-win-big-again-on-friday-night">Tigers win big again</a></h3>""")
+    check(links.pick(small, "", 2, "result").title == "Tigers win big again", ("no dates to go by", small))
+    # a channel's tabs: going from Home to Videos changes the page, and not what Safari says is in it
+    on_tab = lambda which: page({"tabs": [{"tabRenderer": {"title": name, "selected": name == which, "endpoint": {"commandMetadata": {"webCommandMetadata": {"url": f"/@Someone/{name.lower()}"}}}}} for name in ("Featured", "Videos", "Shorts")]})
+    for where, which, wanted in (("@Someone/videos", "Videos", True), ("@Someone/videos", "Featured", False), ("@someone/shorts", "Videos", False), ("@Someone", "Featured", True), ("@Someone", "Videos", False), ("@Someone/featured", "Featured", True)):
+        check(links.up_to_date(f"https://www.youtube.com/{where}", on_tab(which)) == wanted, (where, "with", which, "in the page"))
+    check(links.up_to_date("https://www.youtube.com/@Someone/videos", "<html>/@Someone</html>"), "no tabs to go by")
     for text, wanted in SECTIONS.items():
         commands.LAST.clear()
         commands.OPENED.clear()
@@ -224,6 +236,18 @@ def main():
     # eBay's list starts with something that isn't for sale and doesn't show
     shelf = links.on_page("https://www.ebay.com/sch/i.html?_nkw=putters", """<a href="https://ebay.com/itm/123456?hash=item"><h3>Shop on eBay</h3></a><a href="https://www.ebay.com/itm/820536979437?x=1"><h3>Used blade putter</h3></a><a href="https://www.ebay.com/itm/820536979438?x=1"><h3>Mallet putter</h3></a>""")
     check(links.pick(shelf, "", 1, "").title == "Used blade putter" and links.pick(shelf, "", 2, "").title == "Mallet putter", ("eBay's first one", shelf))
+    # "the cheapest one" is the cheapest of what you searched for, and not of what goes with it
+    def a_shelf(*titles):
+        return [links.Link("result", title, f"https://www.amazon.com/dp/B0{place:08d}") for place, title in enumerate(titles)]
+    gloves = a_shelf("Golf Gloves Stretcher, 2 Pack Plastic Rack Holder", "Golf Glove Bag Clip", "Flag Golf Gloves for Men and Women", "Players Golf Glove, All-Weather Grip")
+    for query, shelf, wanted in (
+        ("golf gloves", gloves, 2), ("golf glove stretcher", gloves, 0), ("golf gloves under $20", gloves, 2), ("cheapest golf gloves Prime", gloves, 2), ("golf glove bag clip", gloves, 1),
+        ("airpods", a_shelf("Case Cover for AirPods Pro", "Ear Tips for AirPods", "Apple AirPods 4 Wireless Earbuds"), 2), ("putting mat", a_shelf("Golf Tees 100 Pack", "Putting Mat with Ball Return"), 1),
+        ("running shoes", a_shelf("No Tie Shoe Laces for Running Shoes", "Shoe Cleaner Kit", "Men's Running Shoes Lightweight"), 2), ("golf towel", a_shelf("Golf Towel with Clip", "Golf Brush"), 0), ("tacos", a_shelf("Something else", "Another"), 0),
+    ):
+        got = links.pick(shelf, f"itself {query}", 1, "")
+        check(got == shelf[wanted], (f"the first {query} that is one", got))
+    check(links.pick([], "itself golf gloves", 1, "") is None, ("nothing on the page", None))
     print(f"{checked} clicks checked, {wrong} wrong")
     return wrong
 

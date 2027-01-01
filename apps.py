@@ -96,6 +96,7 @@ APPS = {  # the app: (its code or its page, [(what you'd say, what to press)])
     ]),
     "Finder": (r"com\.apple\.finder", [
         *[(rf"(?:{SHOW} )?(?:{IT} )?(?:(?:the |in )?{shape} ?view|(?:as|in) (?:an? )?{shape})", way) for shape, way in (("(?:icons?|grid)", "command+1"), ("list", "command+2"), ("columns?", "command+3"), ("gallery", "command+4"))],
+        (r"(?:go |take me |get me |jump )?back(?: (?:a|one) (?:folder|level))?|(?:the )?previous folder", "command+["), (r"(?:go |take me )?forward(?: (?:a|one) (?:folder|level))?", "command+]"),
         (rf"{ADD} folder(?: here)?", "command+shift+n"), (r"go up(?: (?:a|one) (?:folder|level))?|up (?:a|one) (?:folder|level)|(?:the )?(?:parent|enclosing) folder", "command+up"), (rf"{SHOW} (?:the )?hidden files|hide (?:the )?hidden files", "command+shift+."),
         (rf"(?:get|show(?: me)?)(?: {THE.strip()})? ?info(?: (?:on|for|about) {IT})?|how big is {IT}", "command+i"), (rf"quick ?look(?: at {IT})?|preview {IT}", "space"), (rf"duplicate(?: {IT}| the (?:file|folder))?", "command+d"), (rf"rename(?: {IT}| the (?:file|folder))?", "enter"), (rf"(?:compress|zip)(?: up)? (?:{IT}|the (?:file|folder)s?)", {"menu": "compress", "starts": True}),
         *[(rf"(?:sort|arrange|order|organize)(?: {IT}| the files| everything)? by (?:the )?{said}", {"menu": menu, "in": "sort by"}) for said, menu in (("name", "name"), ("(?:kind|type)", "kind"), ("(?:date|date modified|newest|latest|last modified)", "date modified"), ("(?:date created|when (?:it was|they were) (?:made|created))", "date created"), ("size", "size"))],
@@ -188,6 +189,8 @@ def after(step):
     if kind == "app":
         name = ALSO_CALLED.get(value, value)
         return name if name in READY and "google" not in APPS[name][0] else ""
+    if kind == "folder":
+        return "Finder"
     return here({"app": "com.apple.Safari", "page": f"{value}/"}) if kind == "url" else ""
 
 

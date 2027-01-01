@@ -154,6 +154,17 @@ OTHER_WORDS = [(re.compile(said, re.I), plain) for said, plain in (  # the same 
 )]
 
 
+AFTER_A_REMARK = re.compile(  # "my eyes hurt, turn on night shift", "it's dark in here, turn the brightness up"
+    r"(?:(?:man|ugh|wow|oh|okay|ok|well)[\s,]+)?(?:my|i'm|i am|i can't|i can barely|i can hardly|it's|it is|this is|that's|that is)\b[^,.;!?]{2,45}[,.;!]\s*(?:so |and )?(?:(?:can|could) you |please |just |let's )*"
+    r"(?P<c>(?:turn|switch|play|pause|stop|mute|unmute|dim|brighten|scroll|skip|zoom|hide|minimize|put on|show me|what(?:'s| is) the (?:weather|temperature|time|score|forecast))\b.{2,50})", re.I)
+
+
+def after_a_remark(text):
+    """The request at the end of a remark, or ""."""
+    match = AFTER_A_REMARK.fullmatch(re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!"))
+    return match["c"] if match and len(match["c"].split()) <= 8 else ""
+
+
 def other_ways(text):
     """The sentence in the words the rules know: "pull the news up on this one" -> "pull up the news on this". Closest first."""
     found, now = [], re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")

@@ -71,6 +71,7 @@ import hud
 import lessons
 import mac
 import mic
+import on_device
 import onward
 import pages
 import pointing
@@ -107,7 +108,7 @@ def fast_cores():
 
 # ---------------------------------------------------------------- picking up changes to these files
 
-FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "econ", "right_now", "stocks", "shopping", "links", "controls", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "tabs", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "videos", "inside", "tells", "wording", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
+FILES = ("vocab", "companies", "my_words", "sounds", "people", "shop_names", "terms", "known_names", "names", "outings", "econ", "right_now", "stocks", "shopping", "links", "questions", "controls", "wording", "map_view", "misheard", "apps", "tips", "aware", "money", "pages", "everyday", "moments", "routines", "meaning", "shortcuts", "lessons", "plainly", "pointing", "tabs", "price_watch", "filling", "spotify", "following", "onward", "picking", "spots", "facts", "videos", "inside", "tells", "commands", "choices", "asking", "chip", "quick", "ears", "flow", "mic", "hud", "scripts", "on_device", "buttons", "mac", "replies", "safari", "screen", "quiz", "voice_test", "checkup", "hands")  # each comes after the ones it needs
 TALKING = threading.Event()  # set while you're holding the key, until Shannon has your words
 
 
@@ -656,6 +657,9 @@ def take_it_back():
     """"No", right after Shannon did the wrong thing: puts it back the way it was, and keeps a note so it can be fixed."""
     _, said, action = ME.pop("action")
     note_miss(said, "you said that was wrong")
+    put = ME.pop("last in other words", None)
+    if put and time.time() - put[0] < 30:
+        on_device.wrong(put[1])
     undo = commands.taken_back(action[1][-1] if action[0] == "steps" else action)
     mac.hush()
     undone = bool(undo) and run_command(*undo)
@@ -817,6 +821,8 @@ def respond(text, args, send):
             if learned:
                 tell("What I learned didn't work this time, so I'm asking Claude.")
                 return ask_claude(text, send)
+            if action[0] == "answer" and action[1][0] == "on the chart":  # the chart never loaded, so there's no price to read off it
+                return ask_claude(text, send)
             if action[0] == "file" and controls.CLAUDE_APP.search(controls.FRONT["app"]):
                 tell("No file by that name on this Mac, so I'm asking Claude.")  # it may be something from this chat
                 return ask_claude(text, send)
@@ -850,6 +856,17 @@ def respond(text, args, send):
     if IS_MAC and not action and not args.here and 2 <= len(text.split()) <= 6 and not text.endswith("?") and screen.menu_named(text):
         happened(text, ("press", (text.strip(" ."), "")))
         return True  # "New Private Window": a command in the menus of the app you're in
+    named = "Shannon, " if commands.BY_NAME.match(text) else ""
+    hers = talking and IS_MAC and not action and not reply and not ME.get("in other words") and (named or not controls.CLAUDE_APP.search(controls.FRONT["app"]))
+    plain = on_device.plainer(commands.own_words(text), lambda words: understand(named + words)) if hers else None
+    if plain:  # no rule covers that, and the Mac's own model says it means this
+        print(f"So: {plain}")
+        hud.show(f"\u201c{plain}\u201d", 2.5)
+        ME["in other words"] = commands.own_words(text)
+        try:
+            return respond(named + plain, args, send)
+        finally:
+            ME["last in other words"] = time.time(), ME.pop("in other words")
     question = asking.not_sure(text, ears.PLAIN) if talking and not action and not reply else ""
     if question:
         note_miss(text, "asked back")

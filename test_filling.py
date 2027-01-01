@@ -42,12 +42,12 @@ for wanted, ways in [
                         "Subject stocks|Subject line stocks|Subject: stocks|For the subject put stocks|In the subject type stocks|In the subject line put stocks|Okay, now put stocks in the subject|Fill in the subject with stocks|Shannon, put stocks in the subject line"),
     (subject("Urgent", False), "Add urgent to the subject|Add urgent to the subject line"),
     (subject("Stocks", True), "Make the subject stocks|Set the subject to stocks|Change the subject to stocks|Can you make the subject stocks|Update the subject line to stocks"),
-    (to("Taylor Reed"), "I guess type into recipients Taylor Reed|Type into recipients Taylor Reed|Type Taylor Reed into recipients|Add Taylor Reed to the recipients|Put Taylor Reed in the to field|Address it to Taylor Reed|Send it to Taylor Reed|To Taylor Reed"),
+    (to("Casey Reed"), "I guess type into recipients Casey Reed|Type into recipients Casey Reed|Type Casey Reed into recipients|Add Casey Reed to the recipients|Put Casey Reed in the to field|Address it to Casey Reed|Send it to Casey Reed|To Casey Reed"),
     (message(CLASS), "In the message write let's plan for another class|In the message type let's plan for another class|In the paragraph write let's plan for another class|In the paragraph or from the message. Right, let's plan for another class|"
                      "In the body say let's plan for another class|For the message say let's plan for another class|Type into the message let's plan for another class|Type let's plan for another class in the message|In the message, let's plan for another class|"
                      "The message should say let's plan for another class"),
-    (("steps", [to("Taylor.iv"), subject("Date", True), message("Let's plan for 5 o'clock.")]), "Type 2, Taylor.iv, make the subject, date, then let's say, let's plan for 5 o'clock for the paragraph"),
-    (("steps", [to("Taylor Reed"), subject("Stocks"), message(CLASS)]), "To Taylor Reed, subject stocks, message let's plan for another class|Put Taylor Reed in the recipients, put stocks in the subject, and in the message say let's plan for another class"),
+    (("steps", [to("Casey.iv"), subject("Date", True), message("Let's plan for 5 o'clock.")]), "Type 2, Casey.iv, make the subject, date, then let's say, let's plan for 5 o'clock for the paragraph"),
+    (("steps", [to("Casey Reed"), subject("Stocks"), message(CLASS)]), "To Casey Reed, subject stocks, message let's plan for another class|Put Casey Reed in the recipients, put stocks in the subject, and in the message say let's plan for another class"),
     (("steps", [subject("Stocks", True), message(CLASS)]), "Make the subject stocks and in the message write let's plan for another class|Make the subject stocks and the message let's plan for another class"),
     (subject("Lunch tomorrow"), "Pipe into the subject lunch tomorrow|Tape into the subject lunch tomorrow"),
     (to("Taylor"), "Type into recipients tailor|But tailor in the recipients|Put tailor in the recipients"),
@@ -61,12 +61,12 @@ check("in the Mail app", say("Make the subject stocks", "", "com.apple.mail"), s
 
 # not about a box
 for text, page in {
-    "Change the subject of this sentence": WRITING, "Make the title bigger": WRITING, "Message Katie I'm running late": WRITING, "To be honest I'm not sure": WRITING, "Two tickets please": WRITING, "The message is loud and clear": WRITING, "Subject to change": NEWS, "To Taylor Reed": NEWS,
+    "Change the subject of this sentence": WRITING, "Make the title bigger": WRITING, "Message Katie I'm running late": WRITING, "To be honest I'm not sure": WRITING, "Two tickets please": WRITING, "The message is loud and clear": WRITING, "Subject to change": NEWS, "To Casey Reed": NEWS,
     "But I said that in the message": WRITING, "Subject stocks": NEWS, "The body of the email is too long": WRITING, "Change the subject": WRITING, "Make the subject catchier": WRITING,
 }.items():
     got = say(text, page)
     check(text, bool(got) and "fill" in str(got), False)
-for text in ("Make the subject stocks", "In the message write let's plan for another class", "To Taylor Reed, subject stocks", "Put stocks in the subject"):
+for text in ("Make the subject stocks", "In the message write let's plan for another class", "To Casey Reed, subject stocks", "Put stocks in the subject"):
     check(f"{text} (in Claude)", say(text, "", "com.anthropic.claudefordesktop") is None or "fill" not in str(say(text, "", "com.anthropic.claudefordesktop")))
 
 # ---------------------------------------------------------------- the boxes, and the cursor
@@ -151,7 +151,7 @@ buttons.click_at = lambda spot: True
 check("the cursor never gets there, so nothing is typed", (fill(("message", CLASS, False), *mail(deaf=True)), KEYS, "couldn't get the cursor" in SAID[-1]), (False, [], True))
 buttons.click_at = click_at
 check("someone in your contacts", (fill(("to", "Sam", False), *mail()), KEYS, SAID[-1]), (True, [("pasted", "To recipients", "sam@example.com")], "To Sam Reed, sam@example.com"))
-check("someone who isn't", (fill(("to", "Taylor Reed", False), *mail()), KEYS, "pick the right one" in SAID[-1]), (True, [("pasted", "To recipients", "Taylor Reed")], True))
+check("someone who isn't", (fill(("to", "Casey Reed", False), *mail()), KEYS, "pick the right one" in SAID[-1]), (True, [("pasted", "To recipients", "Casey Reed")], True))
 full = (Box("Subject", (10, 60, 400, 20), "Old"), Box("Message Body", (10, 100, 400, 300), "Hello", role="AXTextArea"))
 check("make the subject something else", (fill(("subject", "Stocks", True), *full), KEYS), (True, [("a", "command"), ("pasted", "Subject", "Stocks")]))
 check("adding to a message leaves what's there", (fill(("message", CLASS, False), *full), KEYS), (True, [("pasted", "Message Body", CLASS)]))
@@ -164,7 +164,7 @@ check("new lines", (fill(("message", "Hi Sam new paragraph let's meet", False), 
 check("no email open", (fill(("subject", "Stocks", False), Box("Search mail", (0, 0, 9, 9)), page=INBOX), KEYS, SAID[-1]), (False, [], "I don't see a box for the subject here. Say \u201cclick compose\u201d first."))
 check("a page where Shannon doesn't type", (fill(("subject", "Stocks", False), *mail(), safe=False), KEYS), (False, []))
 folded = Box("Recipients", (10, 20, 400, 20), role="AXButton")
-check("recipients folded into one line", (fill(("to", "Taylor Reed", False), Box("Subject", (10, 60, 400, 20)), folded), ("press", "Recipients") in KEYS, [key for key in KEYS if key[0] == "pasted"]), (False, True, []))
+check("recipients folded into one line", (fill(("to", "Casey Reed", False), Box("Subject", (10, 60, 400, 20)), folded), ("press", "Recipients") in KEYS, [key for key in KEYS if key[0] == "pasted"]), (False, True, []))
 post = Box("Text editor for creating content", (10, 100, 400, 300), role="AXTextArea")
 check("a post", (fill(("message", "Shannon is on GitHub.", False), post), KEYS), (True, [("pasted", "Text editor for creating content", "Shannon is on GitHub.")]))
 check("nothing is ever sent", not any("enter" in str(key) or "Send" in str(key) for key in KEYS))

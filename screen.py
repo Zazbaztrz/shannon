@@ -69,6 +69,55 @@ def fine_to_press(app, thing, place):
     return True
 
 
+TAKE_OUT = re.compile(r"(?:delete|remove)\b[\s:,]*(?:item\b)?[\s:,]*(?P<a>.*)|(?P<b>.+?)[\s:,]*\b(?:delete|remove)(?: item)?", re.I)
+
+
+def take_out(words):
+    """Takes something out of a store's cart, with the cart's own Delete or Remove button. words: what it is, "2" for the second one, or "". It can always go back in."""
+    from html import unescape
+
+    import wording
+
+    place = mac.front()
+    if place["name"] == "Terminal":
+        place = mac.to_browser()
+    page = place["page"]
+    why = mac.private(place) or ("" if wording.A_CART.search(page) and not re.search(r"/check-?out(?!cart)|payment|billing|place-?order", page, re.I) else "That only works on a store's cart. Say \u201cgo to my Amazon cart\u201d first.")
+    if why:
+        tell(why)
+        return False
+    if not buttons.allowed():
+        tell(buttons.how_to_allow("To press buttons"), 9)
+        return False
+    app, start, inside = buttons.program(place["pid"], place["name"]), time.time(), {}
+    while not inside and time.time() - start < 6:  # the page may have only just opened
+        there = [(thing, " ".join(unescape(unescape(unescape(thing.name))).split())) for thing in buttons.things(app, everything=True) if thing.role in ("AXButton", "AXLink")]
+        later = {re.sub(r"^move to (?:cart|bag|basket)[\s:,]*", "", name, flags=re.I) for _, name in there if re.match(r"move to (?:cart|bag|basket)\b", name, re.I)}  # saved for later, further down the page
+        for thing, name in there:
+            named = TAKE_OUT.fullmatch(name)
+            what = (named["a"] or named["b"] or "").strip() if named else ""
+            if named and what not in later:
+                inside.setdefault(what, thing)
+        if not inside:
+            time.sleep(0.4)
+    if len(inside) > 1:
+        inside.pop("", None)  # Walmart has one with no name too
+    short = lambda name: " ".join(re.split(r" [-\u2013|(] |, ", name)[0].split()[:7]) or "it"
+    names = list(inside)
+    wanted = links.tokens(words)
+    fits = [name for name in names if wanted and all(any(links.same_word(word, other) for other in links.tokens(name)) for word in wanted)]
+    choice = (names[int(words) - 1] if 0 < int(words) <= len(names) else None) if words.isdigit() else fits[0] if fits else names[0] if len(names) == 1 and not wanted else None
+    if choice is None:
+        there = ", ".join(short(name) for name in names[:4])
+        tell("I don't see anything to take out of this cart." if not names else f"Which one? There's {there}." if not wanted else f"I don't see {words if not words.isdigit() else 'number ' + words} in this cart. There's {there}.", 8)
+        return False
+    mac.wait_for_your_hand()
+    if not buttons.press(inside[choice]):
+        return False
+    tell(f"Took {short(choice)} out of your cart.", 6)
+    return True
+
+
 def press(what, quiet=False):
     """Presses the button, box, tab or menu command you named. Returns None if there's nothing like it here."""
     said, hint = what
@@ -415,5 +464,5 @@ def look(_question):
 
 
 DOES = {
-    "press": press, "menu": menu, "reveal": reveal, "numbers": numbers, "press number": press_number, "read": read, "look": look,
+    "press": press, "uncart": take_out, "menu": menu, "reveal": reveal, "numbers": numbers, "press number": press_number, "read": read, "look": look,
 }

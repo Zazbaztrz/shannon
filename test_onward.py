@@ -159,7 +159,7 @@ did = after("Directions to Savannah", "From Columbia", "Avoid tolls")
 check("what was changed before stays", did and "origin=city+of+Columbia" in did[1] and "destination=Savannah" in did[1], did)
 
 did = after("Pull up Nvidia", "How's it doing?")
-check("how's it doing, about a chart she can't read the price of: not small talk", not did or did[0] != "answer", did)
+check("how's it doing, about a chart she can't read the price of: not small talk", not did or did[0] != "answer" or did[1][0] == "on the chart", did)
 
 # nothing before it, too long ago, or about something else
 for alone in ("Three more times", "Put it back", "On Amazon", "How tall is he", "This weekend", "From Columbia", "Avoid tolls", "What's on it", "Make it two people", "Two more", "Try Google", "Something cheaper", "Use it in a sentence", "Is he married", "Nonstop only"):

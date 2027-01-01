@@ -26,6 +26,7 @@ PRODUCT = re.compile(r"/(?:dp|gp/product|ip|itm|listing|pd|p|products?|item|prod
 
 
 STORY = re.compile(r"/20\d\d[/-]\d{1,2}[/-]|/(?:story|stories|articles?|news|videos?)/.*\w-\w+-\w+-\w|/\w+(?:-\w+){4,}(?:\.\w+)?/?$", re.I)  # what a headline's address looks like
+DATED = re.compile(r"/20\d\d[/-]\d{1,2}[/-]|/(?:articles?|story|stories)/\S*\w|/id/\d{5,}|[-_/]\d{6,}(?:\.\w+)?/?$", re.I)
 A_SHELF = re.compile(r"/(?:b|c|s|cat|category|categories|browse|collections?|dept|departments?|search|tags?|topics?|filters?)/", re.I)
 NOT_A_STORY = re.compile(r"terms|privacy|polic(?:y|ies)|cookies?|careers?|advertis|accessib|contact|subscri|newsletter|sign-?(?:in|up)|log-?in|about-us|help-?cent|copyright", re.I)
 
@@ -74,8 +75,8 @@ def youtube(source):
     return listed_in(youtube_data(source) or {})
 
 
-AGE = re.compile(r"(?P<n>\d+) (?P<u>second|minute|hour|day|week|month|year)", re.I)
-MINUTES = {"second": 0.02, "minute": 1, "hour": 60, "day": 1440, "week": 10080, "month": 43200, "year": 525600}
+AGE = re.compile(r"(?P<n>\d+) ?(?P<u>second|minute|hour|day|week|month|year|mo|[smhdwy])(?![a-rt-z])", re.I)  # "5 hours ago", and "5h ago" since 2026
+MINUTES = {"second": 0.02, "minute": 1, "hour": 60, "day": 1440, "week": 10080, "month": 43200, "year": 525600, "s": 0.02, "m": 1, "h": 60, "d": 1440, "w": 10080, "mo": 43200, "y": 525600}
 
 
 def age(part):
@@ -259,6 +260,9 @@ def sort_out(address, listed):
         elif worth(title) > worth(found[at[same]].title):
             was = found[at[same]]
             found[at[same]] = Link("result" if "result" in (kind, was.kind) else kind, title[:most], full)
+    stories = {link.address for link in found if link.kind == "result" and DATED.search(urlsplit(link.address).path)}
+    if not google and len(stories) >= 3:  # a news site: its menus are made of headlines too, but the stories have a date or a number in the address
+        found = [link if link.address in stories or link.kind != "result" or PRODUCT.search(urlsplit(link.address).path) else link._replace(kind="link") for link in found]
     return found
 
 
@@ -279,7 +283,25 @@ def up_to_date(address, source):
         return any(SequenceMatcher(None, wanted, query).ratio() >= 0.6 for query in said) or not said and bool(youtube(source))
     if parts.path == "/watch":
         return f'"videoId":"{(query.get("v") or ["?"])[0]}"' in source.replace(" ", "")[:4_000_000]
+    if parts.path.startswith("/@") or parts.path.startswith(("/channel/", "/c/", "/user/")):  # Home, Videos and Shorts are all the same page to Safari
+        up = tab_up(youtube_data(source) or {}).lower()
+        here = parts.path.rstrip("/").lower()
+        if up:
+            return here == up or here == re.sub(r"/featured$", "", up)
     return parts.path in ("", "/") or parts.path.split("/")[1] in source
+
+
+def tab_up(data):
+    """The address of the tab a channel's page is on."""
+    waiting = [data]
+    while waiting:
+        part = waiting.pop()
+        for key, value in part.items() if isinstance(part, dict) else enumerate(part):
+            if key == "tabRenderer" and isinstance(value, dict) and value.get("selected"):
+                return (deep(value, "endpoint", "commandMetadata", "webCommandMetadata", "url") or "").rstrip("/")
+            if isinstance(value, (dict, list)):
+                waiting.append(value)
+    return ""
 
 
 # ---------------------------------------------------------------- choosing one
@@ -328,6 +350,28 @@ def likeness(said, title):
     return hits / len(wanted) + 0.02 * len(extras) - 0.004 * min(unsaid, 20)
 
 
+GOES_WITH = set(  # what turns up when you put the cheapest first: things for what you searched for, and not the thing
+    "stretcher holder rack case cover bag clip hook hanger keeper dryer display stand strap box storage organizer cleaner cleaning brush replacement adapter charger cable cord mount bracket protector sleeve sticker decal poster keychain ornament refill part "
+    "kit tape insert insole lace spike screw tool tip cushion pad shelf tray wipe spray polish patch label tag skin shell lanyard carabiner marker repair accessory accessories headcover bundle".split())
+NOT_THE_THING = set("under over below above less more than dollar dollars prime only with and for the a an of in cheap cheapest best rated new used size".split())
+
+
+def one_word(word):
+    return re.sub(r"(?<=\w{3})(?:ies$)", "y", word) if word.endswith("ies") else re.sub(r"(?<=(?:sh|ch|ss)|.x)es$", "", word) if re.search(r"(?:sh|ch|ss|x)es$", word) else re.sub(r"(?<=\w{2}[^s])s$", "", word)
+
+
+def itself(found, query):
+    """The first result that is what was searched for: golf gloves, and not a rack for them. The first of all when none is."""
+    pool = [link for link in found if link.kind == "result"]
+    words = [one_word(word) for word in re.findall(r"[a-z]+", query.lower()) if word not in NOT_THE_THING]
+
+    def is_one(link):
+        title = [one_word(word) for word in re.findall(r"[a-z]+", link.title.lower())]
+        before_for = title[: title.index("for")] if "for" in title[1:] else title  # "laces for running shoes" are laces
+        return bool(words) and words[-1] in before_for and sum(word in title for word in words) * 2 > len(words) and not (GOES_WITH & set(before_for[:12])) - set(words)
+    return next((link for link in pool if is_one(link)), pool[0] if pool else None)
+
+
 def pick(found, said="", number=0, kind="", skip=0):
     """The link you mean, or None. number is 1 for the first one, -1 for the last. skip passes over the ones you said no to."""
     best = re.fullmatch(r"best (rated|reviewed|cheapest|priciest|open|latest)", said)
@@ -335,6 +379,8 @@ def pick(found, said="", number=0, kind="", skip=0):
         import spots
 
         return spots.pick([link for link in found if "/maps/place/" in link.address], best[1])
+    if said.startswith("itself "):  # "open the cheapest one"
+        return itself(found, said[7:])
     if said.lower().startswith("by "):  # "play the one by Rick Shiels": whose it is, then what it's called
         theirs = [link for link in found if link.by and likeness(said[3:], link.by) >= 0.8]
         if len(theirs) > skip:

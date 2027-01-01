@@ -95,6 +95,12 @@ and "forget everything you learned" clears it. It's a plain file, `my_lessons.js
 Claude may ask before it uses each part for the first time. You see every step at the bottom of your screen, and saying "stop" ends it.
 Claude has to follow the same rules as your voice, listed under "What it won't do", and it can't get around them, because Shannon is the one doing it.
 
+## Let your Mac's own model help with wordings it doesn't know
+
+macOS 27 comes with a small language model that runs on your Mac, for free. When no rule covers how you put something, Shannon can ask it to say the same thing in plain words,
+and then the usual rules decide. Apple asks you to agree to its terms once. Open Terminal and type `sudo fm license`. Shannon notices within a few minutes, and "Shannon, run a checkup" says how it's doing.
+Without it, those go to Claude. It can't add a name or a number you didn't say, it can't close or quit anything unless you said so, and texts, emails, orders and trades never go through it.
+
 ## What stays on your computer
 
 - Your voice. The speech model runs locally and nothing is recorded to a file, with one exception: after "Shannon, learn my voice", what you read out loud is kept in the `my_voice` folder. The last few things you said stay in memory, so it can listen again when you say "no", and they're gone once you've said a few more.
@@ -177,7 +183,11 @@ Put your own people and places in `my_voice_list.txt`, one on each line. From th
 | `tabs.py` | your open tabs as a numbered list, then "four" or "close 3 and 5". "Which tab is that sound coming from?", then "mute it" |
 | `picking.py` | "the second one", "the one from Golf Digest", "the next one": picks out of what's on the page. "Directions to the first one", with places on a map |
 | `aware.py` | "what did you just do?", "why did you do that?", "how often do you get it right?", "is Spotify open?" |
+| `on_device.py` | asks the language model on your Mac (macOS 27) to put a request in plain words, and checks what comes back |
+| `questions.py` | "ask her if she's coming" -> "Are you coming?", for texts |
 | `plainly.py` | takes off what people say around a request: "hold on, do me a favor and..." |
+| `map_view.py` | the map itself on Google Maps: closer, from above, traffic, street view |
+| `misheard.py` | words the microphone gets wrong in one particular app: "make that bowl" in a document is "make that bold" |
 | `wording.py` | the same request put another way: "I gotta call my mom, remind me at six", "if I make 22 an hour, how much is that a year" |
 | `choices.py` | what else it could have been, when you say "no" or say the same thing again |
 | `meaning.py`, `meanings.json` | understands ways of asking that no rule covers |

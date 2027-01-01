@@ -349,7 +349,7 @@ def not_a_search(action):
         return False
     asked = parse_qs(urlparse(action[1]).query)
     words = next((asked[name][0] for name in ASKED_IN if asked.get(name)), "")
-    return bool(ONLY_POINTING.fullmatch(words) or LIKE_THAT.fullmatch(words))
+    return bool(ONLY_POINTING.fullmatch(words) or LIKE_THAT.fullmatch(words) or re.fullmatch(r"the (?:newest|latest|most recent|next|last|first|second|third|top|best|other) (?:one|video|upload)", words, re.I))
 
 
 # ---------------------------------------------------------------- what's said in it, off the page's transcript
@@ -999,27 +999,36 @@ def do_transcript(_):
 
 
 def do_newest(name):
-    """"Play the newest Rick Shiels video". Its search page says which one that is, or else it's the first on the channel's own page."""
+    """"Play the newest Rick Shiels video". YouTube puts "Latest from ..." right under the channel you searched for. Not there? Then it's the first one on the channel's own page."""
+    import buttons
     import commands
     import links
     import mac
     import safari
     from hud import tell
 
-    def went_to(page, opened):
-        before = safari.looking_at()
-        if not opened(page):
-            return ""
-        safari.wait_for_page(page, before, 8, lambda: bool(mac.HOLDING))
+    page, before = commands.search_site("youtube", name), safari.looking_at()
+    if not safari.open_page(page):
+        return False
+    newest, tab, stop, quiet = None, None, time.time() + 9, 0
+    while not newest and quiet < 3 and time.time() < stop and not mac.HOLDING:
         tab = safari.front_tab()
-        return safari.page_source(tab) if tab and "youtube.com" in tab["address"] else ""
-
-    found = went_to(commands.search_site("youtube", name), safari.open_page)
-    newest = links.newest(found)
-    channel = None if newest else next((link for link in links.youtube(found) if link.kind == "channel"), None)
+        if tab and "/results" in tab["address"]:
+            source = safari.page_source(tab)
+            fresh = source != before[1] and links.up_to_date(tab["address"], source)
+            newest, app = fresh and links.newest(source) or None, the_app()
+            under = None if newest or not app else buttons.after_heading(app, r"latest from ", "/watch?v=")
+            newest = links.Link("video", under[0], under[1]) if under else newest
+            quiet += bool(fresh and links.youtube(source) or app and len(buttons.links_in_view(app)) > 12)  # the page is all there, and that part isn't on it
+        if not newest:
+            time.sleep(0.4)
+    channel = None if newest or not tab else next((link for link in safari.read_page(tab) if link.kind == "channel"), None)
     if channel:
-        found = went_to(channel.address.split("?")[0].rstrip("/") + "/videos", lambda page: safari.go_to(safari.front_tab(), page))
-        newest = next((link for link in links.youtube(found) if link.kind == "video"), None)
+        there, before = channel.address.split("?")[0].rstrip("/") + "/videos", safari.looking_at()
+        if safari.go_to(tab, there):
+            safari.wait_for_page(there, before, 6, lambda: bool(mac.HOLDING))
+            tab = safari.front_tab()
+            newest = tab and next((link for link in safari.read_page(tab) if link.kind == "video"), None)
     if not newest or not safari.go_to(safari.front_tab(), newest.address):
         tell(f"I don't see a channel called {name}, so here's what YouTube found.")
         return False

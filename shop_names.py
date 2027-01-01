@@ -2020,6 +2020,7 @@ _PHRASES = {
 PHRASES = {f"{front.replace('_', ' ')} {last}" for last, fronts in _PHRASES.items() for front in fronts.split()}
 # Everyday words. One of these on its own is never taken for a misheard name: "release" isn't Chili's.
 EVERYDAY = set("""
+terrain aerial bicycling elevation topography
 aaron abbey abbreviations abc ability able about above abraham abs absolute absolutely abstract abuse academic accelerate acceleration accent accept acceptable acceptance
 accepted accepts access accessibility accessible accident accidents accommodate accommodation accommodations accord according accordingly account accounting accounts
 accuracy accurate accurately achieve acid acquire acronym across act acting action actions activate active activities activity actor actors actress acts actual actually

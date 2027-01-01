@@ -518,7 +518,7 @@ spoken = [("Scroll down.", speech), ("Scroll down.", speech)]
 ears.SETUP.write_text('{"kind": "int8", "cores": 4, "scripts": "direct"}')
 library({("mps", "float16", 4): 0.02, ("cpu", "int8", 4): 0.06})
 found = ears.quickest("small.en", spoken, 4)
-check("the chip is quicker, so use it next time", ears.kept() == {"device": "mps", "kind": "float16", "cores": 4, "scripts": "direct"} and 0.01 < found["the graphics chip"] < 0.05 and TRIED == [("cpu", "int8", 4), ("mps", "float16", 4)], (found, ears.kept(), TRIED))
+check("the chip is quicker, so use it next time", ears.kept() == {"device": "mps", "kind": "float16", "cores": 4, "scripts": "direct"} and 0.01 < found["the graphics chip"] < found["int8 on 4 cores"] and TRIED == [("cpu", "int8", 4), ("mps", "float16", 4)], (found, ears.kept(), TRIED))
 ears.SETUP.write_text('{"kind": "int8", "cores": 4}')
 library({("mps", "float16", 4): 0.02, ("cpu", "int8", 4): 0.06}, says="Pull up a chart of Nvidia.")
 found = ears.quickest("small.en", spoken, 4)

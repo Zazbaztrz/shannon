@@ -109,6 +109,8 @@ def in_points(match, root):
 def futures(text, here=""):
     """here: the contract on the chart in front of you, for "how much is 20 points" with nothing named."""
     text = re.sub(r"[?!]", " ", text)
+    if re.search(r"\b\d+[- ](?:point|tick|handle)s?\b.*\b(?:stop|target|risk)\b", text, re.I):  # where you got in changes nothing about the risk
+        text = re.sub(r"\s(?:from|at|in at|filled at)\s\$?\d[\d,]*(?:\.\d+)?(?=[\s,]+(?:with|and|stop|my)\b|\s*,)", "", text, flags=re.I)
     text = re.sub(r"\bone (?=(?:point|tick|handle) (?:on|in|of|worth|for)\b)", "a ", text, flags=re.I)
     if not CONTRACT.search(text):
         if here not in CONTRACTS or not re.search(r"\b(?:points?|ticks?|handles?)\b", text, re.I) or re.search(r"\b(?:basis|percentage) points?\b|\$[A-Z]|\b(?:shares?|stock)\b", text, re.I):
@@ -373,10 +375,38 @@ def a_trade(text, one_market, on_a_chart=False):
     return None
 
 
+def dollars(amount):
+    return f"${amount:,.2f}".removesuffix(".00")
+
+
+A_TIP = re.compile(r"(?:(?:what(?:'s| is)|how much is|what would be|figure|calculate|give me|work out) )?(?:a |the )?(?P<p>\S+(?: \S+)?) ?(?:percent|%) tip (?:on|for|of) (?:a |an )?\$?(?P<n>[\d.]+|\w+(?: \w+)?)(?: (?:dollars?|bucks|bill|dollar bill|dollar tab))?", re.I)
+A_SPLIT = re.compile(
+    r"(?:(?:can you |let's |please )*(?:split|divide)|what(?:'s| is)) (?:a |an |the )?\$?(?P<n>[\d.]+|\w+(?: \w+)?)(?P<d> (?:dollars?|bucks)(?: (?:bill|check|tab))?| (?:dollar )?(?:bill|check|tab))? (?:split )?(?:(?P<w>\w+) ways|(?:by|between|among|for) (?P<w2>\w+)(?: (?:people|of us|friends|guys))?)"
+    r"(?:,? (?:with|plus|and|including|after) (?:a |an )?(?P<p>\S+(?: \S+)?) ?(?:percent|%)(?: tip)?)?", re.I)
+
+
+def the_bill(said):
+    """"What's a 20 percent tip on 84 dollars", "split 84 dollars three ways with a 20% tip"."""
+    import controls
+
+    tip = A_TIP.fullmatch(said)
+    if tip:
+        rate, bill = controls.number(tip["p"]), controls.number(tip["n"])
+        return f"{dollars(bill * rate / 100)}, so {dollars(bill * (100 + rate) / 100)} with the tip." if rate is not None and bill else None
+    split = A_SPLIT.fullmatch(said)
+    if not split or not (split["d"] or split["p"] or "$" in said):  # "split 90 three ways" is only a number
+        return None
+    bill, ways, rate = controls.number(split["n"]), controls.number(split["w"] or split["w2"]), controls.number(split["p"]) if split["p"] else 0
+    if not bill or not ways or rate is None:
+        return None
+    whole = bill * (100 + rate) / 100
+    return f"{dollars(round(whole / ways, 2))} each." + (f" That's {dollars(whole)} with the tip." if rate else "")
+
+
 def answer(text, here=""):
     """What to say, or None when it isn't money math."""
     said = re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")
     said = re.sub(r"(?<=\d),(?=\d{3}\b)", "", said)
     if not 2 <= len(said.split()) <= 40 or not re.search(r"\d|\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|tick|point|multiplier)\b", said, re.I):
         return None
-    return futures(said, here) or shares(said) or wages(said) or percents(said) or growth(said) or loans(said) or yields(said)
+    return the_bill(said) or futures(said, here) or shares(said) or wages(said) or percents(said) or growth(said) or loans(said) or yields(said)

@@ -12,6 +12,8 @@ import re
 import time
 from datetime import datetime, timedelta
 
+import questions
+
 if hasattr(re, "_MAXCACHE"):  # Python keeps 512 patterns ready, and Shannon has a lot more than that. Working them out again for every phrase takes 50 times as long
     re._MAXCACHE = max(re._MAXCACHE, 20_000)
 
@@ -337,6 +339,8 @@ def browser(text):
     match = full(rf"(?:(?P<up>bump|crank|blow|turn|size|scale|jack|bring|kick|boost)(?: up)? (?:the |this )?(?:text|words|font|print|letters|writing)(?: size)?(?: up)?|(?P<down>shrink|(?:bump|turn|bring|take|knock|scale|size)(?: down)?) (?:the |this )?(?:text|words|font|print|letters|writing)(?: size)?(?: down)?)(?: (?:{LITTLE}|{LOTS}))*", text)
     if match and re.search(r"\b(?:up|down)\b|^shrink", text, re.I):
         return "browser", ("zoom out" if re.search(r"\bdown\b|^shrink", text, re.I) else "zoom in") + (" a lot" if size_of(text) == "lot" else "")
+    if re.search(r"youtube\.com/watch", FRONT["page"]) and full(r"make (?:it|this|that) (?:bigger|larger)", text):
+        return "video", ("full screen", True)
     match = full(rf"make (?:it|this|that|everything)(?: (?:{LITTLE}|{LOTS}))? (?P<b>bigger|larger|smaller)", text)
     if match and re.search(r"safari|chrome|firefox|edge|arc", FRONT["app"], re.I) and not re.search(r"youtube\.com/watch", FRONT["page"]):
         return "browser", ("zoom out" if match["b"].lower() == "smaller" else "zoom in") + (" a lot" if size_of(text) == "lot" else "")
@@ -370,7 +374,7 @@ def browser(text):
         rf"where does (?:it|this(?: {PAGE})?|the {PAGE}) (?:say|mention|talk about) (?P<q>(?:[\w'&.%$\-]+ ?){{1,3}})|does (?:it|this(?: {PAGE})?|the {PAGE}) (?:say|mention) (?:anything about )?(?P<q2>[\w'&.%$\-]+(?: [\w'&.%$\-]+)?)(?: anywhere)?", text)
     if match and "q2" in match.groupdict() and match["q2"]:
         return "find", match["q2"]
-    if match and len(match["q"].split()) <= 7 and not re.search(r"\b(?:first|second|third|link|video|error|bug|typo|way|button)\b|^the (?:\w+est|most|least|last|number|main|best|total|average)\b", match["q"], re.I):
+    if match and len(match["q"].split()) <= 7 and not re.search(r"\band (?:then )?(?:make|bold|highlight|delete|remove|replace|change|copy|read|go|tell|click|fix|underline)\b", match["q"], re.I) and not re.search(r"\b(?:first|second|third|link|video|error|bug|typo|way|button)\b|^the (?:\w+est|most|least|last|number|main|best|total|average)\b", match["q"], re.I):
         return "find", match["q"]
     return None
 
@@ -379,6 +383,8 @@ def keys(text):
     """Copy, paste and friends. Only when you're in an app where that makes sense, never aimed at Claude's chat."""
     if not FRONT["app"] or CLAUDE_APP.search(FRONT["app"]):
         return None
+    if "google.com/maps" in FRONT["page"] and full(rf"save(?: (?:{IT}|{THE}(?:place|spot|location|one|restaurant|address|page)))?(?: (?:for later|to my (?:list|places|saved places|favorites)))?", text):
+        return "press", ("save", "button")  # your places on the map, and not the web page
     simple = {
         "copy": rf"copy(?: (?:{IT}|{THE}(?:text|selection)|all of (?:it|this|that)))?", "cut": rf"cut(?: (?:{IT}|{THE}(?:text|selection)))?", "paste": rf"paste(?: (?:{IT}|here|{IT} (?:here|in|there)|{THE}text))?",
         "undo": rf"undo(?: (?:{IT}|the last (?:thing|one|change|step)))?|take (?:that|it) back|(?:(?:press|hit|do(?: a)?) )?(?:command|cmd|control|ctrl)[ \-]?z", "redo": rf"redo(?: (?:{IT}|the last (?:thing|one)))?|undo the undo|(?:(?:press|hit|do(?: a)?) )?(?:(?:command|cmd|control|ctrl) shift|shift (?:command|cmd|control|ctrl)) z", "select all": rf"(?:select|highlight) (?:all|everything|all of (?:it|this)|{THE}(?:whole|entire) (?:thing|page)|all (?:the |of the )?text)",
@@ -690,7 +696,7 @@ def practice(text):
 def screenshots(text):
     if full(r"(?:(?:take|grab|get|capture|snap|save|do|make)(?: me)?(?: a)? )?(?:screen ?shot|screen ?grab|picture|shot|snapshot|capture) (?:of )?(?:just |only )?(?:this|the|my|that) (?:window|app)(?: only| here)?(?:,? (?:and )?(?:save|put|drop)(?: it)? (?:to|on|onto|in) (?:my |the )?desktop| (?:to|on|onto) (?:my |the )?desktop| please| for me)*|(?:take|grab|get)(?: me)? a window (?:screen ?shot|screen ?grab|capture)(?: please)?", text):
         return "screenshot", "window"
-    opened = full(r"(?P<a>(?:(?:can|could) you |please )*(?:take|grab|get|snap)(?: me)?(?: a)? (?:screen ?shot|screen ?grab|picture of (?:my|the|this) screen).{0,30}?),? (?:and|then|and then) (?:then )?(?:open|show me|show|pull up|let me see|bring up)(?: up)? (?:it|that)(?: up)?(?: (?:for me|please))*", text)
+    opened = full(r"(?P<a>(?:(?:can|could) you |please )*(?:(?:take|grab|get|snap)(?: me)?(?: a)? )?(?:screen ?shot|screen ?grab|picture of (?:my|the|this) screen).{0,30}?),? (?:and|then|and then) (?:then )?(?:open|show me|show|pull up|let me see|bring up)(?: up)? (?:it|that)(?: up)?(?: (?:for me|please))*", text)
     taken = opened and screenshots(opened["a"])
     if taken == ("screenshot", "file"):
         return "steps", [taken, ("newest", "screenshot")]
@@ -734,7 +740,7 @@ def files(text):
         return "file", (match["q"], "show")
     if full(r"(?:open|show|pull up|find|get|bring up|see|let me see|where(?:'s| is))(?: me)?(?: up)? (?:the |that |my )?screen ?shot (?:from |i took )?(?:today|earlier|just now|a (?:minute|second) ago|from (?:today|earlier))", text):
         return "newest", "screenshot"
-    just = r"(?: (?:that )?(?:(?:i|we) (?:just )?(?:took|downloaded|saved|made|grabbed|got)|you (?:just )?(?:took|grabbed)))"
+    just = r"(?: (?:that )?(?:(?:i|we) (?:just )?(?:took|downloaded|saved|made|grabbed|got)|you (?:just )?(?:took|grabbed))(?: (?:yesterday|today|earlier(?: today)?|last night|this (?:morning|afternoon|evening)|just now|a (?:minute|second|while|few minutes) ago))?)"
     match = full(rf"(?:open|show|pull up|find|get|bring up|see|let me see|where(?:'s| is))(?: me)?(?: up)? {THE}(?:latest|last|most recent|newest) (?P<k>screen ?shot|download|{FILE}){just}?", text) or full(
         rf"(?:open|show|pull up|find|get|bring up|see|let me see|where(?:'s| is))(?: me)?(?: up)? (?:the |that |my )?(?P<k>screen ?shot|download|{FILE}){just}", text)
     if match:
@@ -1117,7 +1123,7 @@ def pressing(text):
             return "press number", int(chosen)
         if full(r"(?:never ?mind|cancel|done|go away|clear|hide(?: them| those| it)?|close)", text):
             return "numbers", False
-    if full(r"(?:show|give|put|turn on|add|draw|bring (?:up|out)(?= the)|pull up(?= the)|throw|slap)(?: me)?(?: up)?(?: the| some)? (?:numbers|labels|hints)(?: on (?:everything|(?:the|my|this) (?:screen|page|buttons)))?|number (?:everything|the (?:buttons|screen|page)|this page|all the buttons)|label everything|what can i press(?: here)?|numbers(?: on)?", text):
+    if "docs.google" not in FRONT["page"] and full(r"(?:show|give|put|turn on|add|draw|bring (?:up|out)(?= the)|pull up(?= the)|throw|slap)(?: me)?(?: up)?(?: the| some)? (?:numbers|labels|hints)(?: on (?:everything|(?:the|my|this) (?:screen|page|buttons)))?|number (?:everything|the (?:buttons|screen|page)|this page|all the buttons)|label everything|what can i press(?: here)?|numbers(?: on)?", text):
         return "numbers", True
     if full(r"(?:hide|remove|clear|turn off|get rid of|take away|close)(?: the| those)? (?:numbers|labels|hints)(?: .{0,20})?|numbers off", text):
         return "numbers", False
@@ -1189,13 +1195,19 @@ def settings_page(text):
 
 
 def new_folder(text):
-    text = re.sub(r",? (?:and|then|and then) (?:then )?(?:open|show me|go (?:in)?to|pull up|take me to) (?:it|that|the folder)(?: up)?(?: for me| please)*$", "", text, flags=re.I)  # it's shown to you once it's made
+    go_in = re.search(r",? (?:and|then|and then) (?:then )?(?:open|go (?:in)?to|take me (?:in)?to) (?:it|that|the folder)(?: up)?(?: for me| please)*$", text, re.I)
+    if go_in:
+        made = new_folder(text[:go_in.start()])
+        return made and ("steps", [made, ("found again", "open")])
+    text = re.sub(r",? (?:and|then|and then) (?:then )?(?:show me|pull up|show) (?:it|that|the folder)(?: up| to me)?(?: for me| please)*$", "", text, flags=re.I)  # it's shown to you once it's made
     apart = full(r"(?P<a>(?:make|create|add|start)(?: me)?(?: a)?(?: new)? folder(?: (?:on|in) (?:my |the )?(?:desktop|documents|downloads)(?: folder)?)?),? (?:and|then|and then)?,? ?(?:call|name|title) it (?P<n>.+)", text)
     if apart:  # "make a new folder on my desktop and call it school"
         text = f"{apart['a']} called {apart['n']}"
+    here = FRONT["title"].lower() if "finder" in FRONT["app"] and FRONT["title"] in ("Desktop", "Documents", "Downloads") else "desktop"
+    text = re.sub(r" (?:right |over )?(?:in )?here\b(?= (?:called|named|titled)\b|$)|(?<=folder) in this (?:folder|one|window)\b", "", text, flags=re.I)
     match = full(r"(?:make|create|add|start)(?: me)?(?: a)?(?: new)? folder (?:(?:on|in) (?:my |the )?(?P<a>desktop|documents|downloads)(?: folder)? )?(?:called|named|titled) (?P<n>.+?)(?: (?:on|in) (?:my |the )?(?P<b>desktop|documents|downloads)(?: folder)?)?", text)
     if match and len(match["n"].split()) <= 8 and not re.search(r"\band (?:move|put|add|then|sort|organi[sz]e)\b", match["n"], re.I):
-        return "new folder", (match["n"], (match["a"] or match["b"] or "desktop").capitalize())
+        return "new folder", (match["n"], (match["a"] or match["b"] or here).capitalize())
     return None
 
 
@@ -1454,6 +1466,14 @@ def days(text, now=None):
     counted = from_today(text, today)
     if counted:
         return counted
+    weeks = full(r"how many (?:more )?weeks(?: (?:is it|are there|do (?:we|i) have|is there))?(?: left)? (?:until|till|til|'til|to|before) (?P<w>.+?)(?: (?:this|next) year)?", text)
+    if weeks:  # "how many weeks till summer?"
+        when = day_named(weeks["w"], today, text)
+        away = (when - today).days if when and when > today else 0
+        if not away:
+            return None
+        whole, over = divmod(away, 7)
+        return f"{whole} week{'' if whole == 1 else 's'}" + (f" and {over} day{'' if over == 1 else 's'}" if over and whole else "") if whole else f"{away} day{'' if away == 1 else 's'}"
     match = full(r"(?:(?:how many (?:more )?days|how long)(?: (?:is it|are there|do (?:we|i) have|is there))?(?: left)?|days|countdown) (?:until|till|til|'til|to|before) (?P<w>.+?)(?: (?:this|next) year)?|how (?:far(?: away)?|close|soon) is (?P<w2>.+?)(?: away)?", text)
     if match:
         when = day_named(match["w"] or match["w2"], today, text)
@@ -1667,6 +1687,10 @@ def more_of_your_mac(text):
         return "space", -1 if back else 1
     if full(rf"(?:put|move|throw|send|slide|drag|push|take|get|bring|swap)(?: (?:{IT}|{THE}window))?(?: {WINDOW})?(?: (?:over|back))?(?: (?:on|to|onto|over to))? (?:my |the )?(?:other|second|next|external|big|bigger|main|laptop) {SCREENS}|(?:switch|swap) {SCREENS}s", text):
         return "window", ("other screen", None)
+    if full(rf"(?:put|move|snap|throw|stick|send|drag|slide)(?: (?:{IT}|{THE}window))?(?: over)? (?:on|to|onto|in) (?:the )?(?:other|opposite) (?:half|side)(?: of (?:the|my) (?:screen|monitor|display|desktop))?", text):
+        return "window", ("other side", None)
+    if full(r"(?:swap|switch|flip|trade)(?: around)? (?:these|those|the|my|both)(?: two)?(?: windows| sides| places)?(?: windows)?(?: around)?|(?:swap|switch|trade) (?:sides|places|windows)(?: with each other)?", text) and re.search(r"window|sides|places", text, re.I):
+        return "window", ("swap", None)
     match = full(r"(?:(?:go|skip|move|jump)(?: (?:to|back))* )?(?:the )?(?P<w>next|previous|last) (?:slide|page)|(?:go )?back (?:a|one) (?:slide|page)", text)
     if match and SLIDES.search(FRONT["app"] + " " + FRONT["page"]):
         return "key", "right" if (match["w"] or "").lower() == "next" else "left"
@@ -1693,7 +1717,7 @@ def more_of_your_mac(text):
         return None  # somebody on the page, or in the chat
     if full(r"what(?:'s| is) (?:playing|this song|that song|the name of (?:this|that) (?:song|track)|on right now)(?: (?:right now|now|on spotify|called))?|(?:what|which) (?:song|track|music|video) (?:is (?:this|that|it|playing|on)|am i (?:listening to|watching))(?: (?:right now|now|called))?|(?:tell me )?what (?:song|track) (?:this|that|it) is|(?:who (?:sings|is singing|made) (?:this|that)(?: song| track)?|who(?:'s| is) (?:this|that|singing)(?: (?:singing|this|that|song))*|name (?:this|that) (?:song|tune)|what am i (?:listening to|watching))(?: right now)?", text):
         return "playing", None
-    if full(r"(?:how much|what's my|check(?: my)?|what is my) (?:free |disk |hard drive )?(?:storage|space|disk space|room)(?: (?:do i have|is|have i got))?(?: (?:left|free|available))?(?: on (?:my|this|the) (?:mac|computer|laptop|drive|hard drive))?", text) and re.search(r"storage|disk|drive|mac|computer|laptop", text, re.I):
+    if full(r"(?:how much|what's my|check(?: my)?|what is my) (?:free |disk |hard drive )?(?:storage|space|disk space|room)(?: (?:do i have|is|have i got))?(?: (?:left|free|available))?(?: on (?:my|this|the) (?:mac|computer|laptop|drive|hard drive))?", text) and re.search(r"storage|disk|drive|mac|computer|laptop|(?:space|room) (?:do i have |is |have i got )?(?:left|free|available)", text, re.I):
         return "answer", ("storage", "")
     if full(r"(?:what|which) (?:apps?|programs?|applications?) (?:are|do i have) (?:open|running)(?: right now)?|(?:list|show|tell me)(?: me)? (?:all )?(?:my |the )?(?:open|running) (?:apps|programs)|what do i have (?:open|running)", text):
         return "answer", ("apps", "")
@@ -1715,7 +1739,19 @@ def more_of_your_mac(text):
         said = match["m"].strip()
         if FRONT["page"].startswith("http") and full(r"(?:this|the|that) (?:link|page|article|video|site|website|recipe|chart|url|post|story|clip|song|listing)", said):
             said = "<this page>"
+        asks = re.match(r"(?:(?:and|then|to)[\s,]+)*ask(?:ing)?\b[\s,]*(?P<q>.+)", said, re.I)
+        if asks:  # "text Taylor and ask if he's coming"
+            said = questions.to_them(asks["q"])
+        else:
+            said = questions.and_then(said)
+        if not said or re.search(r"\band (?:to )?(?:my )?(?:mom|dad|brother|sister|girlfriend|boyfriend|wife|husband|(?-i:[A-Z][a-z]+)) (?:too|2|as well|the same(?: thing)?)[.!]*$", said, re.I):
+            return None  # Claude can write that one, or there are two people to text
         return "text", (re.sub(r"^my ", "", match["w"]), said[0].upper() + said[1:])
+    match = not CLAUDE_APP.search(FRONT["app"]) and re.match(rf"^(?i:(?:(?:can|could) you |please |go )*ask)\s+(?P<w>{PEOPLE})(?i:[\s,]+(?P<q>(?:if|whether|to|what|when|where|who|why|how|which)\b.+))$", text)
+    if match and not re.match(r"(?:claude|shannon|siri|google|chat ?gpt|alexa|gemini|copilot|grok|reddit|youtube)\b", match["w"], re.I):
+        said = questions.to_them(match["q"])
+        if said:
+            return "text", (re.sub(r"^my ", "", match["w"]), said)
     match = re.fullmatch(rf"(?i:(?:(?:can|could) you |please |i (?:need|want) to )*)(?:(?i:(?:send|shoot|write|start|open|compose|drop) (?:a |an |another |the )?(?:new )?(?:text|message|imessage)(?: message)?(?: conversation| thread)? (?:to|with|for))\s+(?P<w>{PEOPLE})|(?i:send|shoot|write|drop)\s+(?P<w2>{PEOPLE})\s+(?i:(?:a |an |another )?(?:quick )?(?:text|message|imessage)(?: message)?))(?i: (?:please|now|real quick|for me))*", text)
     who = match and (match["w"] or match["w2"])
     if who and not re.match(r"(?:it|this|that|them|him|her|me|you|us|everyone|everybody|someone|somebody|claude|the|my (?!mom|dad|girl|boy|wife|husband|brother|sister|friend|boss|advisor|manager|roommate|uncle|aunt|grand|cousin|son|daughter))\b", who, re.I) and not CLAUDE_APP.search(FRONT["app"]):
@@ -1890,8 +1926,8 @@ def control(text, apps=lambda name: None, by_name=False):
         return None
     if FREE_FLOW.fullmatch(text.strip(" ,.!?")):
         return "flow", True
-    if full(r"(?:quit|exit|stop|close|turn off|shut down)(?: listening)? shannon|stop listening(?: shannon)?|(?:goodbye|bye|bye bye|good ?night)[\s,]+shannon", text) or by_name and full(r"(?:quit|exit|stop listening|turn (?:yourself )?off|go to sleep|goodbye|good ?night|that(?:'s|'ll be| will be) (?:all|it)(?: for (?:now|today|tonight))?|(?:you're|you are|i'm|i am) (?:all )?done(?: for (?:now|today|tonight|the (?:day|night)))?|take a break|shut (?:yourself )?(?:down|off)|(?:you can |go ahead and )?(?:stop|rest|go|sleep|go to sleep|turn off|shut down)(?: now| for (?:now|today|tonight|the night))?)", text) and not full(r"(?:go|stop)", text) or full(
-            r"(?:(?:ok(?:ay)?|alright|all right|well|so)[\s,]+)*shannon[\s,]+(?:good ?night|goodbye|bye|that's all|you can stop now)", text):
+    if full(r"(?:quit|exit|stop|close|turn off|shut down)(?: listening)? shannon|(?:turn|shut) yourself (?:off|down)|stop listening(?: shannon)?|(?:goodbye|bye|bye bye)[\s,]+shannon", text) or by_name and full(r"(?:quit|exit|stop listening|turn (?:yourself )?off|go to sleep|goodbye|that(?:'s|'ll be| will be) (?:all|it)(?: for (?:now|today|tonight))?|(?:you're|you are|i'm|i am) (?:all )?done(?: for (?:now|today|tonight|the (?:day|night)))?|take a break|shut (?:yourself )?(?:down|off)|(?:you can |go ahead and )?(?:stop|rest|go|sleep|go to sleep|turn off|shut down)(?: now| for (?:now|today|tonight|the night))?)", text) and not full(r"(?:go|stop)", text) or full(
+            r"(?:(?:ok(?:ay)?|alright|all right|well|so)[\s,]+)*shannon[\s,]+(?:goodbye|bye|that's all|you can stop now)", text):
         return "quit shannon", None
     if FRONT["app"] and not CLAUDE_APP.search(FRONT["app"]) and full(r"(?:shannon )?help|what (?:can|do) you do|what (?:all |else )?can i (?:say|ask(?: you)?|do with (?:you|this|shannon))|(?:show|list|tell me)(?: me)?(?: all)? (?:the|your|shannon's) commands|what are (?:the|your|shannon's) commands|how do i use (?:you|this|shannon)", text):
         return "help", None

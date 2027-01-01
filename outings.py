@@ -61,6 +61,17 @@ def place_in(text, *patterns):
     return ""
 
 
+THE_WEEK_OF = re.compile(rf"\b(?:for|in|during|on|over)? ?(?:the )?(?P<n>first|1st|second|2nd|third|3rd|fourth|4th|last) week (?:of|in) (?P<m>{MONTHS})\b", re.I)
+
+
+def a_week(match):
+    """"The first week of February" is February 1 to February 7."""
+    month, n = match["m"].capitalize(), match["n"].lower()
+    long = {"february": 28, "april": 30, "june": 30, "september": 30, "november": 30}.get(month.lower(), 31)
+    first = long - 6 if n == "last" else {"f": 1, "1": 1, "s": 8, "2": 8, "t": 15, "3": 15}.get("4" if n in ("fourth", "4th") else n[0], 22)
+    return f" {month} {first} to {month} {first + 6}"
+
+
 def when_in(text):
     found = DATE.search(text)
     return re.sub(r"^on ", "", found.group(), flags=re.I) if found else ""
@@ -424,6 +435,7 @@ def look_up(text):
     text = re.sub(r"\b(?:in )?neighboring (?=(?-i:[A-Z]))|\b(?:not (?:too )?far (?:away )?from|in (?:the )?walking distance (?:of|from|to)|(?:close|near)[- ]?by(?: in)?) (?=(?:the )?(?-i:[A-Z]))", "near ", text, flags=re.I)
     text = re.sub(r"\b(book|reserve|get|need)(?: us| me)? (?:a |an )?(?:spot|party|seats?|place) (?:for|of) (?=(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?! (?:at|in|on) (?:the )?(?:airport|gym|class)))", r"\1 a table for ", text, flags=re.I)  # "book a spot for four at Cliff House"
     text = re.sub(r"\b(book|reserve)(?: us| me)? (?:a |an )?(?:dinner|lunch|brunch|breakfast)(?= (?:for (?:\d+|one|two|three|four|five|six|seven|eight|ten|us)\b|at (?:the )?(?-i:[A-Z])))", r"\1 a table", text, flags=re.I)  # "book dinner for two at Husk"
+    text = THE_WEEK_OF.sub(a_week, text)
     parts = sentences_of(text)
     when, where, start, end = when_in(text), place_in(text, IN), place_in(text, FROM), place_in(text, TO)
 
@@ -503,7 +515,8 @@ def look_up(text):
         if named and not house:
             return "https://www.google.com/travel/search?" + urlencode({"q": re.sub(r"\s+", " ", f"{named['n']} {named['c'] or ''} {when}").strip()})
         extras = " ".join(m.group().lower() for m in re.finditer(r"\b(?:cheap|affordable|pet[- ]friendly|beachfront|oceanfront|luxury|with (?:a )?pool|laundry service|free breakfast)\b", text, re.I))
-        return "https://www.google.com/travel/search?" + urlencode({"q": re.sub(r"\s+", " ", f"{stars.group() if stars else ''} {extras} {'vacation rentals' if house else 'hotels'} {'in ' + (where or end) if where or end else 'near me'} {when}").strip()})
+        most = re.search(r"\b(?:under|below|less than|cheaper than|for under) \$?(?P<n>\d[\d,]*)\b(?! ?(?:miles?|minutes?|mins?|stars?))", text, re.I)
+        return "https://www.google.com/travel/search?" + urlencode({"q": re.sub(r"\s+", " ", f"{stars.group() if stars else ''} {extras} {'vacation rentals' if house else 'hotels'} {'in ' + (where or end) if where or end else 'near me'} {when} {'under $' + most['n'] if most else ''}").strip()})
     visit = re.search(rf"\b(?:visit|tour|see|go to|appointment (?:at|to)|property (?:called|named)|viewing (?:at|of)|at|for)\s+(?:the )?(?P<n>(?:{CAPITAL} ){{1,4}}(?-i:Apartments?|Apts?|Condominiums?|Condos|Townhomes|Townhouses|Estates|Residences|Lofts|Village|Manor))\b", text)
     if visit and re.search(r"\b(?:visit|tour|viewing|appointment|schedule|see)\b", text, re.I):
         return google(visit["n"] + (f" {where}" if where and where not in visit["n"] and visit["n"] not in where else ""))

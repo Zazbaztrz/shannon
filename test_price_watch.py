@@ -838,10 +838,14 @@ for said in ("what's the price", "What's it at?", "what's it at right now", "whe
 for said in ("what's the price of Tesla", "what's the price target", "how's it going", "why is it down today", "what price should I buy at", "how much is it to subscribe", "is it up to me", "what's it called", "will it go up today", "how much is a point on this", "is this bullish?", "what's the price of gold"):
     got = commands.parse(commands.fix_words(said))
     check(f"{said}  (not that: {got})", "on your chart" in str(got), False)
-for page, title in (("https://www.cnbc.com/", "CNBC"), (CHART + "NVDA", "TradingView"), ("https://www.amazon.com/dp/B0", "Golf gloves")):
+for page, title in (("https://www.cnbc.com/", "CNBC"), (CHART + "NVDA", "Unnamed"), ("https://www.amazon.com/dp/B0", "Golf gloves")):
     controls.FRONT.update(app="com.apple.Safari", page=page, title=title)
     got = commands.parse("What's the price?")
     check(f"no chart with a price: {title}", bool(got) and got[0] == "answer", False)
+for title in ("TradingView", "Live stock, index, futures, Forex and Bitcoin charts on TradingView"):  # its name has no price until it's loaded
+    controls.FRONT.update(app="com.apple.Safari", page=CHART + "NVDA", title=title)
+    for said in ("What's the price?", "How far are we from 200?"):
+        check(f"{said}  (still loading: {title})", commands.parse(said), ("answer", ("on the chart", said)))
 controls.FRONT.update(app="com.anthropic.claudefordesktop", page="", title="")
 check("asked in Claude, it's for Claude", commands.parse("What's the price?"), None)
 

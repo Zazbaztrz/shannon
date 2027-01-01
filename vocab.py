@@ -975,6 +975,7 @@ SITE_SEARCH = {
     **dict.fromkeys(("app store", "the app store", "mac app store", "the mac app store", "apple app store"), "https://www.google.com/search?q=site%3Aapps.apple.com+"),
     "gmail": "https://mail.google.com/mail/u/0/#search/", "my gmail": "https://mail.google.com/mail/u/0/#search/",
     "youtube": "https://www.youtube.com/results?search_query=", "amazon": "https://www.amazon.com/s?k=",
+    "bing": "https://www.bing.com/search?q=", "duckduckgo": "https://duckduckgo.com/?q=", "duck duck go": "https://duckduckgo.com/?q=",
     "reddit": "https://www.reddit.com/search/?q=", "wikipedia": "https://en.wikipedia.org/w/index.php?search=",
     "google maps": "https://www.google.com/maps/search/?api=1&query=", "maps": "https://www.google.com/maps/search/?api=1&query=",
     "google news": "https://news.google.com/search?q=", "google scholar": "https://scholar.google.com/scholar?q=",
@@ -1023,7 +1024,7 @@ APPS = {
 }
 FOLDERS = {
     "desktop": "Desktop", "downloads": "Downloads", "documents": "Documents", "pictures": "Pictures",
-    "screenshots": "Desktop/Screenshots", "applications": "/Applications", "apps": "/Applications",
+    "screenshots": "Desktop/Screenshots", "applications": "/Applications", "apps": "/Applications", "trash": ".Trash", "trash can": ".Trash",
 }
 
 # S&P 500 companies, from https://github.com/datasets/s-and-p-500-companies

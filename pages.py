@@ -148,6 +148,8 @@ def in_gmail(text, page):
     match = full(r"mark(?: (?:this|that|it|(?:this|the|that) (?:e-?mail|message|one)))?(?: as)? (?P<w>unread|read|important|not important)", text)
     if match:
         return "press", (f"mark as {match['w'].lower()}", "button")
+    if full(r"(?:attach|add|upload|include)(?: me)? (?:a |an |the |this |some |my )?(?:file|attachment|document|doc|pdf|picture|photo|image|resume|something)s?(?: (?:to (?:it|this|the e-?mail)|here))?|attach something", text):
+        return "press", ("attach files", "button")  # your files come up, and you pick
     if full(r"snooze(?: (?:this|that|it|(?:this|the|that) (?:e-?mail|message|one)))?", text):
         return "press", ("snooze", "button")
     if full(r"(?:(?:go|skip|move)(?: on)? to )?(?:the )?(?:next|older) (?:e-?mail|message|one)|(?:open|show me|read) the next (?:e-?mail|message|one)", text):
@@ -202,6 +204,8 @@ def on_google(text, page):
     still_open = still_open or full(rf"(?:(?:which|what)(?: (?:ones?|places|of (?:these|them|those)))(?:'s| is| are|'re)|(?:are |is )?any(?: of (?:these|them|those)| ones?| places)?|{ONLY}(?:the )?(?:ones?|places)(?: that are| that's)?) (?:still )?open(?P<w>)", text)
     if still_open and not re.search(r"\bopen\b", query, re.I) and re.search(rf"\bnear\b|\bnearby\b|\baround here\b|\b{wording.SPOTS}\b|\b(?:food|pizza|stores?|shops?|lunch|dinner|breakfast|brunch|coffee)\b", query, re.I):
         return "url", "https://www.google.com/search?" + urlencode({"q": f"{query} open{re.sub(' (?:right now|at the moment|currently)', ' now', still_open['w'] or ' now', flags=re.I)}"})
+    if full(r"(?:(?:just|only|show(?: me)?|give me|find(?: me)?|i want|what about|how about|got|is there|are there) )*(?:the |some |any)?(?:thing |something |anything )?(?:(?:more|most) recent|newer|recent|up to date|more up to date)(?: (?:ones?|results?|stuff|things?|articles?|stories))?(?: (?:only|please))?", text):
+        return search({**{key: now[key][0] for key in ("udm", "tbm") if key in now}, "tbs": "qdr:m"})  # the past month
     recent = full(rf"{ONLY}(?:(?:the |some )?(?:results?|things|stuff|ones|articles|stories|anything) )?(?:from |in |within |for )?(?:(?:the |this )?(?:last |past )?(?P<t>{'|'.join(SINCE)}))(?: only)?", text)
     if recent and re.search(r"\b(?:last|past|this|today|only|just|from)\b", text, re.I):
         return search({**{key: now[key][0] for key in ("udm", "tbm") if key in now}, "tbs": f"qdr:{SINCE[recent['t'].lower()]}"})
@@ -257,6 +261,8 @@ def anywhere(text, page):
             return "url", there
         if number and number > 1:
             return "click", (str(number), 0, "")
+        if "docs.google.com/" in page and not number:  # a document's pages are one long page here
+            return "scroll", ("up" if back else "down", 1)
         if not number and not back and not found.get("w2") and page.startswith("http"):
             return "press any", (*NEXT, "<next tab>")
     if full(r"(?:turn|flip) (?:the |to the next )?page|(?:go )?(?:on )?to the page after(?: this)?", text):

@@ -15,8 +15,10 @@ from pathlib import Path
 from urllib.parse import quote, quote_plus, urlencode
 
 import controls
+import questions
 import right_now
 import scripts
+import wording
 from controls import full
 from hud import tell
 
@@ -326,6 +328,9 @@ def telling(text):
     if not who or NOT_PEOPLE.match(who) or len(match["m"].split()) > 40:
         return None
     words = re.sub(r"^to\s+", "", match["m"].strip(" ,."), flags=re.I)
+    words = questions.told_to(who, questions.and_then(words) or "")
+    if not words:
+        return None  # Claude can write that one
     return "text", (re.sub(r"^my ", "", who, flags=re.I), words[:1].upper() + words[1:])
 
 
@@ -384,6 +389,14 @@ def new_things(text, apps):
         name = chosen if have(chosen) else next((name for name in names if have(name)), None)
         return ("new file", name) if name else ("url", page) if page else None
     return None
+
+
+ON_THE_CALENDAR_TOO = re.compile(r"(?:(?:and|then|also|,)[\s,]*)*(?:(?:put|add|stick|throw) (?:it|that|this)(?: reminder)? (?:on|to|in) (?:my |the )?(?:google )?calendar|make (?:it|that) (?:a |an )?calendar (?:event|invite))(?: (?:too|also|as well|please|for me))*", re.I)
+
+
+def on_the_calendar_too(what, when):
+    """"Remind me tomorrow at 9 to email Katie and put it on my calendar": the same thing at the same time, on Google Calendar's form. You press Save."""
+    return events(f"put {what} on my calendar on {when:%B} {when.day} at {when:%I:%M %p}".replace(" 0", " "))
 
 
 HOURS_TO = rf"(?:from )?(?P<x>\d{{1,2}}(?::\d\d)?|{'|'.join(controls.HOURS)})(?P<xp> ?[ap]\.?m\.?)? (?:to|until|till|-) (?P<y>\d{{1,2}}(?::\d\d)?|{'|'.join(controls.HOURS)}|noon)(?P<yp> ?[ap]\.?m\.?)?"
@@ -624,7 +637,7 @@ def small_things(text, apps):
         if all(page and page[0] == "url" for page in pages):
             return "urls", [page[1] for page in pages]
         return None
-    mail = in_your_mail(text)
+    mail = wording.mailed(text) or in_your_mail(text) or wording.in_the_mail(text)
     if mail:
         return mail
     if full(r"(?:open|go to|visit|load|follow|pull up|take me to)(?: up)? (?:the |that |this |my )?(?:copied (?:link|url|address|page)|(?:link|url|address|page|site|website) (?:that )?(?:i|we)(?: just|'ve| have)? copied|(?:link|url|address) (?:on|in|from) (?:my |the )?clipboard|what i(?: just)? copied|clipboard)", text):
@@ -743,6 +756,12 @@ def this_mac(text):
         return "answer", ("about", "")
     if full(r"(?:(?:check for|are there|is there|do i have|any|install|open)(?: any| an| a)? ?(?:(?:software|system|mac ?os|mac|computer) updates?(?: (?:for|on) (?:my|this) (?:mac|computer|laptop))?|updates? (?:for|on) (?:my|this) (?:mac|computer|laptop))(?: available)?|(?:does|do) my (?:mac|computer) need (?:an |to be )?updat(?:e|ed)|(?:update|upgrade) (?:my|this) (?:mac|computer|laptop)|is my (?:mac|computer|laptop) up to date)", text):
         return "settings", "com.apple.Software-Update-Settings.extension"
+    gadget = HOW_CHARGED.fullmatch(text.strip(" ,.?!"))
+    if gadget:
+        return "answer", ("airpods", re.sub(r"^air ?pods?.*", "", next(name for name in gadget.groups() if name), flags=re.I))
+    many = HOW_MANY_UNREAD.fullmatch(text.strip(" ,.?!"))
+    if many and (re.match("e-?mail", many["w"], re.I) or "mail.google.com" in (controls.FRONT["page"] or "")):  # "how many messages do I have" may be about your texts
+        return "answer", ("unread", "")
     if full(r"what(?:'s| is|s) (?:my|this (?:mac|computer)'s|the) (?:local )?ip(?: address)?(?: (?:right now|on this (?:mac|computer|network)))?", text):
         return "answer", ("ip", "")
     if full(r"(?:what(?:'s|s| is)|who(?:'s| is)) (?:(?:slowing|bogging|dragging) (?:down )?(?:my |this |the )?(?:mac|computer|laptop|it|this thing)(?: down)?(?: so much)?|making (?:my |this |the )?(?:mac|computer|laptop|it|fan) (?:so |run (?:so )?)?(?:slow|hot|loud|laggy)|(?:using|taking(?: up)?|eating(?: up)?|hogging|draining) (?:all )?(?:of )?(?:my |the )?(?:cpu|processor|memory|ram|battery|power))|why(?:'s| is) (?:my |this |the )?(?:mac|computer|laptop|it|fan|everything) (?:so |being so |running so |getting so )(?:slow|hot|loud|laggy|sluggish)", text):
@@ -1073,14 +1092,59 @@ def open_in(name):
 
 
 WINDOWS = """
+on out_of_full_screen(its_number, expected)
+    tell application "Safari"
+        repeat 15 times -- until it's the one in front
+            try
+                if id of window 1 is its_number then exit repeat
+            end try
+            delay 0.15
+        end repeat
+    end tell
+    if expected is "full" then delay 1.2 -- it's still sliding in
+    tell application "System Events" to tell process "Safari"
+        set its_window to window 1
+        try
+            set its_window to first window whose value of attribute "AXMain" is true
+        end try
+        set was to false
+        repeat 12 times
+            try
+                if value of attribute "AXFullScreen" of its_window is not true then exit repeat
+                set value of attribute "AXFullScreen" of its_window to false
+                set was to true
+            end try
+            delay 0.3
+        end repeat
+        if was then delay 0.8
+    end tell
+end out_of_full_screen
+
+on the_new_one(old_ids)
+    tell application "Safari"
+        repeat 20 times
+            repeat with each_id in (get id of every window)
+                if old_ids does not contain (contents of each_id) then return contents of each_id
+            end repeat
+            delay 0.15
+        end repeat
+        return id of window 1
+    end tell
+end the_new_one
+
 on run argv
     set {l, t, w, h} to {(item 3 of argv) as integer, (item 4 of argv) as integer, (item 5 of argv) as integer, (item 6 of argv) as integer}
+    tell application "Safari" to set old_ids to (get id of every window)
+    tell application "Safari" to make new document with properties {URL:item 1 of argv}
+    set on_the_left to my the_new_one(old_ids)
+    my out_of_full_screen(on_the_left, item 7 of argv)
+    tell application "Safari" to set old_ids to (get id of every window)
+    tell application "Safari" to make new document with properties {URL:item 2 of argv}
+    set on_the_right to my the_new_one(old_ids)
+    my out_of_full_screen(on_the_right, "no")
     tell application "Safari"
-        make new document with properties {URL:item 1 of argv}
-        set bounds of window 1 to {l, t, l + w div 2, t + h}
-        delay 0.3
-        make new document with properties {URL:item 2 of argv}
-        set bounds of window 1 to {l + w div 2, t, l + w, t + h}
+        set bounds of window id on_the_left to {l, t, l + w div 2, t + h}
+        set bounds of window id on_the_right to {l + w div 2, t, l + w, t + h}
         activate
     end tell
 end run
@@ -1088,11 +1152,11 @@ end run
 
 
 def two_windows(pages):
-    """Two pages in windows of their own, side by side."""
+    """Two pages in windows of their own, side by side. New windows open in full screen when the one you're in is, and there each of them has the screen to itself, so they come out of it first."""
     import mac
 
     tell("Side by side")
-    return mac.run(WINDOWS, *pages, *mac.screen_space())[0]
+    return mac.script(WINDOWS, *pages, *mac.screen_space(), "full" if mac.front()["name"] == "Safari" and mac.in_full_screen() else "no")[0]
 
 
 # ---------------------------------------------------------------- doing it: answers about this Mac
@@ -1170,11 +1234,71 @@ def how_warm():
             "It's very hot. Your Mac has slowed down a lot, so let it cool off.")[min(state, 3)]
 
 
+HOW_MANY_UNREAD = re.compile(r"how many (?:(?:new|unread) )?(?P<w>e-?mails?|messages?|unread|new ones)(?: (?:e-?mails?|messages?|ones?))?(?: (?:do i have|have i got|are there|are (?:in )?(?:my |the )?(?:inbox)?|did i get|are waiting|came in))?(?: (?:in my inbox|right now|unread|waiting|now))*", re.I)
+
+
+GADGET = r"(?P<g>air ?pods?(?: (?:pro|max))?|head ?phones|ear ?buds|beats|(?:magic )?(?:mouse|keyboard|trackpad))"
+HOW_CHARGED = re.compile(
+    rf"(?:how much (?:battery|charge|juice)(?: life)? (?:do|does) my {GADGET} have(?: left)?|how (?:charged|full|dead) (?:are|is) my {GADGET.replace('<g>', '<g2>')}|(?:what(?:'s| is)|check|show me) (?:the )?battery(?: (?:life|level|percentage))? (?:on|of|for|in) my {GADGET.replace('<g>', '<g3>')}"
+    rf"|(?:what(?:'s| are| is)|check) my {GADGET.replace('<g>', '<g4>')}(?:'s?)?(?: battery(?: (?:life|level|percentage))?)?(?: at)?|(?:are|is) my {GADGET.replace('<g>', '<g5>')} (?:charged|dead|low|dying)|my {GADGET.replace('<g>', '<g6>')}(?:'s?)? battery)(?: (?:right now|now))?", re.I)
+
+
+def batteries(said):
+    """Every connected gadget that says how full it is: {"Sam's AirPods": {"left": "80%", "right": "75%", "case": "60%"}}. said: what system_profiler wrote."""
+    import json
+
+    try:
+        parts = json.loads(said).get("SPBluetoothDataType") or []
+    except ValueError:
+        return {}
+    found = {}
+    for part in parts:
+        for gadget in part.get("device_connected") or []:
+            for name, facts in gadget.items():
+                full_to = {which: facts[key] for which, key in (("left", "device_batteryLevelLeft"), ("right", "device_batteryLevelRight"), ("case", "device_batteryLevelCase"), ("", "device_batteryLevelMain")) if facts.get(key)}
+                if full_to:
+                    found[name] = full_to
+    return found
+
+
+def how_charged(which):
+    import mac
+
+    done = scripts.command(["system_profiler", "SPBluetoothDataType", "-json"], seconds=15, capture_output=True, text=True)
+    found = batteries(done.stdout or "")
+    kind = re.sub(r"\W|magic|pro|max|s$", "", which.lower())
+    mine = {name: full_to for name, full_to in found.items() if kind in re.sub(r"\W", "", name.lower())} or (found if len(found) == 1 and kind in ("headphone", "earbud", "beat", "") else {})
+    if not mine:
+        return mac.speak(f"I don't see your {which or 'AirPods'} connected to this Mac, or they don't say how full they are.")
+    name, full_to = next(iter(mine.items()))
+    said = ", ".join(f"{part or 'battery'} {much}" for part, much in full_to.items())
+    return mac.speak(f"{name}: {said}.")
+
+
+def unread():
+    """How many emails you haven't read: Gmail has it in its tab's name, so there's no need to look in your inbox."""
+    import mac
+    import safari
+
+    for tab in safari.read_tabs(quietly=True) or []:
+        if "mail.google.com" in tab["address"]:
+            many = re.search(r"\bInbox \((?P<n>[\d,]+)\)", tab["title"])
+            if many or re.match(r"\W*Inbox\b", tab["title"]):
+                return mac.speak(f"You have {many['n']} unread email{'' if many['n'] == '1' else 's'}." if many else "Nothing unread in your inbox.")
+    return safari.open_page("https://mail.google.com/mail/u/0/#search/is%3Aunread+in%3Ainbox")
+
+
 def about_this_mac(what):
     """The answers controls.py sends here: ("ip", ""), ("busy", "memory"), ("online", ""), ("speed test", "")."""
     import mac
 
     kind, detail = what
+    if kind == "unread":
+        return unread()
+    if kind == "airpods":
+        return how_charged(detail)
+    if kind == "last download":
+        return mac.last_download()
     if kind == "volume":
         said = mac.run("output volume of (get volume settings) & \"|\" & output muted of (get volume settings)")[1].split("|")
         return mac.speak("You're on mute." if said[-1].strip() == "true" else f"Your volume is at {said[0].strip() or 'an unknown'} percent.")
@@ -1208,7 +1332,7 @@ def about_this_mac(what):
     return True
 
 
-ANSWERS = ("ip", "busy", "online", "speed test", "volume", "dark", "uptime", "about", "low power", "heat")
+ANSWERS = ("ip", "busy", "online", "speed test", "volume", "dark", "uptime", "about", "low power", "heat", "unread", "airpods", "last download")
 
 
 # ---------------------------------------------------------------- doing it: what you copied, and passing a page on

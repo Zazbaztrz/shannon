@@ -308,6 +308,20 @@ def links_in_view(app, places=False, whole=False):
     return found
 
 
+def after_heading(app, said, address):
+    """(what it says, its address) for the first link of that kind under a heading: the top one of "Latest from Rick Shiels Golf"."""
+    main, _ = window(app)
+    under = False
+    for facts in walk(main, most=9000, seconds=2.5) if main else ():
+        if facts.role == "AXHeading" and re.match(said, facts.name(3), re.I):
+            under = True
+        elif under and facts.role == "AXLink":
+            there = web_address(facts.element)
+            if there and address in there:
+                return facts.name(4), there
+    return None
+
+
 CALLED = {
     "AXButton": "button", "AXLink": "link", "AXMenuButton": "menu", "AXPopUpButton": "menu", "AXCheckBox": "checkbox", "AXSwitch": "switch", "AXRadioButton": "choice", "AXTab": "tab", "AXDisclosureTriangle": "arrow", "AXMenuItem": "menu command", "AXIncrementor": "stepper",
     "AXTextField": "box", "AXTextArea": "box", "AXComboBox": "box", "AXSearchField": "search box", "AXRow": "row",

@@ -87,6 +87,27 @@ check("without its app, it's no use", say("Turn on shuffle", apps={"safari": "Sa
 check("at 5", say("At 5 play my liked songs")[1][1], "play my liked songs")
 check("every morning", say("Play my liked songs every morning at 8")[1][2], "Play my liked songs")
 
+# what plays after this one
+IN_SPOTIFY = ("com.spotify.client", "")
+for text, wanted in {
+    "Add Last Night by Morgan Wallen to my queue": does("queue", "Last Night by Morgan Wallen"), "Put Cover Me Up in the queue": does("queue", "Cover Me Up"), "Queue up Last Night by Morgan Wallen": does("queue", "Last Night by Morgan Wallen"),
+    "Play Last Night by Morgan Wallen next": does("queue", "Last Night by Morgan Wallen"), "Play Last Night by Morgan Wallen after this": does("queue", "Last Night by Morgan Wallen"), "What song is next?": does("next up"), "What's playing next": does("next up"),
+    "What's the next song": does("next up"), "What song is up next": does("next up"), "Queue up some Zach Bryan": play("Zach Bryan"), "Show me the lyrics": does("lyrics", "on", True), "Pull up the lyrics to this song": does("lyrics", "on", True),
+}.items():
+    check(text, say(text), wanted)
+for text, wanted in {
+    "Queue Last Night": does("queue", "Last Night"), "Play Last Night after this one": does("queue", "Last Night"), "Next up, play Last Night": does("queue", "Last Night"), "After this song, play Cover Me Up": does("queue", "Cover Me Up"), "What's next": does("next up"),
+    "What's up next": does("next up"), "Lyrics": does("lyrics", "on", True), "Turn off the lyrics": does("lyrics", "off"), "Hide the lyrics": does("lyrics", "off"), "How long is this song": does("about", "long"), "How much of this song is left": does("about", "left"),
+    "When did this song come out": does("about", "came out"), "What year is this song from": does("about", "came out"), "Who wrote this song": does("about", "wrote"), "Play the next one": does("next"), "Play this song again": does("over"), "Skip to the next song": does("next"),
+}.items():
+    check(f"{text} (in Spotify)", say(text, front=IN_SPOTIFY), wanted)
+for text in ("Play the radio", "Put on the radio", "Play song next", "Play the song after this", "Play the song coming on next"):
+    got = say(text, front=IN_SPOTIFY)
+    check(f"not a song by that name: {text}", bool(got) and got[0] == "spotify" and (got[1][0] == "queue" or "version" in str(got[1][1])), False)
+for text in ("What's next", "What's next on my calendar", "Add this video to my queue", "What's the next step", "How long is this", "Play it after this", "Who wrote this", "Play something next", "Add milk to my list"):
+    got = say(text)
+    check(f"nothing about what's playing: {text}", bool(got) and got[0] == "spotify" and got[1][0] in ("queue", "next up", "about", "lyrics"), False)
+
 # one thing after another
 check("after Drake", say("Play Drake on Spotify", "What about Morgan Wallen?", "Next song", "Go back a song", "Skip it", "Play Zach Bryan", "Turn on shuffle", "Repeat this song", "Pause", "Play", "Turn it up"),
       [play("Drake"), play("Morgan Wallen"), does("next"), does("previous"), does("next"), play("Zach Bryan"), does("shuffle", "on"), does("repeat", "on"), does("pause"), does("resume"), ("volume", ("by", 15))])
@@ -132,7 +153,7 @@ for words, wanted in {
 
 # ---------------------------------------------------------------- its pages, as they look from outside
 
-ROLES = {"link": "AXLink", "button": "AXButton", "menu": "AXPopUpButton", "box": "AXTextField", "check": "AXCheckBox", "text": "AXStaticText"}
+ROLES = {"link": "AXLink", "button": "AXButton", "menu": "AXPopUpButton", "box": "AXTextField", "check": "AXCheckBox", "text": "AXStaticText", "item": "AXMenuItem"}
 
 
 def page(*lines):
@@ -175,6 +196,11 @@ now = spotify.bar(page(*AN_ARTIST))
 check("what's playing", (now["song"], now["by"], now["on"]), ("I Ain't Worried", "OneRepublic", False))
 now = spotify.bar(page(*TOP, *LIBRARY, *along_the_bottom("GASS (feat. Travis Scott)", ("Nemzzz", "Travis Scott"), on=True), *CHIPS))
 check("two artists", (now["song"], now["by"], now["on"]), ("GASS (feat. Travis Scott)", "Nemzzz, Travis Scott", True))
+in_a_radio = [line for each in along_the_bottom("Cowgirls", ("Morgan Wallen", "ERNEST"), on=True, shuffle="Enable Shuffle for Morgan Wallen Radio") for line in (("check Hide in this playlist", each) if each == "button Add to Liked Songs" else (each,))]
+now = spotify.bar(page(*TOP, *LIBRARY, *in_a_radio, *CHIPS))
+check("in a radio, there's one more button next to it", (now.get("song"), now.get("by"), now.get("on"), now["like"].name, [link.name for link in now.get("links", [])]), ("Cowgirls", "Morgan Wallen, ERNEST", True, "Add to Liked Songs", ["Cowgirls", "Morgan Wallen", "ERNEST"]))
+nothing_on = spotify.bar(page(*TOP, "button Enable Shuffle", "button Previous", "button Play", "button Next", *CHIPS))
+check("nothing's on", (nothing_on.get("song"), nothing_on.get("on")), (None, False))
 check("no bar, no answer", spotify.bar(page(*TOP)), {})
 
 # ---------------------------------------------------------------- pressing things
@@ -255,6 +281,70 @@ carry_out(("play", "Last Night by Morgan Wallen", False), page=LIKES, slow=5, li
 check("the page you were on stays up while it searches: nothing is pressed there", (PRESSED[:1], SHOWN["pressed on"] == A_SONG), (["Play"], True))
 carry_out(("play", "Zxqv", False), page=A_SONG, slow=5, links=found)
 check("nor on the last search's results", (PRESSED[:1], SHOWN["pressed on"] == AN_ARTIST), (["Play"], True))
+# more like what's on, with Spotify behind another app: its old results can stay up for seconds, and the first of them is the song that's on
+ON = along_the_bottom("Last Night", ("Morgan Wallen",), on=True, shuffle="Enable Shuffle for Morgan Wallen Last Night")
+OLD_ONES = (*TOP, *LIBRARY, *ON, *CHIPS, "link Last Night", "text E Song \u2022", "link Morgan Wallen", "button Pause", "button Pause Last Night", "link Last Night", "text E Song \u2022", "link Morgan Wallen",
+            "menu More options for Last Night", "button Play Last Night - One Record At A Time Sessions", "link Last Night - One Record At A Time Sessions", "text E Song \u2022", "link Morgan Wallen")
+RADIO = (*TOP, *LIBRARY, *ON, *CHIPS, "link Morgan Wallen Radio", "text Playlist \u2022", "link Spotify", "button Play", "button Play This Is Morgan Wallen", "link This Is Morgan Wallen", "text Playlist \u2022", "link Spotify")
+radio = {"spotify:search:Morgan%20Wallen%20Radio": RADIO}
+for slow in (2, 12, 30):
+    carry_out(("similar", "", False), page=OLD_ONES, slow=slow, links=radio)
+    check(f"more like this, when the old results stay up ({slow} looks)", (PRESSED[:1], SHOWN.get("pressed on") == RADIO), (["Play"], True))
+carry_out(("play", "Zxqv", False), page=AN_ARTIST, links=found)
+carry_out(("play", "Zxqv", False), page=AN_ARTIST, links=found)
+check("the same odd name twice is still played", PRESSED, ["Play"])
+# "play this whole album": its page has only "Pause" at the top, because the song that's on is one of its songs
+ALBUM = lambda song="Last Night", first="Play": (*TOP, *LIBRARY, *along_the_bottom(song, ("Morgan Wallen",), on=True, shuffle=f"Enable Shuffle for {song}"), "button View album artwork", "text Album", "link Morgan Wallen", "text \u2022 2023 \u2022 36 songs , 1 hr 52 min",
+         "button Pause", "button Explore One Thing At A Time", "button Enable Shuffle for One Thing At A Time", "button Save to Your Library", "button Download", "menu More options for One Thing At A Time", "button Change visible columns", "text 1",
+         *((f"button {first} Born With A Beer In My Hand by Morgan Wallen", "text Born With A Beer In My Hand", "link Morgan Wallen") if first == "Play" else ("button Pause", "text Born With A Beer In My Hand", "link Morgan Wallen")), "button Add to Liked Songs", "text 3:08",
+         "menu More options for Born With A Beer In My Hand by Morgan Wallen", "button Pause", "text Last Night E", "link Morgan Wallen", "text 1,609,357,411", "button Add to Liked Songs", "button Play Everything I Love by Morgan Wallen", "text Everything I Love", "link Morgan Wallen")
+FIRST = "Play Born With A Beer In My Hand by Morgan Wallen"
+carry_out(("its", "album from the top", False), page=OLD_ONES, after={"Last Night": ALBUM(), FIRST: ALBUM("Born With A Beer In My Hand", "Pause")})
+check("play this whole album, from its first song", (PRESSED[:], SAID[-1:]), (["Last Night", FIRST], ["Playing One Thing At A Time from the top."]))
+carry_out(("its", "album", False), page=OLD_ONES, after={"Last Night": ALBUM()})
+check("go to the album", (PRESSED[:], SAID[-1:]), (["Last Night"], ["Opening the album Last Night is on."]))
+carry_out(("its", "artist", False), page=OLD_ONES)
+check("go to the artist", (PRESSED[:], SAID[-1:]), (["Morgan Wallen"], ["Opening Morgan Wallen."]))
+carry_out(("nth", "3", False), page=ALBUM())
+check("play the third one, on an album", PRESSED, ["Play Everything I Love by Morgan Wallen"])
+carry_out(("its", "album from the top", False), page=ALBUM("Born With A Beer In My Hand", "Pause"), after={"Born With A Beer In My Hand": ALBUM("Born With A Beer In My Hand", "Pause")})
+check("the whole album, when its first song is on already: that one starts over", PRESSED, ["Born With A Beer In My Hand", "Previous"])
+# after this one: a song's own menu has "Add to queue"
+SONGS_OUT = (*TOP, *LIBRARY, *ON, *CHIPS, "link Morgan Wallen", "text Artist", "button Play", "button Play Cover Me Up", "link Cover Me Up", "text Song \u2022", "link Morgan Wallen", "menu More options for Cover Me Up", "button Add to Liked Songs",
+             "button Play Cover Me Up (Live)", "link Cover Me Up (Live)", "text Song \u2022", "link Morgan Wallen", "menu More options for Cover Me Up (Live)", "button Add to Liked Songs")
+MENU = (*SONGS_OUT, "item Add to playlist", "item Save to your Liked Songs", "item Add to queue", "item Start a Jam")
+cover = {"spotify:search:Cover%20Me%20Up": SONGS_OUT, "spotify:search:Morgan%20Wallen": SONGS_OUT}
+check("put a song in the queue", (carry_out(("queue", "Cover Me Up", False), page=OLD_ONES, links=cover, after={"More options for Cover Me Up": MENU}), PRESSED[:], SAID[-1:]), (True, ["More options for Cover Me Up", "Add to queue"], ["Cover Me Up by Morgan Wallen is in the queue."]))
+carry_out(("queue", "Morgan Wallen", False), page=OLD_ONES, links=cover, after={"More options for Cover Me Up": MENU})
+check("only a singer's name: one of their songs", PRESSED, ["More options for Cover Me Up", "Add to queue"])
+NOTHING_ON = tuple("button Play" if line == "button Pause" and SONGS_OUT[n - 1] == "button Previous" else line for n, line in enumerate(SONGS_OUT))
+carry_out(("queue", "Cover Me Up", False), page=NOTHING_ON, links={"spotify:search:Cover%20Me%20Up": NOTHING_ON})
+check("with nothing playing, it just plays", PRESSED[:1], ["Play Cover Me Up"])
+check("a menu that won't open", (carry_out(("queue", "Cover Me Up", False), page=OLD_ONES, links=cover), PRESSED[:1], "couldn't" in SAID[-1]), (False, ["More options for Cover Me Up"], True))
+UP_NEXT = (*OLD_ONES, "text Next in queue", "button Open queue", "button I Had Some Help Explicit Post Malone, Morgan Wallen", "button Play I Had Some Help by Post Malone, Morgan Wallen", "text Resize main navigation")
+check("what's next", (carry_out(("next up", "", False), page=UP_NEXT), PRESSED[:], SAID[-1:]), (True, [], ["Next is I Had Some Help by Post Malone, Morgan Wallen."]))
+THE_QUEUE = (*OLD_ONES, "text Queue", "text Now playing", "button Pause Last Night by Morgan Wallen", "text Next from: Liked Songs", "button Play Cowgirls by Morgan Wallen, ERNEST", "button Play Cover Me Up by Morgan Wallen")
+check("what's next, off the queue itself", (carry_out(("next up", "", False), page=OLD_ONES, after={"Queue": THE_QUEUE}), PRESSED[:], SAID[-1:]), (True, ["Queue"], ["Next is Cowgirls by Morgan Wallen, ERNEST."]))
+timed = [line for each in OLD_ONES for line in (("text 0:34", "text 2:43") if each == "text 1:14" else (each,))]
+check("how long is this song", (carry_out(("about", "long", False), page=tuple(timed)), SAID[-1:]), (True, ["Last Night is 2 minutes and 43 seconds long."]))
+check("how much is left", (carry_out(("about", "left", False), page=tuple(timed)), SAID[-1:]), (True, ["There's 2 minutes and 9 seconds left of Last Night."]))
+LATER = []
+real_later = mac.DOES.get("later")
+mac.DOES["later"] = lambda what: LATER.append(what) or True
+carry_out(("stop after", "", False), page=tuple(timed))
+check("stop after this song", (len(LATER), LATER and LATER[0][1], LATER and 125 < LATER[0][0] - CLOCK[0] < 130, SAID[-1:]), (1, "pause the music", True, ["I'll stop the music when Last Night ends."]))
+carry_out(("stop after", "", False), page=(*TOP, *LIBRARY, *along_the_bottom()))
+check("stop after this song, with nothing on", (len(LATER), SAID[-1:]), (1, ["Nothing's playing right now."]))
+mac.DOES["later"] = real_later
+check("cancel that, after a song that was to be the last", commands.taken_back(("spotify", ("stop after", "", False))), ("timers", ("cancel", "<last>")))
+check("no, after the lyrics", commands.taken_back(("spotify", ("lyrics", "on", True))), ("spotify", ("lyrics", "off", False)))
+GOOGLED = []
+spotify.look_it_up = lambda words: GOOGLED.append(words) or True
+carry_out(("about", "came out", False), page=OLD_ONES), carry_out(("about", "wrote", False), page=OLD_ONES)
+check("when it came out, and who wrote it", GOOGLED, ["when did the song Last Night by Morgan Wallen come out", "who wrote the song Last Night by Morgan Wallen"])
+carry_out(("lyrics", "on", False), page=OLD_ONES)
+check("its lyrics", (PRESSED[:], OPENED[:1]), (["Lyrics"], [("Spotify", True)]))
+
 carry_out(("liked", "", False), page=GYM_PAGE, slow=4, links={"spotify:collection:tracks": LIKES})
 check("nor on another playlist", (PRESSED[:1], SHOWN["pressed on"] == LIKES), (["Play Liked Songs"], True))
 check("something it doesn't know takes Spotify's own best match", (carry_out(("play", "Zxqv", False), page=HOME, links=found, after={"Play": playing("Cover Me Up", "Morgan Wallen")}), PRESSED[:]), (True, ["Play"]))

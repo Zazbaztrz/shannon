@@ -90,8 +90,8 @@ SAME.update({
     "What's the most shorted stock right now": "Google the most shorted stocks right now",
 })
 SAME.update({  # the way people really talk
-    "Alright let's look at the news": "Show me the news", "Let's see the news": "Show me the news", "Put on something relaxing": "Search YouTube for relaxing music", "I'm bored put on something funny": "Search YouTube for funny videos",
-    "Play something upbeat": "Search YouTube for upbeat music", "I gotta call my mom remind me at six": "Remind me to call my mom at six", "I need to pay rent, don't let me forget": "Remind me to pay rent",
+    "Alright let's look at the news": "Show me the news", "Let's see the news": "Show me the news", "Put on something relaxing": "Play relaxing music on Spotify", "I'm bored put on something funny": "Search YouTube for funny videos",
+    "Play something upbeat": "Play upbeat music on Spotify", "I gotta call my mom remind me at six": "Remind me to call my mom at six", "I need to pay rent, don't let me forget": "Remind me to pay rent",
     "I have to email Kyle tomorrow, remind me at nine": "Remind me to email Kyle tomorrow at nine", "I have a meeting at three don't let me forget": "Remind me about a meeting at three",
     "Pull up that thing I was looking at earlier": "Go back to the last page I was on", "I lost my tab": "Show me all my tabs", "Where'd my window go": "Show me all my open windows",
     "I'm hungry": "Find a restaurant near me", "I'm starving": "Find a restaurant near me", "When's the next golf major": "Google when is the next golf major", "Turn on the game": "Who's playing tonight",

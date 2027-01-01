@@ -48,7 +48,7 @@ PATIENCE = 50  # seconds before a request is dropped, so nothing happens long af
 
 MAY_DO = {  # the rest has to come from your own voice: quitting Shannon, adding shortcuts, running your Mac's own Shortcuts, the clipboard
     "in app",
-    "url", "urls", "back to", "tab", "close", "close tabs", "click", "click each", "press", "part", "mine", "menu", "reveal", "scroll", "browser", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
+    "url", "urls", "back to", "tab", "close", "close tabs", "click", "click each", "press", "uncart", "part", "mine", "menu", "reveal", "scroll", "browser", "map view", "find", "key", "type", "app", "folder", "window", "side by side", "hide", "bring back", "last app", "desktop", "mission control", "quit", "close app",
     "volume", "media", "space", "playing", "video", "brightness", "brightness to", "system", "settings", "screenshot", "file", "newest", "new folder", "note", "timer", "timers", "reminder", "text", "steps", "refuse", "answer", "awake", "quiz", "later", "list", "event", "new file", "recent", "open in", "find note", "two windows", "email page", "quiet", "found again", "price watch", "spotify", "fill",
 }
 YOURS_ALREADY = {"fact", "define", "claude", "ask about", "new chat", "look", "read", "help"}  # Claude does these better by itself
@@ -312,7 +312,7 @@ def do(say, understand, run_command):
     if worked and lessons.ready() and not lessons.ASKED.get("hinted") and not lessons.an_order(lessons.ASKED["said"]) and len(lessons.pieces(lessons.ASKED["said"])) <= lessons.MOST_WORDS:
         lessons.ASKED["hinted"] = True
         more = "\n(If doing this was all they wanted, finish with do: \"learn that\". Then Shannon does it alone, right away, the next time they say it.)"
-    return told(before is not None or action[0] in ("tab", "close", "press", "app", "menu", "steps", "browser")) + more, bool(worked)
+    return told(before is not None or action[0] in ("tab", "close", "press", "uncart", "app", "menu", "steps", "browser", "map view")) + more, bool(worked)
 
 
 def quietly(run_command, kind, value):

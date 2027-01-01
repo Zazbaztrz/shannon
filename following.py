@@ -66,8 +66,11 @@ MORE_ABOUT_THE_TRIP = re.compile(r"(?:(?:and|or|but|ok|okay|make it|what about|h
 SO = r"(?:(?:and|so|ok|okay|cool|great|now|then|yes|yeah|can you|could you|please)[\s,.]+)*"
 SOON = rf"(?: (?:{A_DAY}|now|right now|again|next|from here|please|then))*"
 ABOUT_THERE = re.compile(  # "get me directions there", "how far is it to there", "hotels there this weekend". Not "are there any"
-    rf"{SO}(?:(?:what|how|when|get|give|show|find|pull|look|book|check|take|navigate|is it|will it|any)\b.*|(?:the )?(?:directions?|flights?|hotels?|weather|restaurants?|tee times?|golf courses?|things to do|places to (?:eat|stay)|traffic|time)(?: like| over| near| in| to| around| down| up| out)*) "
+    rf"{SO}(?:(?:what|how|when|get|give|show|find|pull|look|book|check|take|navigate|is it|will it|any)\b.*|(?:(?:the|some|a few|good|best|nice|great|cheap|cool|fun) )*(?:directions?|flights?|hotels?|weather|restaurants?|food|coffee|bars|tee times?|golf courses?|golf|things to do|stuff to do|places to (?:eat|stay|drink|play)|events|concerts|traffic|time)(?: like| over| near| in| to| around| down| up| out)*) "
     rf"(?<!is )(?<!are )(?<!was )(?<!were )(?P<w>(?:over )?there|(?<=in )that city|(?<=to )that city){SOON}", re.I)
+OVER_THERE = re.compile(  # what you'd look for in a place, so "there" has to be the one you were just on about
+    r"\b(?:hotels?|motels?|resorts?|airbnbs?|(?:places?|somewhere|spots?) to (?:stay|eat|go|play|drink)|(?:things?|stuff|what's there|anything) to do|restaurants?|food|coffee|bars?|golf|courses?|tee times?|weather|flights?|apartments?|homes|houses|jobs|internships|concerts?|events?"
+    r"|beach(?:es)?|steak ?houses?|pizza|sushi|breakfast|brunch|lunch|dinner)\b", re.I)
 ABOUT_THEM = re.compile(
     rf"{SO}(?:(?:when|what time|where|who|what day|what channel|how) (?:do|are|did|will|is) (?P<w>they)(?: (?:play|playing|open|close|closing|report|reporting|start|kick off|tip off|on|do|doing|facing|win|lose|beat))+{SOON}"
     rf"|(?:did|do|are|will|have) (?P<w2>they) (?:win|won|lose|lost|play|playing|open|closed?|report|winning|losing|good|up|down){SOON}"
@@ -435,6 +438,10 @@ def what_for(text):
         if new:
             MADE[text] = whole
         return new or None
+    import everyday
+
+    if old[0] == "reminder" and old[1][1] and everyday.ON_THE_CALENDAR_TOO.fullmatch(said):
+        return everyday.on_the_calendar_too(*old[1])
     match = WHAT_FOR.fullmatch(said) if old[0] == "reminder" and old[1][0] == "Reminder" else None
     part = match["x"].strip(" ,") if match else ""
     if not part or sort_of(part) in ("clock", "day", "number", "length", "nth", "range", "sum", "percent", "money"):
@@ -544,6 +551,20 @@ def on(text):
         BEFORE.pop("busy", None)
 
 
+def over_there(text, before=None, old=None):
+    """"Find me a hotel there", after flights to Denver. On its own that would be a hotel near you. before, old: what was said before it and what that did, when it's not the last thing you asked."""
+    said = re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")
+    if before is None and BEFORE and BEFORE.get("action") and time.time() - BEFORE["time"] < RECENT:
+        before, old = BEFORE.get("text"), BEFORE["action"]
+    if not before or not old or old[0] not in ("url", "urls", "app") or BEFORE.get("busy") or not ABOUT_THERE.fullmatch(said) or not OVER_THERE.search(said) or re.search(r"\b(?:around|near|by|close to|over) there\b", said, re.I):
+        return None
+    BEFORE["busy"] = True
+    try:
+        return pointing_back(text, said, before, old)
+    finally:
+        BEFORE.pop("busy", None)
+
+
 def pointing_back(text, said, before, old):
     """"What's the weather there?" after a flight to Denver, "when do they play next?" after the Panthers."""
     there, them, person = ABOUT_THERE.fullmatch(said), ABOUT_THEM.fullmatch(said), ABOUT_A_PERSON.fullmatch(said)
@@ -555,7 +576,7 @@ def pointing_back(text, said, before, old):
     for size in range(4, 0, -1):
         for start in range(1 if size < len(words) else 0, len(words) - size + 1):
             name = " ".join(words[start : start + size]).strip(",")
-            if sort_of(name, start == 0) in ("name", "person") and not any(name in longer for longer in names):
+            if sort_of(name, start == 0) in ("name", "person") and not any(name in longer for longer in names) and not full(r"january|february|march|april|may|june|july|august|september|october|november|december", name):
                 names.append(name)
     if len(names) != 1 or person and not (old[0] in ("text", "call", "email", "email to") or old[0] == "url" and "mail.google" in old[1]):
         return None

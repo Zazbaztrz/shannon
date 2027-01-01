@@ -117,7 +117,7 @@ SAYS = {
     ("read", "selection"): "read this to me|read what I highlighted|read the selection|read that out loud|read it to me",
     ("read", "results"): "read me the results|read the headlines|what can I click on|what's on this page|list the videos|read me the first five results|what are the results",
     ("read", "stop"): "stop reading|shut up|stop talking|be quiet",
-    ("quit shannon", None): "quit Shannon|stop listening|goodbye Shannon|turn off Shannon|good night, Shannon",
+    ("quit shannon", None): "quit Shannon|stop listening|goodbye Shannon|turn off Shannon|turn yourself off",
     ("faster", None): "make Shannon faster|speed up Shannon|speed Shannon up|make Shannon run faster|make Shannon a lot quicker please",
 }
 LOOKS = "look at my screen|look at my screen and tell me what's wrong|what's on my screen|look at this chart|what do you think of this chart|what am I looking at|take a screenshot and send it to Claude|look at this|explain this chart|look at my screen and help me with this problem|analyze this chart and tell me the trend".split("|")
