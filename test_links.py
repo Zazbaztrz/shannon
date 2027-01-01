@@ -187,6 +187,8 @@ def main():
             out = f"77\t1\tfalse\thttps://mail.google.com/x\tInbox\n77\t2\ttrue\t{now['address']}\tA page\n"
         elif browser.PAGE_SOURCE in command:
             out = pages.get(now["address"], "<html></html>")
+        elif browser.GO_IN_TAB in command and command[5] != now["address"]:
+            out = "moved"
         elif browser.GO_IN_TAB in command:
             now["address"] = command[6] or now["address"]
             now["tab"] = command[5]
@@ -201,6 +203,12 @@ def main():
     check(browser.click("", 1, "video") and now["address"] == W + "_LTyJ49uGOM", ("next video", now))
     check(browser.switch_tab("back", [], None) and now["address"] == W + "u2ah9tWTkmk", ("back once", now))
     check(browser.switch_tab("back", [], None) and now["address"] == RESULTS, ("back twice", now))
+    # Google Maps rewrites its own address while the list settles. That's still the same tab
+    settling, place = {"window": "77", "index": "2", "address": "https://www.google.com/maps/search/?api=1&query=coffee", "title": "", "current": True}, "https://www.google.com/maps/place/Cup/"
+    now["address"] = "https://www.google.com/maps/search/coffee/@39.7,-89.6,13z"
+    check(browser.go_to(settling, place) and now["address"] == place, ("a map that changed its own address", now))
+    now["address"] = "https://mail.example.com/inbox"
+    check(not browser.go_to(settling, place) and now["address"] == "https://mail.example.com/inbox", ("but not a tab you've moved on with", now))
     now["address"] = "https://www.tradingview.com/chart/?symbol=NVDA"
     check(not browser.click("", 1, "link") and now["address"].endswith("NVDA"), ("never on a chart", now))
     now["address"] = SHOP

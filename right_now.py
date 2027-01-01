@@ -84,6 +84,8 @@ def weather(text):
     where = (match["p"] or "").strip(" ,.")
     if where and re.search(r"\b(?:sales|revenue|earnings|markets?|stocks?|bonds?|economy|budget|model|kelvin|degrees|oven|room|gpu|cpu)\b", where, re.I):
         return None
+    if full(r"(?:this |next )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|the)? ?(?:morning|afternoon|evening|night)", where):  # "the forecast for Saturday morning"
+        return "app", "Weather"
     if where and full(SPOT, where) and not re.search(r"(?-i:[A-Z])", re.sub(r"^The ", "", where)):  # "will it rain at the beach tomorrow?"
         return "app", "Weather"
     if where:
@@ -601,6 +603,10 @@ def on_the_calendar(text):
         if match["n"].lower() in ("events", "event", "numbers") and not re.search(r"econ|macro|market|impact|folder", match["x"], re.I):
             return None
     when = (shown or match)["w"].lower()
+    day = re.search(r"\b(?P<n>next )?(?P<d>mon|tues|wednes|thurs|fri|satur|sun)day\b", when)
+    if day:  # "what news is coming out Monday?"
+        date = datetime.now() + timedelta(days=(["mon", "tues", "wednes", "thurs", "fri", "satur", "sun"].index(day["d"]) - datetime.now().weekday()) % 7)
+        return "url", CALENDAR + f"?day={date:%b}{date.day}.{date.year}".lower()
     return "url", CALENDAR + ("?day=tomorrow" if "tomorrow" in when else "?week=next" if "next week" in when else "?week=this" if "week" in when else "?day=today")
 
 

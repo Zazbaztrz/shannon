@@ -412,7 +412,7 @@ def typing(text):
         return "dictation", False
     if full(r"(?:start|begin|turn on|enable|switch to|go (?:in)?to|enter|use) (?:dictation|dictating|typing)(?: mode)?|dictation(?: mode)?(?: on)?|(?:type|write)(?: out| down)? (?:everything|whatever|what) i(?:'m| am)? say(?:ing)?|take dictation", text):
         return "dictation", True
-    match = re.match(r"^type(?: (?:in|out|down))?(?: (?:the words?|this))?[\s:,]+(?P<t>\S.*)$|^(?:write|put|insert|enter)[\s:,]+(?P<h>\S.*?)[\s,]+(?:here|right here|at the cursor|in (?:this|the) (?:box|field|text box))[.!?]?$", text, re.I)
+    match = re.match(r"^type(?: (?:in|out|down))?(?: (?:the words?|this(?! (?:is|was|isn't|wasn't|looks?|sounds?|feels|seems|works|will|would|could|should|might|may|can|can't|won't|has|had|does|doesn't|did|didn't|means|needs|one|week|weekend|month|year|morning|afternoon|evening|time|happens?|happened|goes|went|makes|made|says|said|helps)\b)))?[\s:,]+(?P<t>\S.*)$|^(?:write|put|insert|enter)[\s:,]+(?P<h>\S.*?)[\s,]+(?:here|right here|at the cursor|in (?:this|the) (?:box|field|text box))[.!?]?$", text, re.I)
     if not match:
         return None
     words = match["t"] or match["h"]
@@ -1315,9 +1315,22 @@ def tall(text):
     return (inches, "inches") if unit_said == "inches" else (inches * 0.0254, "meters") if unit_said.startswith("m") else (inches * 2.54, "centimeters")
 
 
+SPEEDS = {"mile": 0.44704, "kilometer": 1000 / 3600, "knot": 1852 / 3600, "foot": 0.3048, "meter": 1}
+A_SPEED = r"(?:(?:miles?|kilomet(?:er|re)s?|km|k) (?:per|an?) hour|mph|km ?/? ?h|kph|knots?|(?:feet|foot|ft|met(?:er|re)s?) (?:per|a) second)"
+
+
+def speed(text):
+    """"What's 100 kilometers an hour in miles an hour?"."""
+    match = full(rf"(?:what(?:'s| is)|convert|how (?:fast|much) is|change|turn)?\s*(?P<n>{NUMBER}) ?(?P<a>{A_SPEED}) (?:in|to|into|as|is how many|is how fast in) (?P<b>{A_SPEED})", text)
+    if not match or number(match["n"]) is None:
+        return None
+    a, b = (next(name for name, form in (("mile", r"mile|mph"), ("knot", r"knot"), ("foot", r"f"), ("meter", r"met"), ("kilometer", r"k")) if re.match(form, match[each], re.I)) for each in "ab")
+    return None if a == b else (number(match["n"]) * SPEEDS[a] / SPEEDS[b], {"mile": "miles an hour", "kilometer": "kilometers an hour", "knot": "knots", "foot": "feet a second", "meter": "meters a second"}[b])
+
+
 def convert(text):
-    if tall(text):
-        return tall(text)
+    if tall(text) or speed(text):
+        return tall(text) or speed(text)
     names = r"(?:fluid ounces?|[a-z]+)"
     match = full(rf"(?:what(?:'s| is)|convert|how much is|change|turn)?\s*(?P<n>{NUMBER}|an?) ?(?:degrees )?(?P<a>{names}) (?:in|to|into|as|is how many) (?:degrees )?(?P<b>{names})", text) or full(rf"how many (?P<b>{names}) (?:is|are|are in|is in|are there in|is there in|in|make|make up) (?P<n>{NUMBER}|an?|one) (?P<a>{names})", text)
     bare = full(rf"(?:what(?:'s| is)|convert)?\s*(?P<n>{NUMBER}) degrees (?:in|to|into) (?P<b>celsius|centigrade|fahrenheit)", text)
@@ -1455,6 +1468,11 @@ def from_today(text, today):
     match = full(rf"{THE_DATE} (?:in )?{SPAN}(?P<w> from (?:now|today)| away| ago| before today| back| earlier)?", text) if re.search(r"\b(?:date|day)\b", text, re.I) else None
     if match and (match["w"] or re.search(rf"\bin {re.escape(match['n'])}\b", text, re.I)):
         return a_day(counted_from(today, match["n"], match["u"], bool(re.search(r"ago|before|back|earlier", match["w"] or "", re.I))), today)
+    later = full(rf"{THE_DATE} (?P<n>a|one|two|three|\d) weeks? from (?:this |next )?(?P<d>(?:mon|tues|wednes|thurs|fri|satur|sun)day)|when(?:'s| is) (?P<n2>a|one|two|three|\d) weeks? from (?:this |next )?(?P<d2>(?:mon|tues|wednes|thurs|fri|satur|sun)day)", text)
+    if later:  # "what's the date a week from Tuesday?"
+        first = (["mon", "tues", "wednes", "thurs", "fri", "satur", "sun"].index((later["d"] or later["d2"]).lower()[:-3]) - today.weekday()) % 7 or 7
+        many = (later["n"] or later["n2"]).lower()
+        return a_day(today + timedelta(days=first + 7 * ({"a": 1, "one": 1, "two": 2, "three": 3}.get(many) or int(many))), today)
     match = full(rf"{THE_DATE} (?P<w>tomorrow|yesterday|the day after tomorrow|the day before yesterday)|(?:what(?:'s| is| was)|tell me) (?P<w2>tomorrow|yesterday)'s (?:date|day)", text) if re.search(r"\b(?:date|day)\b", text, re.I) else None
     if match:
         return a_day(today + timedelta(days={"tomorrow": 1, "yesterday": -1, "the day after tomorrow": 2, "the day before yesterday": -2}[(match["w"] or match["w2"]).lower()]), today)

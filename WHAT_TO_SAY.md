@@ -40,7 +40,9 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "how far is Atlanta from Charlotte?", "take me to the closest gas station", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium", "how much is gas around here?", "find the cheapest gas in Aurora", "I need gas"
 - "What time does Costco close?", "is Target open on Sunday?", "what's the number for Domino's?", "call Pizza Hut": she finds the nearest one and tells you. A call only gets as far as your Mac asking you
 - With a place up on Google Maps: "what time do they close?", "what about Saturday?", "are they any good?", "do they have outdoor seating?", "do they take reservations?", "how expensive is it?", "how far is it?", "show me the menu", "go to their website", "call them"
-- With a list of places up: "which one has the best reviews?", "which ones are open?", "what are my options?", "is the first one open?", "take me to the best one", "the cheapest one", "directions to the second one". Then "take me there" is the one she just told you about
+- With a list of places up: "which one has the best reviews?", "which ones are open?", "what are my options?", "is the first one open?", "take me to the best one", "the cheapest one", "directions to the second one". Then "take me there" is the one she just told you about. "Is it open?", "what's the number?" and "show me the menu" are about the one at the top
+- "How much is gas around here?" tells you who has it for the least, and who's open
+- All of it in one breath: "find a coffee shop near me, see if it's open, and get me directions", "find sushi near me and tell me which one has the best reviews", "look up Topgolf and give me their number"
 - "What are the movie times nearby?", "is Wicked still in theaters?", "what's playing at Regal?", "where can I watch The Bear?", "get me the trailer for Top Gun"
 - "Find me the book called Project Hail Mary", "look up the song Tennessee Whiskey", "find the TV show The Bear"
 - "Play Drake on Apple Music", "use Spotify to play some jazz". Pandora, SoundCloud, Tidal, Deezer, Amazon Music and YouTube Music work too. Without a name, a singer or a song she knows plays in Spotify's app if you have it, and anything else is looked up on YouTube
@@ -79,7 +81,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 
 ## The sites you live in
 With the site up, the short way is enough. From anywhere else, say its name: "go to my LinkedIn notifications". Ask it as a question and she tells you the answer once the page is up: "3,204 impressions in the last 7 days."
-- LinkedIn: "check my notifications", "who viewed my profile?", "how's my post doing?", "go to my posts", "see who sent me requests", "show me my saved posts", "find finance internships in Boston"
+- LinkedIn: "check my notifications", "who viewed my profile?", "how's my post doing?", "go to my posts", "see who sent me requests", "show me my saved posts", "find finance internships in Boston" ... then "only remote", "posted this week". After a search there: "only people", "just posts"
 - "Start a post that says we hit 3,000 views" writes it out on LinkedIn or X. Posting it is yours to press
 - GitHub: "go to my repos", "make a new repo", "what's trending?". On a project: "go to the issues", "did the tests pass?", "how many people have looked at it?", "who starred it?"
 - Forex Factory: "what's coming out tomorrow?", "show me next week", "go back to today"
@@ -115,7 +117,7 @@ Shannon opens Forex Factory's calendar, reads it there, and tells you. The times
 - "What alerts do I have?", "move my MNQ alert to 22,100", "cancel the 21,900 alert", "cancel my price alerts", "stop watching it"
 - "How far are we from 28,000?", "how close is it to 40?": how many points or dollars away, and the percent
 - "What's moving today?", "what's moving pre-market?", "any big movers?", "any Fed speakers today?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
-- "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
+- "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "what news is coming out Monday?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
 - "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean
 - Change the ticker on TradingView yourself, and Shannon goes by what's on the chart now. It never presses anything there, so indicators, lines and TradingView's own alerts are yours to add
 

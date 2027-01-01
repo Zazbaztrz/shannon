@@ -243,6 +243,8 @@ def items_in(said, which):
 
     parts = re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+(?:also\s+)?(?:(?:a|an|some|the)\s+)?" if re.search(r"grocer|shopping|packing|costco|target|walmart|publix|teeter|depot|lowe", which, re.I) else rf"\s*;\s*|\s*,\s*(?:and\s+|then\s+)*(?={TO_DO})|\s+and\s+(?:also\s+|then\s+)*(?={TO_DO})", TOGETHER.sub(hold, said))
     found = []
+    if re.search(r"grocer|shopping|costco|target|walmart|publix|teeter", which, re.I):  # "eggs milk and chicken": said without a comma
+        parts = [one.strip() for part in parts for one in re.sub(r"\b(eggs|bananas|apples|oranges|grapes|strawberries|blueberries|lemons|limes|avocados|tomatoes|potatoes|onions|carrots|cucumbers|mushrooms|noodles|cookies|crackers|chips|pretzels|almonds|tortillas|buns|bagels|snacks|napkins|paper towels|toilet paper|trash bags|batteries|sponges|vegetables|veggies|milk(?= (?:eggs|bread|butter|cheese|chicken|bacon|bananas|juice|coffee|cereal)\b)|bread(?= (?:milk|eggs|butter|cheese|chicken|bacon)\b)|butter(?= (?:milk|eggs|bread|cheese)\b)|(?<!cream )cheese(?= (?:milk|eggs|bread|butter|chicken|bacon)\b)|chicken(?= (?:milk|eggs|bread|butter|cheese|rice|bacon|pasta|broccoli|potatoes)\b)|rice(?= (?:milk eggs|eggs|bread|beans|chicken)\b)) (?=(?:" + FOOD.pattern[5:-3] + r")\b)", lambda one: one[1] + "\x01", part, flags=re.I).split("\x01")]
     for part in parts:
         for mark, words in kept.items():
             part = part.replace(mark, words)
@@ -417,7 +419,7 @@ def events(text, now=None):
         return "url", EVENT
     match = full(r"(?:(?:can you |could you |please )*(?:add|put|schedule|set up|create|make|book)) (?P<t>\S.*?) (?:to|on|onto|in|into) (?:my |the )?(?:google )?calendar(?P<r>(?:[\s,]+\S.*)?)", text) or full(
         r"(?:(?:can you |could you |please )*(?:add|put|schedule|create|make)) (?:a |an )?(?:new )?(?:calendar )?(?:event|appointment)(?: (?:for|called|named|to))?(?P<r>) (?P<t>\S.*)", text) or not controls.CLAUDE_APP.search(controls.FRONT["app"]) and full(
-        rf"(?:(?:can you |could you |please )*(?:add|put|schedule|set up|create|book|plan|arrange))(?P<r>) (?P<t>(?:a |an |the |my )?(?:(?:quick|short|team|weekly|zoom|phone|video|lunch|coffee|client|review|check[\s-]?in|follow[\s-]?up|{controls.LENGTH}(?:[\s-]long)?) )*(?:{MEETS})\b.*)", text)  # "schedule a call with Keith tomorrow at 3"
+        rf"(?:(?:can you |could you |please )*(?:add|put|schedule|set up|create|book|plan|arrange))(?P<r>) (?P<t>(?:a |an |the |my )?(?:(?:quick|short|team|weekly|zoom|phone|video|lunch|coffee|client|review|check[\s-]?in|follow[\s-]?up|{controls.LENGTH}(?:[\s-]long)?|[a-z][\w']+(?= (?:[a-z][\w']+ )?appointment\b)) )*(?:{MEETS})\b.*)", text)  # "schedule a call with Keith tomorrow at 3"
     booking = match and re.match(r"(?:can you |could you |please )*(?:book|plan|arrange)\b", text, re.I)
     if booking and match["t"] and not re.search(r"\bcalendar\b", text, re.I) and not re.match(rf"(?:a |an |the |my )?(?:(?:quick|short|zoom|phone|video|client|review|{controls.LENGTH}(?:[\s-]long)?) )*(?:meetings?|calls?|interview|appointment|session|sync|check[\s-]?in|catch[\s-]?up|study \w+|one on one|1 on 1)\b", match["t"], re.I) and not (re.search(r"\bwith (?:my |[A-Z])", text) and not re.search(r"\bat (?:the )?[A-Z]", text)):
         return None  # "book dinner at Husk" and "book a tee time" are for the restaurant and the course

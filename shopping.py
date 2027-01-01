@@ -989,7 +989,7 @@ def _shop(text, symbols, on_chart):
 
     service = re.match(r"^(?:how much (?:is|does|are|for)|what does|what's|price of|cost of) (?:a |an )?(?P<w>[\w'+.& ]{2,30}?)(?: (?:cost|costs|run|a month|per month|monthly|a year|per year|subscription|membership|premium|plus|pro|go for))*$", text, re.I)
     if service and found and len(found) == 1 and found[0].kind == "store" and squeeze(service["w"]) == squeeze(text[found[0].start:found[0].end]) and re.match(r"(?:how much|price|cost)", text, re.I):
-        return google(re.sub(r"^how much (?:is|does|are|for) ", "how much is ", text, flags=re.I))
+        return google(re.sub(r"^how much (?:is|does|are|for) ", "how much is ", re.sub(r"(?<=\w) (?:costs?|runs?|go for)$", "", text, flags=re.I), flags=re.I))
     # the address or phone number of a place nobody has heard of: "what's the address for Gibsons Steakhouse"
     contact = CONTACT.match(text)
     if contact and not found and re.match(r"(?-i:[A-Z])", contact["x"]) and len(contact["x"].split()) <= 6 and not re.search(r"\b(?:function|variable|email|ip|memory|web|server|array|object|pointer|page|site)\b", text, re.I):

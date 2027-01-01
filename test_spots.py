@@ -180,7 +180,7 @@ for said, wanted in {"What time does Publix close?": about("closes", "", 1), "Is
         did = ask(said, page, "")
         check(f"nothing's up > {said}", did and did[0] == "steps" and len(did[1]) == 2 and "/maps/search" in did[1][0][1] and did[1][1] == wanted, did)
 
-check("the first one isn't the cheapest", ask("Where's the cheapest gas near me?", CHART)[0] == "url", ask("Where's the cheapest gas near me?", CHART))
+check("the first one isn't the cheapest", ask("Where's the cheapest gas near me?", CHART)[1][-1] == ("spot", ("best", "cheapest", 0)), ask("Where's the cheapest gas near me?", CHART))
 
 # ---------------------------------------------------------------- not about the place
 
@@ -280,5 +280,20 @@ check("all are open", spots.say_open([ROWS[1], ROWS[3]]) == "They're both open: 
 said = spots.say_names(ROWS)
 check("the whole list", said.splitlines()[1] == "2. Second Cup, 4.8 stars, $10 to $20, open" and said.splitlines()[-1].startswith("Say \u201cthe second one\u201d"), said)
 check("no stars to go by", spots.say_which([spots.a_row("Sixth Cup"), spots.a_row("Seventh Cup")], "rated") == "I can't see how these are rated.", spots.say_which([spots.a_row("Sixth Cup"), spots.a_row("Seventh Cup")], "rated"))
+
+# what gas costs, however the page splits it up
+PUMPS = [spots.a_row(title) for title in (
+    "Sample Pumps \u00b7 3.9 stars 144 Reviews \u00b7 Gas station \u00b7 Wheelchair accessible entrance \u00b7 Closed \u00b7 Opens 6 AM Sat \u00b7 (217) 555-0101 \u00b7 $2.55/Regular *",
+    "Corner Fuel \u00b7 3.8 stars 74 Reviews \u00b7 Gas station \u00b7 Open \u00b7 Closes 10 PM \u00b7 (217) 555-0102 \u00b7 $3.00 \u00b7 /Regular",
+    "Hill Gas \u00b7 3.7 stars 87 Reviews \u00b7 Gas station \u00b7 5595 E Example Ave \u00b7 Open 24 hours \u00b7 $2.86 \u00b7 /Regular \u00b7 *",
+    "Lake Fuel \u00b7 3.3 stars 190 Reviews \u00b7 Gas station \u00b7 Open \u00b7 Closes 11 PM")]
+check("the phone number isn't part of the hours", spots.a_row("Sample Pumps \u00b7 Closed \u00b7 Opens 6 AM Sat (217) 555-0101")["when"] == "Opens 6 AM Sat" and spots.a_row("Sample Pumps \u00b7 Closed \u00b7 Opens 6 AM Sat +1 217-555-0101")["when"] == "Opens 6 AM Sat", spots.a_row("Sample Pumps \u00b7 Closed \u00b7 Opens 6 AM Sat (217) 555-0101"))
+check("gas by the gallon", [row["price"] for row in PUMPS] == ["$2.55 a gallon", "$3.00 a gallon", "$2.86 a gallon", ""] and [row["low"] for row in PUMPS] == [2.55, 3.0, 2.86, 0], PUMPS)
+check("the cheapest gas, and the cheapest that's open", spots.say_which(PUMPS, "cheapest") == "Sample Pumps is the cheapest, at $2.55 a gallon, but it's closed right now. Hill Gas is open, at $2.86.", spots.say_which(PUMPS, "cheapest"))
+check("the cheapest gas when it's open", spots.say_which(PUMPS[1:], "cheapest") == "Hill Gas is the cheapest, at $2.86 a gallon.", spots.say_which(PUMPS[1:], "cheapest"))
+check("the most expensive gas", spots.say_which(PUMPS, "priciest") == "Corner Fuel is the most expensive, at $3.00 a gallon.", spots.say_which(PUMPS, "priciest"))
+check("what one of them charges", spots.from_the_row("price", "", "Hill Gas", PUMPS[2]) == "Hill Gas is $2.86 a gallon.", spots.from_the_row("price", "", "Hill Gas", PUMPS[2]))
+check("gas on the whole list", "3. Hill Gas, 3.7 stars, $2.86 a gallon" in spots.say_names(PUMPS), spots.say_names(PUMPS))
+check("the cheapest dinner doesn't change", spots.say_which(ROWS, "cheapest") == "Open Door Caf\u00e9 is the cheapest, at $1 to $10.", spots.say_which(ROWS, "cheapest"))
 print(f"{checked} checks on places and lists of places, {wrong} wrong")
 sys.exit(bool(wrong))

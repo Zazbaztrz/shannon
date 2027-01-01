@@ -1690,6 +1690,8 @@ def spoken_marks(words):
     words = re.sub(r"(?<=\w)[\s,]*\bquestion mark\b[.?,]*", "?", words, flags=re.I)
     words = re.sub(r"(?<=\w)[\s,]*\bexclamation (?:point|mark)\b[.!,]*", "!", words, flags=re.I)
     words = re.sub(r"(?<=\w)[\s,]*\bcomma\b,? +(?=\w)", ", ", words, flags=re.I)
+    words = re.sub(r"(?<=\w)[\s,]+period(?=[\s,.]+new (?:line|paragraph)\b)", ".", words, flags=re.I)
+    words = re.sub(r"(?P<m>[.?!]?)[\s,.]*\bnew (?P<k>line|paragraph)\b[\s,.]*(?=\S)", lambda found: found["m"] + ("\n" if found["k"].lower() == "line" else "\n\n"), words, flags=re.I)
     end = re.search(r"(?P<w>[\w'-]+)[\s,]+period[.]?$", words, re.I)
     return words[: end.start()] + end["w"] + "." if end and not re.fullmatch(r"a|an|the|this|that|each|every|per|first|second|third|fourth|last|next|same|one|trial|grace|time|outcome|holding|waiting|class|free|pay|billing|lock-?up|vesting|quiet|blackout|long|short|whole|entire|my|your|his|her|lunch|notice|cooling|probation|test|review", end["w"], re.I) else words
 
@@ -2595,7 +2597,7 @@ def two_questions(raw, by_name):
     """"Who made this and how many views does it have": both, about what's up. None unless she can answer each of them off the page."""
     both = TWO_QUESTIONS.fullmatch(raw.strip())
     answers = [facts.on(both[each], by_name) or spots.on(both[each], by_name) for each in "ab"] if both else [None]
-    return ("steps", answers) if all(answer and answer[0] in ("fact", "spot") for answer in answers) else None
+    return ("steps", [answers[0], *spots.after_that(answers[:1], answers[1:], both["b"])]) if all(answer and answer[0] in ("fact", "spot") for answer in answers) else None
 
 
 def only_one_half(said, action):
@@ -2737,6 +2739,54 @@ CHECK_THERE = re.compile(rf"^(?:(?:then|also)[\s,]+)*(?:check|try|look (?:on|at|
 NTH_OF_THEM = {word: at for at, words_for in enumerate((("first", "1st"), ("second", "2nd"), ("third", "3rd"), ("fourth", "4th"), ("fifth", "5th"), ("sixth",))) for word in words_for}
 
 
+TELL_ME = re.compile(r"(?:(?:and|then|also|like)[\s,]+)*(?:(?:can|could) you )?(?P<x>(?:tell me|let me know|see|find out|check|give me|get me|figure out)\b.+)", re.I)
+
+
+def its_answer(left, right, chain):
+    """"...and tell me which one has the best reviews": the steps that read it off the page the part before brings up. None when that isn't where the answer is."""
+    page = pages_of(chain[-1])[-1:]
+    asks = TELL_ME.fullmatch(right) if CAN_CONTROL and page and not page[0].startswith(CHART_PAGE) else None
+    if asks and re.search(r"google\.com/search\?q=[^&]*\b(?:weather|forecast)\b", page[0]) and re.search(r"\b(?:rain\w*|snow\w*|cold|hot|warm|windy|sunny|humid|umbrella|jacket|temperature|degrees)\b", right, re.I):
+        return chain  # it's on there
+    for said in dict.fromkeys((spots.straight(asks["x"]), asks["x"])) if asks else ():
+        found = once_its_up(said, page[0], (left, chain[-1]))
+        if found and found[0] == "url" and same_search_but(page[0], found[1]):
+            return [*chain[:-1], found]
+        more = list(found[1]) if found and found[0] == "steps" else [found] if found else []
+        if any(step[0] in ("spot", "fact") for step in more) and all(step[0] in ("spot", "fact", "click") for step in more):
+            return chain + more
+    return None
+
+
+ASKS_ABOUT_IT = r"(?:tell me|let me know|see|find out|check|give me|get me|figure out|if|whether|is|are|does|do|how|what|what's|when|which|who|show me|call (?:it|them)|take me|directions)\b"
+A_PLACE_THEN = re.compile(rf"(?:\s*,)?\s+(?:(?:and|then|also|like)\s+)+(?={ASKS_ABOUT_IT})|\s*,\s*(?={ASKS_ABOUT_IT})", re.I)
+
+
+def about_the_place(text):
+    """"Find a coffee shop near me, see if it's open, and get me directions": the place, and then everything you asked about it. None when any of it is about something else."""
+    parts = A_PLACE_THEN.split(text.strip(" .?!,"))
+    if not 2 <= len(parts) <= 5 or not 3 <= len(parts[0].split()) <= 14 or len(text.split()) > 34:
+        return None
+    first = once_its_up(parts[0])
+    if first and first[0] == "url" and "/maps/" not in str(first[1]) and re.match(rf"(?:{OPENING}|look up|find)\s", parts[0], re.I):  # "pull up Costco and tell me if it's open"
+        name = re.sub(rf"^(?:{OPENING}|look up|find)\s+", "", parts[0], flags=re.I)
+        first = once_its_up(f"find the closest {name}") if shopping.name_of(name) else None
+    if not first and re.match(r"(?:look up|find|pull up|google|search(?: for)?) (?:the )?(?-i:[A-Z])[\w'&]*(?: [\w'&]+){0,3}$", parts[0], re.I) and all(re.search(r"\b(?:number|address|open|opens?|close[sd]?|hours|call|directions|menu)\b", part, re.I) for part in parts[1:]):  # "look up Topgolf and give me their number"
+        first = once_its_up(f"find the closest {re.sub(r'^(?:look up|find|pull up|google|search(?: for)?) (?:the )?', '', parts[0], flags=re.I)}")
+    done = list(first[1]) if first and first[0] == "steps" else [first] if first else []
+    page = next((page for step in reversed(done) for page in pages_of(step)), "")
+    if "/maps/search" not in page or not all(step[0] in ("url", "spot") for step in done):
+        return None
+    for part in parts[1:]:
+        said = spots.straight(part if TELL_ME.fullmatch(part) else f"tell me {part}")
+        found = once_its_up(said, page, (parts[0], done[0])) or once_its_up(part, page, (parts[0], done[0]))
+        more = list(found[1]) if found and found[0] == "steps" else [found] if found else []
+        if not more or not all(step[0] == "spot" or step[0] == "click" and str(step[1][-1]).startswith("directions") for step in more):
+            return None
+        done += spots.after_that(done, more, part)
+    return "steps", done
+
+
 def one_of_those(text, pages):
     """"Go to the first one", after opening several pages."""
     match = ONE_OF_THOSE.fullmatch(text.strip(" ,.?!")) if len(pages) > 1 else None
@@ -2790,7 +2840,8 @@ def once_its_up(text, page=None, after=None, whole_ones=False, app=""):
     SURE_ONLY.append(text)
     REWORDED.clear()
     try:
-        action = put_plainly(text, wording.first) if whole_ones else parse_it(text)
+        places = bool(page) and "/maps/search" in page
+        action = put_plainly(text, wording.first) if whole_ones else places and wording.ONE_OF_ITS.fullmatch(text) and wording.about_the_top_one(text) or parse_it(text) or places and wording.about_the_top_one(text) or None
         action = action if not whole_ones or action and action[0] == "two windows" else None
     finally:
         SURE_ONLY.pop()
@@ -2935,6 +2986,12 @@ def steps(text):
                     return chain + [question_for_claude(asking["q"], chain[-1])]
                 if ABOUT_THE_CHART.match(right) and chain[-1][0] == "url" and str(chain[-1][1]).startswith(CHART_PAGE + "?"):
                     return chain + [question_for_claude(right, chain[-1])]  # "pull up a chart of Nvidia and tell me what you think"
+                on_yahoo = re.fullmatch(r"https://finance\.yahoo\.com/quote/([^/?]+)/?", str(chain[-1][1])) if chain[-1][0] == "url" else None
+                if on_yahoo and re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:show me|pull up|open|see|go to|look at|let me see)(?: up)? (?:the|its) chart", right, re.I):
+                    return [*chain[:-1], ("url", f"https://finance.yahoo.com/chart/{on_yahoo[1]}")]  # the chart on there
+                answered = its_answer(left, right, chain)
+                if answered:
+                    return answered
                 google_file = re.search(r"docs\.google\.com/(document|spreadsheets|presentation)", str(chain[-1][1])) if chain[-1][0] == "url" else None
                 if google_file and re.fullmatch(r"(?:start|open|create|make|do|begin)(?: up)?(?: me)? (?:a |an )?(?:brand )?new (?:one|file|doc|document|spread ?sheet|sheet|presentation|deck|slide deck|google \w+)", right, re.I):  # "go to Google Docs and start a new document"
                     return chain[:-1] + [("url", {"document": "https://docs.new", "spreadsheets": "https://sheets.new", "presentation": "https://slides.new"}[google_file[1]])]
@@ -2945,6 +3002,8 @@ def steps(text):
                 back = one_of_those(right, pages_up) or (BACK_HERE.fullmatch(right) and pages_up and controls.FRONT["page"].startswith("http") and ("back to", controls.FRONT["page"]))
                 if back:
                     return chain + [back]
+                if chain[-1][0] == "scroll" and re.fullmatch(r"(?:(?:and|then)\s+)*(?:(?:go|come|scroll|all the way)\s+)*back up(?: (?:again|to the (?:top|start|beginning)))?", right, re.I):
+                    return chain + [("scroll", ("up", "end"))]  # not a page back
                 if chain[-1][0] in ("click", "press", "part") and re.fullmatch(r"(?:(?:and|then)\s+)*(?:go|come) back(?: (?:again|a page|to the (?:list|results|search)))?", right, re.I):
                     return chain + [("browser", "back")]
                 if chain[-1][0] == "click" and len(chain[-1][1]) == 3 and "/maps/" in str(pages_up[-1:] or controls.FRONT["page"]) and GET_THERE.fullmatch(right):
@@ -3049,7 +3108,7 @@ def steps(text):
                 if second and any(right.endswith(part) and only_half(second, part) for part in unknown):
                     reset(state)  # "search for internships and filter by past week", taken for one long search
                     continue
-                if second == ("read", "selection") and chain[-1][0] in ("newest", "file", "recent", "folder", "app"):
+                if second == ("read", "selection") and chain[-1][0] in ("newest", "file", "recent", "folder", "app", "find note"):
                     return None  # "open the newest PDF and read it to me": she can't read those, and Claude can
                 if second == ("read", "selection") and next((step[0] for step in reversed(chain) if step[0] != "scroll"), "") in ("click", "url", "tab", "part", "nth tab"):
                     second = "read", "page"  # "open the first one and read it to me"
@@ -3475,7 +3534,7 @@ def exactly(text):
     event = reminder and reminder[0] == "reminder" and reminder[1][1] and everyday.on_the_calendar_too(*reminder[1])
     if event:
         return ("steps", [reminder, event]), False
-    found = CAN_CONTROL and (corrected(text) or everyday.later(text) or each_on_its_own(text) or on_each_frame(text) or chart_and_more(text) or several(text) or with_the_picture(steps(text)))
+    found = CAN_CONTROL and (corrected(text) or everyday.later(text) or each_on_its_own(text) or on_each_frame(text) or chart_and_more(text) or not (not REWORDED and wording.first(text)) and several(text) or with_the_picture(steps(text)))
     left_out = [] if found else list(LEFT_OUT)
     found = found or one(text) or None
     order_there = CAN_CONTROL and AND_ORDER_THERE.fullmatch(own_words(text))
@@ -3684,6 +3743,8 @@ FILLER = [(re.compile(said, re.I), instead) for said, instead in (  # what's sai
     (r"^(?:let's get (?:to work|started|going|into it|to it)|time (?:to (?:work|get to work|lock in)|for work)|here we go|let's (?:go|do (?:this|it))|back to work)[,.!]+\s*(?=\w+ \w)", ""),
     (rf"^(?:(?:now |no |nah )?(?:let's |can you |i want to )?(?:search(?: for)?|look(?: up| for)?|find|google|try|do)(?: me)? something (?:else|different)|try again|(?:(?:actually|oh|no|nah|ok|okay|wait|hm+|um+|well)[\s,]+)*(?:never ?mind(?: that)?|forget (?:it|that|about (?:it|that)))|scratch that)[\s,.:;]+(?={A_START}\b)", ""),
     (r"[\s,]+(?:real|right|really) quick(?=[\s.?!]*$|,? (?:and|then)\b)", ""),
+    (rf"\b(in|at|for|about|by|around|every|after|under|over|up|down) like (?=(?:an?|half|\d+|{'|'.join(controls.HOURS)}|fifteen|twenty|thirty|forty|fifty|sixty|ninety|a couple|a few)\b)", r"\1 "),  # "in like an hour"
+    (r"\bin (?:about|around|roughly|maybe) (?=(?:an?|half an?|\d+|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|forty[- ]five) (?:hours?|minutes?|mins?|half|seconds?)\b)", "in "), (r"\bdo (i|we|you) got\b", r"do \1 have"), (r"\bnew (chat|conversation) with (?:you|claude)\b", r"new \1"),
 )]
 
 
@@ -3790,8 +3851,11 @@ def parse_it(text):
     if among:
         remember(among)
         return among
+    on_this_page = CAN_CONTROL and not REWORDED and (not controls.CLAUDE_APP.search(controls.FRONT["app"]) or BY_NAME.match(text)) and wording.on_this_page(onward.plain(own_words(raw)))
+    if on_this_page:
+        return on_this_page
     known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or videos.on(raw, bool(BY_NAME.match(text))) or inside.asked(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))) or CAN_SWITCH and tabs.asked(raw))
-    known = known or CAN_CONTROL and two_questions(raw, bool(BY_NAME.match(text)))
+    known = known or CAN_CONTROL and (not REWORDED and not SURE_ONLY and about_the_place(own_words(raw)) or two_questions(raw, bool(BY_NAME.match(text))))
     if known:
         return known if known != tips.FOR_CLAUDE_TOO else None
     if CAN_CONTROL and (BACK_THEN.search(text) or THE_SAME_THING.search(text) and not JOIN.search(text[:THE_SAME_THING.search(text).start()]) and not OPENED and not search_words(("url", here))) and not (on_charts() and re.match(r"\W*(?:show me|let me see|see|where|what|look at|pull up|do|try|now|switch|check)\b", text, re.I) and wording.first(text)):  # a chart can't be sent back to a day, and the same as what?

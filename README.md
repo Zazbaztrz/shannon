@@ -54,7 +54,7 @@ If your Mac offers to install its developer tools, say yes, wait until they're i
 (3.9 or newer, but not 3.14 on a Mac with an Intel chip).
 
 The first run installs a few libraries and downloads the speech model (about 500 MB). After that it works offline, apart from Claude and the web.
-Next time, double-click `Start Shannon.command` in the `shannon` folder in your home folder.
+Next time, double-click `Start Shannon.command` in the `shannon` folder in your home folder. Or say "Shannon, start when I log in", and it's there whenever your Mac is.
 
 The first time it starts, Shannon tries the speech model on your Mac's graphics chip and moves there if that's quicker. While you're at your Mac it runs a bit of silence through the model every few minutes, so the first thing you say after a break isn't slow. While you're away it does nothing.
 
@@ -143,6 +143,8 @@ Measured with computer voices in American, British and other accents, some with 
 | 400 requests it hadn't been tried on, most with two to four things in one sentence, typed | right for 48%. 38% went to Claude whole, and 13% did something wrong or left a part out. It has since been taught those |
 | 500 more, worded the way people really talk ("bro pull up Nvidia and like put it on the hourly"), half of them said one after another, typed | right for 73%. 21% went to Claude, and 7% did something wrong. It has since been taught those |
 | 200 of those 500, said out loud by voices it hadn't heard | the same as when they're typed for 164 (82%). After it was taught the words it missed, 181 (90%) in other new voices |
+| 300 more after that, about places, apps and sites, worded the same way, typed | right for 87%. 8% went to Claude, and 5% did something wrong. It has since been taught those |
+| 156 of those 300, said out loud by voices it hadn't heard | the same as when they're typed for 137 (88%) |
 | 2,000 requests written for other assistants, typed: songs, weather, movies, restaurants, things by their name | about 70% right, 9% wrong, and the rest went to Claude |
 | 553 messages people sent to chatbots | acted on 1 by mistake |
 

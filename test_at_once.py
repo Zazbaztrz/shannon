@@ -921,7 +921,7 @@ check("word for word: [gmail] reply saying I'll let you know", say("Reply saying
 # the last few
 for text, wanted in {
     "What's moving today": ("url", "https://finance.yahoo.com/markets/stocks/gainers/"), "Any Fed speakers today": ("url", "https://www.forexfactory.com/calendar?day=today"), "Is there any Fed news today": ("url", "https://www.forexfactory.com/calendar?day=today"), "Look up the answer to this": None, "What's the answer to this": None,
-    "Look up Taylor Swift tickets in Charlotte": ("url", f"{GOOGLE}Taylor+Swift+tickets+in+Charlotte"), "Look up Taylor Swift tickets": ("url", f"{GOOGLE}Taylor+Swift+tickets"), "How much is gas around here": ("url", f"{AROUND}gas+prices+near+me"), "How much is gas": ("url", f"{AROUND}gas+prices+near+me"), "How much is gas in Denver": ("url", f"{AROUND}gas+prices+in+Denver"), "How much does gas cost in Atlanta": ("url", f"{AROUND}gas+prices+in+Atlanta"), "How much is a gas grill": ("url", f"{GOOGLE}gas+grill&udm=28"), "Cheap gas": ("url", f"{AROUND}cheap+gas+near+me"), "Find me cheap gas": ("url", f"{AROUND}cheap+gas+near+me"), "Find the cheapest gas in Aurora": ("url", f"{AROUND}cheap+gas+in+Aurora"), "What are gas prices like in Denver": ("url", f"{AROUND}gas+prices+in+Denver"), "How are gas prices": ("url", f"{AROUND}gas+prices+near+me"), "Gas prices in Denver": ("url", f"{AROUND}gas+prices+in+Denver"), "I need gas": ("url", f"{AROUND}gas+stations+near+me"), "I need to get gas": ("url", f"{AROUND}gas+stations+near+me"), "What is gasoline": None, "Track my package": ("url", "https://www.amazon.com/gp/css/order-history"),
+    "Look up Taylor Swift tickets in Charlotte": ("url", f"{GOOGLE}Taylor+Swift+tickets+in+Charlotte"), "Look up Taylor Swift tickets": ("url", f"{GOOGLE}Taylor+Swift+tickets"), "How much is gas around here": each(("url", f"{AROUND}gas+prices+near+me"), ("spot", ("best", "cheapest", 0))), "How much is gas in Denver": each(("url", f"{AROUND}gas+prices+in+Denver"), ("spot", ("best", "cheapest", 0))), "How much does gas cost in Atlanta": each(("url", f"{AROUND}gas+prices+in+Atlanta"), ("spot", ("best", "cheapest", 0))), "How much is a gas grill": ("url", f"{GOOGLE}gas+grill&udm=28"), "Cheap gas": each(("url", f"{AROUND}cheap+gas+near+me"), ("spot", ("best", "cheapest", 0))), "Find me cheap gas": each(("url", f"{AROUND}cheap+gas+near+me"), ("spot", ("best", "cheapest", 0))), "Find the cheapest gas in Aurora": each(("url", f"{AROUND}cheap+gas+in+Aurora"), ("spot", ("best", "cheapest", 0))), "What are gas prices like in Denver": each(("url", f"{AROUND}gas+prices+in+Denver"), ("spot", ("best", "cheapest", 0))), "How are gas prices": each(("url", f"{AROUND}gas+prices+near+me"), ("spot", ("best", "cheapest", 0))), "Gas prices in Denver": each(("url", f"{AROUND}gas+prices+in+Denver"), ("spot", ("best", "cheapest", 0))), "I need gas": ("url", f"{AROUND}gas+stations+near+me"), "I need to get gas": ("url", f"{AROUND}gas+stations+near+me"), "What is gasoline": None, "Track my package": ("url", "https://www.amazon.com/gp/css/order-history"),
     "Never mind": ("answer", ("say", "Okay.")), "Never mind then": ("answer", ("say", "Okay.")), "Forget it": ("answer", ("say", "Okay.")), "Actually never mind, open Gmail instead": ("url", MAIL), "Never mind, pull up Nvidia": ("url", f"{CHART}NVDA"), "Hmm, actually forget it, pull up Nvidia": ("url", f"{CHART}NVDA"), "Forget that, go to Gmail": ("url", MAIL), "Show me my screen time": ("settings", "com.apple.Screen-Time-Settings.extension"),
     "What's 21950 minus 21900 times 2": ("answer", ("say", "100, in the order you said it. Multiplying first, it's -21,850.")), "What's 5 plus 3 times 2": ("answer", ("say", "11")),
 }.items():
@@ -932,6 +932,116 @@ for text in ("Skip this song and like the next one",):
     at("page")
     got = say(text)
     check(f"but that's another thing to do: {text}", got is None or got[0] == "steps", True)
+
+# "...and tell me which one's the best": a question about what the first part brings up
+COFFEE, PIZZA = ("url", f"{AROUND}coffee+shops+near+me"), ("url", f"{AROUND}pizza+place+near+me")
+for text, wanted in {
+    "Find coffee shops near me and tell me which one has the best reviews": each(COFFEE, ("spot", ("best", "rated", 0))), "Find coffee shops near me and see which one has the best reviews": each(COFFEE, ("spot", ("best", "rated", 0))), "Find coffee shops near me and let me know which ones are open": each(COFFEE, ("spot", ("ones open", "", 0))),
+    "Find coffee shops near me and tell me the best one": each(COFFEE, ("spot", ("best", "rated", 0))), "Find gas stations near me and tell me which one is the cheapest": each(("url", f"{AROUND}gas+stations+near+me"), ("spot", ("best", "cheapest", 0))),
+    "Find a pizza place near me and tell me what time it closes": each(PIZZA, ("spot", ("closes", "", 1))), "Find a pizza place near me and see if it's open": each(PIZZA, ("spot", ("open", "", 1))), "Find a pizza place near me and tell me if they're open": each(PIZZA, ("spot", ("ones open", "", 0))), "Find a pizza place near me and give me the number": each(PIZZA, ("spot", ("number", "", 1))),
+    "Yo find a pizza place near me and like tell me if it's any good": each(PIZZA, ("spot", ("stars", "", 1))),
+    "Search Amazon for golf balls and tell me how much the first one is": each(("url", f"{AMAZON}golf+balls"), ("click", ("", 1, "")), ("fact", ("price", 0, "how much is the first one"))), "Search Amazon for putters and tell me which one has the best reviews": ("url", f"{AMAZON}putters&s=review-rank"), "Search Amazon for putters and tell me the cheapest one": ("url", f"{AMAZON}putters&s=price-asc-rank"),
+    "Find a coffee shop near me, see if it's open, and get me directions": each(("url", f"{AROUND}coffee+shop+near+me"), ("spot", ("open", "", 1)), ("click", ("", 1, "", 0, "directions"))), "Find a golf course near me and tell me how far it is": each(("url", f"{AROUND}golf+course+near+me"), ("click", ("", 1, "", 0, "directions"))),
+    "Find me a sushi place near me and tell me if they take reservations": each(("url", f"{AROUND}sushi+place+near+me"), ("spot", ("has", "reservations", 1))), "Find an urgent care near me and tell me if it's open and how far it is": each(("url", f"{AROUND}urgent+care+near+me"), ("spot", ("open", "", 1)), ("click", ("", 1, "", 0, "directions"))),
+    "Find coffee shops near me and tell me their names": each(COFFEE, ("spot", ("names", "", 0))), "Find a car wash near me and check the reviews": each(("url", f"{AROUND}car+wash+near+me"), ("spot", ("stars", "", 1))), "What's the closest coffee shop and is it open": each(("url", f"{AROUND}coffee+shop+near+me"), ("spot", ("open", "", 1))),
+    "Is there a Costco near me and is it open": each(("url", f"{AROUND}costco+near+me"), ("spot", ("open", "", 1))), "Where's the closest coffee shop and how do I get there": each(("url", f"{AROUND}coffee+shop+near+me"), ("click", ("", 1, "", 0, "directions"))), "Pull up Costco and tell me if it's open": each(("url", f"{AROUND}costco+near+me"), ("spot", ("open", "", 1))),
+    "How much is gas right now and how do I get to the cheapest one": each(("url", f"{AROUND}gas+prices+near+me"), ("spot", ("best", "cheapest", 0)), ("click", ("best cheapest", 0, "", 0, "directions"))), "How much is gas at Costco": each(("url", f"{AROUND}Costco+gas+prices+near+me"), ("spot", ("best", "cheapest", 0))),
+    "Look up the weather in Denver and tell me if it's going to rain": ("url", f"{GOOGLE}the+weather+in+Denver"),
+    "Find coffee shops near me and tell me which one is the best and if it's open": each(COFFEE, ("spot", ("best", "rated", 0)), ("spot", ("open", "", "<that one>"))), "Find coffee shops near me, tell me which one has the best reviews and how do I get there": each(COFFEE, ("spot", ("best", "rated", 0)), ("click", ("best rated", 0, "", 0, "directions"))),
+    "Open my notes, find the one about golf and read it to me": None,
+    "Find coffee shops near me and tell me about their history": None, "Go to CNBC and tell me the top story": None, "Look up golf tips and tell me what you think": None, "Find a pizza place near me and tell me a joke": None,
+    "How much is gas": each(("url", f"{AROUND}gas+prices+near+me"), ("spot", ("best", "cheapest", 0))), "Who has the cheapest gas": each(("url", f"{AROUND}cheap+gas+near+me"), ("spot", ("best", "cheapest", 0))), "Where's the cheapest gas around here": each(("url", f"{AROUND}cheap+gas+near+me"), ("spot", ("best", "cheapest", 0))),
+}.items():
+    at("page")
+    check(text, say(text), wanted)
+for text, wanted in {
+    "Is it open": ("spot", ("open", "", 1)), "Is it open right now": ("spot", ("open", "", 1)), "Tell me what time it closes": ("spot", ("closes", "", 1)), "Is it any good": ("spot", ("stars", "", 1)), "Does it have outdoor seating": ("spot", ("has", "outdoor seating", 1)), "How expensive is it": ("spot", ("price", "", 1)), "What's the address": ("spot", ("address", "", 1)),
+    "Call it": ("spot", ("call", "", 1)), "Call them": ("spot", ("call", "", 1)), "Show me the menu": ("spot", ("menu", "", 1)), "How far is it": ("click", ("", 1, "", 0, "directions")), "Are they open": ("spot", ("ones open", "", 0)), "Are they any good": ("spot", ("best", "rated", 0)), "Tell me the best one": ("spot", ("best", "rated", 0)), "Tell me the cheapest one": ("spot", ("best", "cheapest", 0)),
+}.items():
+    at("page")
+    did = say("Find me a pizza place near me")
+    onward.heard("Find me a pizza place near me", did)
+    controls.FRONT.update(page=did[1], title="pizza place near me - Google Maps")
+    check(f"a list of pizza places > {text}", say(text), wanted)
+
+for text, wanted in {"Which one's the cheapest and is it open right now": each(("spot", ("best", "cheapest", 0)), ("spot", ("open", "", "<that one>"))), "Which one has the best reviews, and is it open right now": each(("spot", ("best", "rated", 0)), ("spot", ("open", "", "<that one>"))), "Which one has the best reviews and is the first one open": each(("spot", ("best", "rated", 0)), ("spot", ("open", "", 1)))}.items():
+    at("spots")
+    check(f"a list is up > {text}", say(text), wanted)
+
+# one more list, the first time through
+DENTIST = f"{CAL}20270112T140000"
+for text, wanted in {
+    "Remind me in like an hour to eat lunch": ("timer", (3600, "eat lunch")), "Remind me in about an hour to eat lunch": ("timer", (3600, "eat lunch")), "Remind me in like 20 minutes to check the oven": ("timer", (1200, "check the oven")), "Scroll down like two times": ("scroll", ("down", 2.0)),
+    "Open my notes and search for newsletter": ("find note", "newsletter"), "Convert 90 kilometers an hour to miles an hour": ("answer", ("say", "55.92 miles an hour")), "Convert 60 miles per hour to kilometers per hour": ("answer", ("say", "96.56 kilometers an hour")), "How fast is 100 kilometers an hour in miles an hour": ("answer", ("say", "62.14 miles an hour")),
+    "Pull up the scorecard for Harbour Town": ("url", f"{GOOGLE}the+scorecard+for+Harbour+Town"), "Show me the course map for Harbour Town": ("url", f"{GOOGLE}the+course+map+for+Harbour+Town"), "What's the forecast for Saturday morning": ("app", "Weather"), "How much storage do I got left": ("answer", ("storage", "")), "How much time do I got left on the timer": ("timers", "left"),
+    "Show me the earnings calendar for next week": ("url", f"{GOOGLE}earnings+calendar+next+week"), "What earnings are coming up next week": ("url", f"{GOOGLE}earnings+calendar+next+week"), "Start a new chat with you and ask what's a good opening line for a cold email": ("new chat", "What's a good opening line for a cold email"),
+    "Type this is a test period new line this is another line": ("type", "this is a test.\nthis is another line"), "Type buy milk new line call the bank": ("type", "buy milk\ncall the bank"), "Type this looks good to me": ("type", "this looks good to me"), "Type this in the box": each(("press", ("box", "field")), ("type", "this")),
+    "Look up Topgolf and give me their number": each(("url", f"{AROUND}Topgolf+near+me"), ("spot", ("number", "", 1))), "Go to YouTube and put on something about Warren Buffett": ("url", f"{TUBE}Warren+Buffett"), "Put on something about golf": ("url", f"{TUBE}golf"),
+}.items():
+    at("page")
+    check(text, say(text), wanted)
+for text in ("Add a dentist appointment on January 12th at 2 in the afternoon", "Add a dentist appointment January 12th at 2"):
+    at("page")
+    got = say(text)
+    check(text, bool(got and got[0] == "event" and got[1][0] == "Dentist appointment" and "0112T140000" in got[1][1]) or got, True)
+at("notes")
+got = say("Search for newsletter")
+check("in Notes: Search for newsletter", got and (got[0], got[1][0], got[1][2][-1]), ("in app", "Notes", "newsletter"))
+
+# sites and apps, and one thing after another
+FOREX, DRIVE = "https://www.forexfactory.com/calendar?", "https://drive.google.com/drive/search?q="
+monday = datetime_now + timedelta(days=(7 - datetime_now.weekday()) % 7)
+wednesday = datetime_now + timedelta(days=(2 - datetime_now.weekday()) % 7)
+its_day = lambda day: f"day={day:%b}{day.day}.{day.year}".lower()
+for text, wanted in {
+    "Find finance internships on LinkedIn in Boston": ("url", "https://www.linkedin.com/jobs/search/?keywords=finance+internship&location=Boston"), "Find finance internships in Boston on LinkedIn": ("url", "https://www.linkedin.com/jobs/search/?keywords=finance+internship&location=Boston"), "Open Canva and search for LinkedIn banners": ("url", "https://www.canva.com/templates/?query=LinkedIn+banners"),
+    "Can you start automatically when I turn my Mac on": ("at login", True), "Scroll all the way down then back up": each(("scroll", ("down", "end")), ("scroll", ("up", "end"))), "Scroll to the bottom and then back up to the top": each(("scroll", ("down", "end")), ("scroll", ("up", "end"))),
+    "What news is coming out Monday": ("url", FOREX + its_day(monday)), "Any red folder news on Wednesday": ("url", FOREX + its_day(wednesday)), "What's on the economic calendar Monday": ("url", FOREX + its_day(monday)), "Any red folder news tomorrow": ("url", FOREX + "day=tomorrow"),
+    "Go to Forex Factory and show me only the red folder stuff": ("url", FOREX + "week=this"), "Pull up X and see what people are saying about Nvidia": ("url", "https://x.com/search?q=%24NVDA"), "See what people are saying about Nvidia on X": ("url", "https://x.com/search?q=%24NVDA"), "See what people are saying about the Fed on Reddit": ("url", "https://www.reddit.com/search/?q=the+Fed"),
+    "Go to Yahoo Finance and pull up the chart for Apple": ("url", "https://finance.yahoo.com/quote/AAPL/"), "Check my spam folder": ("url", "https://mail.google.com/mail/u/0/#spam"), "Go to my spam": ("url", "https://mail.google.com/mail/u/0/#spam"), "Open my drafts": ("url", "https://mail.google.com/mail/u/0/#drafts"),
+    "Start a new email to Keith with the subject website update": each(("email to", "Keith"), ("fill", ("subject", "Website update", True))), "Start a new email to Casey subject golf Saturday and say you in for 9": each(("email to", "Casey"), ("fill", ("subject", "Golf Saturday", True)), ("fill", ("message", "You in for 9.", False))), "Go to Yahoo Finance, look up SoFi and show me the chart": ("url", "https://finance.yahoo.com/chart/SOFI"), "Email Keith, subject website update": each(("email to", "Keith"), ("fill", ("subject", "Website update", True))),
+    "Open Google Docs and pull up my cover letter": ("url", DRIVE + "cover+letter"), "Find my cover letter in Google Docs": ("url", DRIVE + "cover+letter"), "Find a good steakhouse in downtown Denver": ("url", f"{AROUND}steakhouse+in+downtown+Denver"),
+    "Add eggs milk and chicken to my grocery list": ("list", ("add", "grocery", ["Eggs", "Milk", "Chicken"])), "Add peanut butter ice cream and eggs to my grocery list": ("list", ("add", "grocery", ["Peanut butter ice cream", "Eggs"])), "Add chocolate milk to my grocery list": ("list", ("add", "grocery", ["Chocolate milk"])), "Add bananas bread and milk to the grocery list": ("list", ("add", "grocery", ["Bananas", "Bread", "Milk"])),
+    "What's my max loss if I'm long ES at 7000 with a stop at 6990": ("answer", ("say", "Down $500. That's 10 points on 1 ES, at $50 a point.")), "If I'm long ES at 7000 with a stop at 6990 how much am I risking": ("answer", ("say", "Down $500. That's 10 points on 1 ES, at $50 a point.")), "How much am I risking long 2 ES from 7000 with a stop at 6990": ("answer", ("say", "Down $1,000. That's 10 points on 2 ES, at $50 a point.")),
+}.items():
+    at("page")
+    check(text, say(text), wanted)
+for text in ("Click the reddit one", "Open the Reddit one", "Go to the reddit one"):
+    at("google")
+    got = say(text)
+    check(f"[google] {text}", got and (got[0], got[1][0].lower()), ("click", "reddit"))
+LINKEDIN = "https://www.linkedin.com/search/results/"
+for first, then, wanted in (
+    ("Go to my GitHub", "Open the shannon one", ("click", ("shannon", 0, ""))), ("Play the new Morgan Wallen album", "What's this one called", ("playing", None)), ("Play the new Morgan Wallen album", "Who is this", ("playing", None)), ("Search LinkedIn for financial advisors in Denver", "Only people", ("url", f"{LINKEDIN}people/?keywords=financial+advisors+in+Denver")),
+    ("Search LinkedIn for financial advisors in Denver", "Just companies", ("url", f"{LINKEDIN}companies/?keywords=financial+advisors+in+Denver")), ("Search LinkedIn for buffer ETFs", "Show me posts", ("url", f"{LINKEDIN}content/?keywords=buffer+ETFs")),
+    ("Find wealth management jobs in Charlotte", "Only remote", ("url", f"{GOOGLE}remote+wealth+management+jobs+in+Charlotte&udm=8")), ("Find wealth management jobs in Charlotte", "Remote ones", ("url", f"{GOOGLE}remote+wealth+management+jobs+in+Charlotte&udm=8")), ("Find wealth management jobs in Charlotte", "Posted this week", ("url", f"{GOOGLE}wealth+management+jobs+in+Charlotte+posted+this+week&udm=8")),
+    *(("Go to LinkedIn and search for wealth management internships", then, ("url", f"https://www.linkedin.com/jobs/search/?keywords=wealth+management+internship&{more}")) for then, more in {"Only remote ones": "f_WT=2", "Just remote": "f_WT=2", "From the last 24 hours": "f_TPR=r86400", "Posted this week": "f_TPR=r604800", "Full time": "f_JT=F", "Only entry level": "f_E=2"}.items()),
+    *(("Search Indeed for finance internships in Atlanta", then, ("url", f"https://www.indeed.com/jobs?{more}")) for then, more in {"Only remote": "q=remote+finance+internship&l=Atlanta", "Posted this week": "q=finance+internship&l=Atlanta&fromage=7", "From the last 24 hours": "q=finance+internship&l=Atlanta&fromage=1"}.items()),
+    ("Look up how to get into wealth management", "What about YouTube", ("url", f"{TUBE}how+to+get+into+wealth+management")), ("Set a price alert for 22000 on NQ", "And one at 21500", ("price watch", ("set", "CME_MINI:NQ1!", "NQ", [("hits", "21500")]))), ("Set a price alert for 22000 on NQ", "And another one for 21500", ("price watch", ("set", "CME_MINI:NQ1!", "NQ", [("hits", "21500")]))),
+):
+    at("page")
+    did = say(first)
+    onward.heard(first, did)
+    if did and did[0] == "url":
+        controls.FRONT.update(page=did[1], title="A page")
+    check(f"{first} > {then}", say(then), wanted)
+
+# and another, all over the place
+NQ = "CME_MINI%3ANQ1%21"
+a_week_later = datetime_now + timedelta(days=(1 - datetime_now.weekday()) % 7 + 7)
+for text, wanted in {
+    "Show me the daily on IonQ and then the weekly": ("urls", [f"{CHART}IONQ&interval=D", f"{CHART}IONQ&interval=W"]), "Can you pull up my charts real quick I wanna see what NQ is doing": ("url", CHART + NQ), "Pull up my charts I want to see NQ": ("url", CHART + NQ), "Pull up my charts, I wanna see gold": ("url", CHART + "TVC%3AGOLD"),
+    "Who's winning the Rose Bowl": ("url", f"{GOOGLE}Who%27s+winning+the+Rose+Bowl"), "Who won the Rose Bowl": ("url", f"{GOOGLE}Who+won+the+Rose+Bowl"), "Who won the Masters": ("url", f"{GOOGLE}Who+won+the+Masters"), "What's the closest Starbucks that's open": ("url", f"{AROUND}Starbucks+near+me+open+now"), "Coffee shops near me open now": ("url", f"{AROUND}Coffee+shops+near+me+open+now"),
+    "Find me a pharmacy that's still open": ("url", f"{AROUND}pharmacy+near+me+open+now"), "If I make 15 percent a year on 10000 dollars for 10 years what do I have": ("answer", ("say", "$40,456. That's $30,456 of growth.")), "What's the date a week from Tuesday": ("answer", ("say", f"Tuesday, {a_week_later:%B} {a_week_later.day}")),
+    "How much does a Scotty Cameron cost": ("url", f"{GOOGLE}how+much+is+a+Scotty+Cameron"), "Who won World War 2": None, "Who's winning the AI race": None,
+}.items():
+    at("page")
+    check(text, say(text), wanted)
+at("page")
+did = say("Find somewhere to eat lunch")
+onward.heard("Find somewhere to eat lunch", did)
+controls.FRONT.update(page=did[1], title="restaurants near me - Google Maps")
+check("somewhere to eat > How far", say("How far"), ("click", ("", 1, "", 0, "directions")))
 
 # in Claude's chat, these are for Claude
 for text in ("Never mind", "Forget it", "Don't worry about it", "What's moving today", "Where's my package", "How much is gas", "How much is gas around here", "How much is gas in Denver"):

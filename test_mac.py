@@ -1565,6 +1565,11 @@ check("why that one", tell_shannon("Open the best one") and "Opening Second Cup:
 a_few(*ROWS)
 check("the way to the best one", tell_shannon("Take me to the best one") and "maps/dir" in MAC.page and "destination=Second+Cup" in MAC.page and "ChIJ2abc" in MAC.page, (MAC.page, said()))
 a_few(*ROWS)
+for words, wanted in {"Which one has the best reviews and is it open?": "Second Cup on Oak Rd is open. It closes at 9 PM.", "Which one's the most popular, and what time does it close?": "Fourth Cup on Oak Rd is closed right now. It opens at 7 AM on Wednesday."}.items():
+    a_few(*ROWS)
+    the_map.CHOSEN.clear()
+    check(f"{words} It's the one she just named", tell_shannon(words) and spoken().endswith(wanted), (spoken(), said()))
+a_few(*ROWS)
 check("asking first, and then going", tell_shannon("Which one has the best reviews?") and tell_shannon("Take me there") and "destination=Second+Cup" in MAC.page and "ChIJ2abc" in MAC.page, (MAC.page, said()))
 a_few(*ROWS)
 check("and the second one's open too", tell_shannon("Is the first one open?") and tell_shannon("What about the second one?") and spoken() == "Second Cup on Oak Rd is open. It closes at 9 PM.", (spoken(), said()))

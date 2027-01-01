@@ -598,7 +598,7 @@ def look_up(text):
 
     # food, fun and help nearby
     landmark = re.search(r"\b(?:near|by|around|close to|next to|across from) the (?:[\w'\-]+ ){0,2}?[\w'\-]+(?=[,.?!]|$| (?:that|for|which|with|tonight|today|tomorrow|on|at|please)\b)|\b(?:at|in|on) the (?:\w+ )?(?:city cent(?:er|re)|airport|beach|mall|waterfront|marina|harbor|river|lake|mountains|market)\b", text, re.I)
-    around = f"in {where}" if where else f"in {end}" if end else landmark.group() if landmark else "near me"
+    around = f"in {'downtown ' * bool(re.search(rf'downtown {re.escape(where)}', text, re.I))}{where}" if where else f"in {end}" if end else landmark.group() if landmark else "near me"
     if around == "near me":
         for thing in (EAT, SIGHT, EVENT, HELP, PERSONAL_HELP):
             ask = asked_for(parts, thing, bare=0)

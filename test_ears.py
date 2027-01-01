@@ -265,7 +265,7 @@ check("one word is all there is to go by, so it has to be surer", "plain" in mod
 text, model = both("What's 2, 134 times 18?", -0.01, [(-0.1, "What's 234 times 18?")])
 check("numbers that came out odd get a second listen", text == "What's 234 times 18?", text)
 for first, least, theirs, why in (
-    ("Play Zac Bryan.", -0.54, "Please act praying.", "Play Zach Bryan."), ("New note.", -0.62, "You know...", "New note."), ("What time is it?", -0.91, "With aim is it.", "What time is it?"), ("Play my like songs.", -0.78, "They might like songs.", "Play my like songs."),
+    ("Play Zac Bryan.", -0.54, "Please act praying.", "Play Zach Bryan."), ("New note.", -0.62, "You know...", "New note."), ("What time is it?", -0.91, "With aim is it.", "What time is it?"), ("Play my like songs.", -0.78, "They might like songs.", "Play my liked songs."),
 ):
     text, _ = both(first, least, [(-0.28, theirs)])
     check(f"the quick one made sense of it and Whisper didn't: {first}", text.rstrip(".") == why.rstrip("."), text)

@@ -106,7 +106,7 @@ A_LIST = [(re.compile(SO + pattern + AFTER, re.I), what) for pattern, what in (
     (rf"{WHICH} is (?:better|best|good|worth it|rated (?:the )?(?:highest|best)){OF_THEM}", ("best", "rated")), (rf"(?:which|what)(?: (?:{ONES}|of (?:these|them)))? (?:would you|should i|should we|do you|would people|do people) (?:go to|pick|choose|recommend|go with|try|get|like(?: (?:the )?(?:best|most))?|suggest|check out|eat at)", ("best", "rated")),
     (rf"{WHICH} (?:(?:is|are|will be|stays?) open|closes?) (?:the )?latest{OF_THEM}", ("best", "latest")),
     (rf"(?:which|what|who|how many)(?: (?:ones?|places?|spots?|stores?|shops?|restaurants?|of (?:these|them|those)))? (?:is|are) (?:still |currently |actually )?open{OF_THEM}{WHEN}", ("ones open", "")), (rf"(?:(?:is|are) )?(?:any|any of (?:them|these|those)|anything|anywhere|anyone|any (?:places|spots|stores|restaurants)|either of them|all of them|they(?: all)?)(?: (?:here|there))? (?:still |currently )?open{OF_THEM}{WHEN}", ("ones open", "")),
-    (r"what are (?:they|(?:my|the|our) (?:options|choices)|the (?:names|places|results|options here))(?: called)?", ("names", "")), (r"(?:read|list|give|tell|show)(?: me)?(?: off)? (?:the |my |all (?:of )?(?:the )?|all (?:my )?)*(?:list|names|options|choices|results|places)(?: (?:to me|out loud|out|again))*", ("names", "")), (r"(?:read|list|name) (?:them|those|these|all of them)(?: (?:to me|out loud|out|off|all|for me))*", ("names", "")),
+    (r"what are (?:they|(?:my|the|our) (?:options|choices)|the (?:names|places|results|options here))(?: called)?", ("names", "")), (r"(?:read|list|give|tell|show)(?: me)?(?: off)? (?:the |my |all (?:of )?(?:the )?|all (?:my )?)*(?:list|names|options|choices|results|places)(?: (?:to me|out loud|out|again))*", ("names", "")), (r"(?:read|list|name) (?:them|those|these|all of them)(?: (?:to me|out loud|out|off|all|for me))*", ("names", "")), (r"(?:read|list|give|tell|show)(?: me)?(?: off)? their names", ("names", "")),
     (r"(?:(?:can|could) you )?(?:read|list|give|tell|show)(?: me)?(?: off)? the (?:names|list|options|choices)(?: again)?", ("names", "")), (r"what all (?:is|are) (?:there|here|on (?:the|this) list|they)", ("names", "")), (r"(?:go|run) (?:through|over|down) (?:the list|them|these)(?: (?:for me|with me))?", ("names", "")), (r"what are (?:my|the|our) (?:choices|options) here", ("names", "")), (r"what (?:do (?:we|you|i) have (?:here|there)|came (?:back|up))", ("names", "")), (r"how many (?:options|choices|places|results) do i have", ("how many", "")), (r"what (?:did you find|(?:do we|do i|have we) (?:have|got)|have you got|is on (?:the|this) list|places are (?:there|these)|came up)", ("names", "")), (rf"how many (?:places |spots |of (?:them|these) |results |options |{ONES}s )?(?:are there|did you find|do you see|are on (?:the|this) list|came up|are these){OF_THEM}", ("how many", "")),
 )]
 THE_BEST = "|".join([*(rf"(?P<{how}>(?!best\W*$){words}(?: (?:{ONES}))?(?: by (?:ratings?|reviews?|stars))?)" for how, words in HOW.items()), *(rf"(?P<{how}2>(?:{ONES}) (?:with|that has|which has|that has got) (?:the )?(?:{words}))" for how, words in WITH_THE.items()),
@@ -120,7 +120,8 @@ ROUNDABOUT = re.compile(rf"{SO}(?:(?:can|could|would|will) you (?:please )?)?(?:
 TURNED = (  # what comes after "do you know"
     (r"(?:if|whether) (?P<a>they|it|this \w+|that \w+|the [\w ]+?|[A-Z][\w'&. -]*?) (?P<b>are|is)\b(?P<c>.*)", r"\g<b> \g<a>\g<c>"), (r"(?:if|whether) (?P<a>they|it|this \w+|the [\w ]+?|[A-Z][\w'&. -]*?) (?P<b>takes?|has|have|delivers?|serves?|does|do|accepts?|offers?|allows?|opens?|closes?)\b(?P<c>.*)", r"do \g<a> \g<b>\g<c>"),
     (r"(?P<w>what time|when|how late|how early) (?P<a>they|it|this \w+|the [\w ]+?|[A-Z][\w'&. -]*?) (?P<b>opens?|closes?|stays? open|(?:are|is) open)\b(?P<c>.*)", r"\g<w> do \g<a> \g<b>\g<c>"), (r"what (?P<a>(?:their|the|its) .+?) (?P<b>is|are)", r"what \g<b> \g<a>"), (r"(?P<w>how many (?:stars|reviews)) (?P<a>they|it) (?:has|have)", r"\g<w> do \g<a> have"),
-    (r"(?P<w>what|where|who|how (?:busy|good|expensive|far)) (?P<a>they|it|this \w+|the \w+) (?P<b>is|are)\b(?P<c>.*)", r"\g<w> \g<b> \g<a>\g<c>"), (r"(?P<c>what .+|which .+|when .+|where .+|how .+|(?:is|are|do|does) .+)", r"\g<c>"))
+    (r"(?P<w>what|where|who|how (?:busy|good|expensive|far|much|long|big|old)) (?P<a>they|it|this \w+|the \w+(?: (?:one|place|spot|pair|video|thing|item))?) (?P<b>is|are)\b(?P<c>.*)", r"\g<w> \g<b> \g<a>\g<c>"),
+    (rf"(?P<c>the (?:{BEST_WORDS}|{MOST_WORDS}|cheapest|least expensive|most expensive|closest|nearest) (?:{ONES}|of (?:them|these|those)))", r"what is \g<c>"), (r"(?P<c>what .+|which .+|when .+|where .+|how .+|(?:is|are|do|does) .+)", r"\g<c>"))
 NEVER_MIND = (  # words that don't change what you're asking
     (r"[\s,]+(?:by any chance|or (?:no|not|nah|what|anything|something)|as well|at all|too|do you know|if you know|online|or so)(?=\W*$)", ""), (r"\bhours of (?:operation|business)\b", "hours"), (r"\bhours (?:like|look like)\b", "hours"), (r"\b(?:breakfast|brunch|lunch|dinner|meal) hours\b", "hours"), (r"(?<=[a-z]) (?:for|during|at) (?:breakfast|brunch|lunch|dinner|service|business|dine[- ]in|a meal)(?: ?time| hours?)?(?=(?:\W*$| (?:on|this|today|tomorrow|tonight|right|now|mon|tues|wednes|thurs|fri|satur|sun)))", ""),
     (r"\b(?:would|do) you mind (?:giving|telling|showing|sending|getting) me\b", "give me"), (r"\bsend me\b", "give me"), (r"\b(?:make sure|confirm|verify|check|ask(?: them)?|see|find out)(?: that| if| whether)? (?=(?:they|it|the \w+) (?:has|have|takes?|delivers?|is|are|does|do|serves?|offers?|allows?|accepts?)\b)", "find out if "))
@@ -354,6 +355,8 @@ def on(text, by_name=False):
             return None  # "what's the price of Bitcoin?" isn't about one of these
         if asked and (asked[2] or one):
             return None if asked[0] == "call" and asked[2] and not re.search(r"\bthe ", said, re.I) else ("spot", (asked[0], asked[1], asked[2] or one["name"]))
+        if asked and (re.search(r"\b(?:is|does|do|did|has|will|would|can|for|about|of|at|to) it\b", said, re.I) or asked[0] == "call" or asked[0] == "has" and re.search(r"\bdo they\b", said, re.I)):
+            return "spot", (asked[0], asked[1], 1)  # "is it open?": the one at the top
         words = which_by_words(said)
         return words and ("spot", (*words, 0))
     asked = about_what(said)
@@ -411,10 +414,26 @@ def on_a_list(said, as_said, page):
     return ("click", (f"best {how}", 0, "")) if match else None
 
 
+THAT_ONE = "<that one>"  # whichever one she picks, once she knows
+
+
+def after_that(done, more, said):
+    """The steps after "which one has the best reviews": in "and is it open?", "it" is that one, and not the one at the top."""
+    best = next((step[1] for step in reversed(done) if step[0] == "spot" and step[1][0] == "best"), None)
+    if not best or re.search(rf"\b(?:{ORD}|top|number \w+) (?:one|place|spot|result)\b", said, re.I):
+        return more
+    return [("spot", (*step[1][:2], THAT_ONE)) if step[0] == "spot" and step[1][2] == 1 else ("click", (f"best {best[1]}", 0, "", 0, "directions")) if step == ("click", ("", 1, "", 0, "directions")) else step for step in more]
+
+
+STILL_OPEN = re.compile(r"\b(?:open (?:right now|now|at this hour|late)|(?:that's|that is|that are|that're|which is|which are|who's) (?:still |currently )?open)\b(?! until| till| on | for)", re.I)
+
+
 def and_answer(text, action):
     """"What time does Costco close?" opened the map. This has her read the answer off it too."""
     if not action or action[0] != "url" or "/maps/search" not in str(action[1]) or "near+me" not in str(action[1]):
         return action
+    if STILL_OPEN.search(plain(text)) and not re.match(r"(?:is|are|when|what time|how late)\b", plain(text), re.I) and "open" not in str(action[1]):  # "the closest Starbucks that's open"
+        return "url", f"{action[1]}+open+now"
     asked = matched(straight(plain(text)), LOOSELY)
     if not asked or not isinstance(asked[2], str) or re.search(r"\b(?:cheap\w*|best|good|top)\b", asked[2], re.I) or asked[0] not in ("hours", "closes", "opens", "open", "number", "address"):
         return action
@@ -526,6 +545,8 @@ def reply(what, detail, name, facts, names, now):
         return f"{name} has {facts['stars']} stars{' from ' + facts['many'] + ' reviews' if facts.get('many') else ''}." + (f" {first[0]}" if first else "")
     if what == "price":
         price = re.sub(r"\u2013\$?|-\$?| to \$?", " to $", facts.get("price", ""))
+        if price.endswith(" a gallon"):
+            return f"{name} is {price}."
         return (f"{name} is {price} a person." if re.search(r"\d", price) else f"{name} is {['inexpensive', 'in the middle', 'expensive', 'very expensive'][min(len(price), 4) - 1]}: {price}.") if price else f"Google doesn't say what {name} costs."
     if what == "kind":
         kind = facts.get("kind", "")
@@ -561,13 +582,16 @@ def a_row(title):
         stars, price = re.fullmatch(r"(\d(?:\.\d)?)(?: stars?)?(?:[ (]+([\d,]+)\)?(?: reviews?)?)?", part, re.I), re.fullmatch(r"\$([\d,]+)(?:\+|(?: to |\u2013|-)\$?([\d,]+))|(\${1,4})", part)
         if stars and not row["stars"]:
             row.update(stars=float(stars[1]), many=int((stars[2] or "0").replace(",", "")))
+        elif re.fullmatch(r"\$\d{1,2}\.\d\d\d?(?: ?/ ?(?:regular|gal(?:lon)?|unleaded))?[ *]*", part, re.I) and not row["price"]:  # a gas station: "$2.55/Regular *"
+            each = re.match(r"\$(\d+\.\d\d)", part)[1]
+            row.update(price=f"${each} a gallon", low=float(each), high=float(each))
         elif price and not row["price"]:
             low = int(price[1].replace(",", "")) if price[1] else {1: 1, 2: 15, 3: 35, 4: 70}[len(price[3])]
             row.update(price=part, low=low, high=int((price[2] or price[1]).replace(",", "")) if price[1] else low)
         elif re.fullmatch(r"open(?: 24 hours)?|closed|(?:closes|opens) soon|(?:temporarily|permanently) closed", part, re.I):
             row["status"] = row["status"] or part
         elif re.match(r"(?:closes|opens|reopens) \S", part, re.I) or row["status"].lower().endswith("soon") and re.match(r"\d", part) and not row["when"]:
-            row["when"] = row["when"] or part
+            row["when"] = row["when"] or re.sub(r"\s*(?:\+?1[ -.]?)?\(?\d{3}\)?[ -.]\d{3}[ -.]\d{4}$", "", part)
         elif re.match(r"\d+[\w-]* [A-Za-z0-9]", part) and not row["address"]:
             row["address"] = part
         elif not row["kind"] and not row["status"] and not re.search(r"\d|sponsored|wheelchair|^ad$", part, re.I) and len(part.split()) <= 5:
@@ -614,7 +638,11 @@ def say_which(rows, how):
         return f"{first['name']} has the most: {many} reviews, {first['stars']} stars."
     if how == "latest":
         return f"{first['name']} is open the latest: " + ("it's open 24 hours." if "24" in first["status"] else f"until {in_words(re.sub(r'^closes ', '', first['when'], flags=re.I))}.")
-    return f"{first['name']} is the {'cheapest' if how == 'cheapest' else 'most expensive'}, at {first['price']}."
+    said = f"{first['name']} is the {'cheapest' if how == 'cheapest' else 'most expensive'}, at {first['price']}."
+    if how == "cheapest" and first["price"].endswith(" a gallon") and first["status"] and not is_open(first):  # no use driving there now
+        other = next((row for row in order if is_open(row)), None)
+        return said[:-1] + ", but it's closed right now." + (f" {other['name']} is open, at {other['price'].split()[0]}." if other else "")
+    return said
 
 
 def and_so_on(names):
@@ -762,6 +790,8 @@ def do(target):
     tab = safari.front_tab()
     if not tab:
         return False
+    if which == THAT_ONE:
+        which = (chosen(tab["address"]) or {"name": 1})["name"]
     ASKED.clear()
     ASKED.update(target=target, time=time.time())
     if what in ("best", "ones open", "names", "how many") or which and not is_place(tab["address"]):
@@ -792,6 +822,7 @@ def do(target):
             if said:
                 return tell_you(said)
             if not safari.go_to(tab, link.address):
+                tell("I couldn't open that one. Say it again.")
                 return False
             time.sleep(0.6)
     return at_the_place(what, detail)

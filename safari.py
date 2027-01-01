@@ -390,7 +390,13 @@ def in_sight(tab):
 
 
 def go_to(tab, address=""):
-    return mac.run(GO_IN_TAB, tab["window"], tab["index"], tab["address"], address)[1].strip() == "ok"
+    def went(at):
+        return mac.run(GO_IN_TAB, tab["window"], tab["index"], at, address)[1].strip() == "ok"
+
+    if went(tab["address"]):
+        return True
+    now = next((t["address"] for t in read_tabs(True) or [] if (t["window"], t["index"]) == (tab["window"], tab["index"])), "")
+    return now != tab["address"] and links.host(now) == links.host(tab["address"]) and went(now)  # some sites, like Google Maps, rewrite their own address as they settle
 
 
 def front_tab():

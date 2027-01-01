@@ -254,11 +254,30 @@ def the_list(which, found, asked, now):
     return f"The big ones {'left ' if out else ''}{called}: {in_a_row(groups(big, which, 6))}." if big else f"{len(ahead)} things {'left ' if out else ''}{called}, and none of them are the big ones."
 
 
+def its_date(day, now):
+    """The date in "day=tomorrow" or "day=jan8.2027", or None."""
+    away = {"today": 0, "tomorrow": 1, "yesterday": -1}.get(day)
+    exact = re.fullmatch(r"([a-z]{3})(\d{1,2})\.(\d{4})", day, re.I)
+    return (now + timedelta(days=away)).date() if away is not None else datetime.strptime(f"{exact[1]} {exact[2]} {exact[3]}", "%b %d %Y").date() if exact else None
+
+
+def still_the_last_one(source, date):
+    """True while the page has another day's news on it: the address changes before what's on it does."""
+    up = {found.groups() for found in re.finditer(r'"date":\s*"(?:[^"\\]|\\.)*?\b([A-Z][a-z]{2}) (\d{1,2})\b', source or "")}
+    return bool(up) and (f"{date:%b}", str(date.day)) not in up
+
+
 def read(page, source, asked, now=None):
     """What to say, ("go", another page of the calendar) when it's not on this one, or "" when the page isn't there yet."""
     if not there(source):
         return ""
     found, now = events(source), now or datetime.now()
-    which = re.search(r"[?&](day|week|month)=(\w+)", page)
+    which = re.search(r"[?&](day|week|month)=([\w.]+)", page)
     which = which.groups() if which else ("week", "this")
+    date = its_date(which[1], now) if which[0] == "day" else None
+    if date and still_the_last_one(source, date):
+        return ""
+    if date:
+        days = (date - now.date()).days
+        which = "day", {0: "today", 1: "tomorrow", -1: "yesterday"}.get(days) or (f"{date:%A}" if 0 < days < 7 else f"{date:%A}, {date:%B} {date.day}")
     return about_one(which, found, asked, now) if named(asked) else the_list(which, found, asked or "", now)

@@ -376,7 +376,7 @@ def finer(said, old, before):
     if urlparse(old[1]).path.startswith("/maps/search"):
         said = re.sub(r"\b(ones|places|spots)(?: (?:that|which) are| that're)? (?:still )?open(?: right now)?$", r"\1 open now", said, flags=re.I)  # "just the ones that are open"
         match = full(PLACES_TO_GO, said)
-        if not match or full(r"(?:good|best|better|open|parking|a bar|late|downtown)", said):
+        if not match or full(r"(?:good|best|better|open|parking|a bar|late|downtown)", said) or re.match(r"(?:is|does|do|will|are) (?:it|they)\b", said, re.I):
             return None
         how = re.sub(r" (?:right )?now$", " now", match["x"].lower())
         new = f"{words} {how}" if how.startswith("open") or how in ("downtown", "on the water") else f"{HOW.get(how, how)} {words}" if re.match(r"(?:cheap|less|not|close|near|nice|fanc|bett|best|good|highest|top|kid|dog|pet|veg|glut|quiet|roman)", how) else re.sub(r"^(.*?)( near me| in .+)?$", rf"\1 with {how}\2", words)
@@ -820,5 +820,13 @@ def a_market_too(said, old, before):
     return (("url", commands.chart_url(market, None)), f"how's {other['x']} doing") if market else None
 
 
-PARTS = (no_more_than, all_of_those, leaving_then, mail_from_them, undone_again, one_of_those_charts, on_that_list, the_highlights, with_that_too, about_what_you_made, a_market_too, other_hotels, that_timer, only_a_number, moved_to_one, tabs.after, somewhere_else, on_youtube, of_a_kind, more_times, a_lot_more, back_as_it_was, one_of_several, on_the_road, finer, only_those, on_a_day, the_list, one_more, a_part_of_it, a_new_one, small_ones)
+def another_alert(said, old, before):
+    """"And one at 21500", after "set a price alert for 22000 on NQ"."""
+    if old[0] != "price watch" or not old[1] or old[1][0] != "set" or len(old[1]) != 4:
+        return None
+    more = full(rf"{SO}(?:(?:set|add|make|do|put)(?: me)? )?(?:another|a second|one|one more|also)?(?: (?:one|alert|price alert))? ?(?:at|for|on) (?P<n>\$?\d[\d,]*(?:\.\d+)?){AFTER}", said)
+    return (("price watch", (*old[1][:3], [(old[1][3][0][0], more["n"].strip("$").replace(",", ""))])), f"let me know when {old[1][2]} hits {more['n']}") if more else None
+
+
+PARTS = (another_alert, no_more_than, all_of_those, leaving_then, mail_from_them, undone_again, one_of_those_charts, on_that_list, the_highlights, with_that_too, about_what_you_made, a_market_too, other_hotels, that_timer, only_a_number, moved_to_one, tabs.after, somewhere_else, on_youtube, of_a_kind, more_times, a_lot_more, back_as_it_was, one_of_several, on_the_road, finer, only_those, on_a_day, the_list, one_more, a_part_of_it, a_new_one, small_ones)
 TO_ONE_OF_THEM = re.compile(rf"{SO}(?:(?:get|give|show) me )?(?:directions|take me|navigate|how do i get|drive|route)\b.* to (?:the )?(?:first|second|third|fourth|fifth|last|top|bottom|other|closest|nearest|next) (?:one|place|result|spot|option)\b.*|{SO}(?:take me|get me|navigate|go) to (?:the )?(?:first|second|third|fourth|fifth|last|top|bottom|other|closest|nearest) (?:place|spot|one)(?: on (?:the|this) (?:list|map))?", re.I)  # Claude can see which one that is
