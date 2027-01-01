@@ -438,6 +438,10 @@ def sounds_like(heard, kind="store", expected=False):
     """The store or restaurant a misheard name was probably meant to be: "Fred Mayer" -> fred meyer.
 
     expected: the sentence needs a store right here ("find batteries at ..."), so even an ordinary word may be one."""
+    import commands
+
+    if commands.simple_name(heard) in commands.SITES:
+        return None  # "anything from Topstep" isn't about Toast
     heard = re.sub(r"^(?:the|a|an) ", "", heard.strip(), flags=re.I)
     if len(squeeze(heard)) < 4 or len(heard.split()) > 5 or not expected and (everyday(heard) or a_real_place(heard)):
         return None
@@ -853,10 +857,48 @@ def sentences(text, symbols, on_chart):
     return page
 
 
+NOT_ABOUT_IT = re.compile(  # said after the store's name, and not about the thing: "...on Amazon because mine ripped"
+    r"\b(?:is|are|was|were|because|cause|so|if|when|while|to|i|i'm|i'll|i've|we|you|it|they|he|she|my|your|have|has|need|want|can|could|would|should|do|does|did|get|go|let|tell|show|what|where|who|how|why|which|sort|open|play|search|look|find|compare|same|and|then|or|near|me|this|that|them|these|those)\b", re.I)
+JUST_TALK = set("please now today tonight thanks thank right maybe actually just quickly real quick for the a an in with of com website site app store online instead too also again".split())
+
+
 def shop(text, symbols=(), on_chart=False):
+    """The same, with what you said about it after the store's name: "a dress shirt on Amazon slim fit white under 40"."""
+    there = re.search(r"^(?P<x>.*\S (?:on|at|from) (?P<s>amazon|e ?bay|walmart|target|etsy|best buy|costco|home depot|lowe'?s))(?P<r>(?: [\w$-]+){1,4})$", text.strip(" .?!"), re.I)
+    if there and len(mentions(there["x"])) > 1 and not NOT_ABOUT_IT.search(there["r"]):  # "Titleist Pro V1s on Amazon yellow": a brand that has a store of its own, and that's not the one you named
+        found = shop_as_named(there["x"], symbols, on_chart)
+        store, query = (last_search(found) or ("", "")) if isinstance(found, str) else ("", "")
+        if store and squeeze(store) == squeeze(there["s"]):
+            return search_again(store, f"{query}{there['r']}")
+    found = shop_as_named(text, symbols, on_chart)
+    store, query = (last_search(found) or ("", "")) if isinstance(found, str) else ("", "")
+    day = re.search(r"\b(?:for|on|this|next) (?:this |next )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|weekend|week|month)(?: night| afternoon| morning)?\b|\b(?:tomorrow|tonight)\b", text, re.I) if isinstance(found, str) and re.match(r"https://www\.google\.com/search\?q=[^&]*tickets$", found) else None
+    if day and plain(day[0]).split()[-1] not in plain(unquote_plus(found)).split():
+        return found + "+" + quote_plus(day[0])  # "Clemson tickets for Saturday"
+    if not store or not query:
+        return found
+    named = [mention for mention in mentions(text) if store in mention.names]
+    after = text[named[-1].end :] if len(named) == 1 else ""
+    after = re.sub(r"\s+", " ", re.sub(r"[,;]+", " ", re.sub(r"^(?:'s|\u2019s|\.com)", "", after))).strip(" .?!")
+    words = after.split()
+    while words and words[0].lower() in JUST_TALK - {"in", "with"}:
+        words = words[1:]
+    while words and words[-1].lower() in JUST_TALK:
+        words = words[:-1]
+    known = plain(query).split()
+    if not words or len(words) > 9 or NOT_ABOUT_IT.search(" ".join(words)) or all(word in known or word in JUST_TALK for word in plain(" ".join(words)).split()):
+        return found
+    more = [word for word in words if plain(word) not in known or re.fullmatch(r"[$\d.]+", word)]
+    price = PRICE.search(" ".join(words))
+    return search_again(store, f"{PRICE.sub('', query).strip() if price else query} {' '.join(more if not price else [word for word in words if plain(word) not in plain(PRICE.sub('', query)).split()])}".strip())
+
+
+def shop_as_named(text, symbols=(), on_chart=False):
     """Returns the page to open if this is a shopping request (a list for several stores), otherwise None."""
     if re.match(r"google (?!(?:pixel|home|nest|maps?|chromecast|tv|watch|fit|glass|one|play|store|phones?|ads?|docs|drive|speakers?)\b)", text, re.I):
         return None  # "google golf courses near Savannah" is a web search
+    if re.match(r"(?:so |and |hey )*(?:how (?:much|expensive|cheap) (?:is|are|does)|what(?:'s| is| are)(?: the)? (?:prices?|cost) (?:of|for)) (?:the |a gallon of )?(?:gas|gasoline|diesel)(?: (?:cost|going|prices?|right|now|today|around|near|in|at|here|these)\b.*)?$", text.strip(" .?!"), re.I):
+        return None  # that's at the pump, not in a store
     if re.match(r"(?:so |and |hey )*how (?:much|many) (?:[\w'%]+ ){0,3}?(?:is|are|do i have|have i got|have i)\b.*\b(?:left|remaining|used|taken|free|got)\b", text, re.I) and re.search(r"\bmy\b|\bi\b", text, re.I):
         return None  # "how much room is left on my phone"
     if FOR_ASSISTANT.match(text) or re.search(

@@ -95,7 +95,7 @@ def on(text):
         return "steps", [find(from_above["p"] or from_above["p2"]), ("map view", "satellite")]
     if TRAFFIC_MAP.fullmatch(said) and not here:
         return a_map("", layer="traffic")
-    if A_MAP.fullmatch(said) and not here and not re.search(r"tradingview\.com|google\.com/search|/maps\b", page):  # on a search, it's those places on the map
+    if A_MAP.fullmatch(said) and not here and not re.search(r"tradingview\.com|google\.com/(?:search|travel)|/maps\b", page):  # on a search, it's those places on the map
         return "url", MAPS.rstrip("/")
     return on_it(said, page) if here else None
 

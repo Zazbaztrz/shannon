@@ -1291,6 +1291,8 @@ def last_download():
 
 
 def newest(kind):
+    a_few = re.fullmatch(r"(\d) (\w+?)s", kind)  # "my last three screenshots"
+    many, kind = (int(a_few[1]), a_few[2]) if a_few else (1, kind)
     places = {"screenshot": [picture_folder(), HOME / "Desktop", HOME / "Pictures" / "Screenshots"], "download": [HOME / "Downloads"]}.get(kind, [HOME / "Desktop", HOME / "Documents", HOME / "Downloads"])
     endings = {"pdf": (".pdf",), "photo": PICTURES, "picture": PICTURES, "image": PICTURES, "spreadsheet": (".xlsx", ".csv", ".numbers"), "presentation": (".pptx", ".key"), "video": (".mov", ".mp4")}.get(kind)
     found = [p for place in places if place.is_dir() for p in place.iterdir() if p.is_file() and not p.name.startswith(".")]
@@ -1298,7 +1300,8 @@ def newest(kind):
     if not found:
         tell(f"I couldn't find a {kind}.")
         return False
-    return show_file(max(found, key=lambda p: p.stat().st_mtime))
+    latest = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)[:many]
+    return all([show_file(path) for path in reversed(latest)])  # the newest one last, so it's in front
 
 
 def copy_newest(kind):

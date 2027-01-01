@@ -21,7 +21,12 @@ It's named after Claude Shannon, who worked out how to measure information.
 Tap the key twice and you don't have to hold it: say one thing after another, and each one happens as you pause.
 Stop halfway and it asks for the rest: "Open the..." gets "Open what?". When it hears you wrong, say "no": it takes that back and lists what else you could have said, "two" picks one, and it knows that one from then on.
 
+Say a few things in one breath, and each part knows about the one before it: "find flights to Denver and then look at hotels there", "pull up AMD, switch it to the weekly and screenshot it",
+"sort by price, then open the cheapest one with four stars". If there's a part Shannon can't do, the whole thing usually goes to Claude, so you don't get half of it.
+
 It follows along, too: "look up Scottie Scheffler", then "pictures of him", then "now on YouTube", then "the second one", then "the next one".
+
+And talk the way you talk. "Bro pull up Nvidia and like put it on the hourly" and "um go back to my charts and then uh make it MNQ" do what they should.
 Or "find coffee near me", "which one has the best reviews?", "take me there", and it reads you the answers off the map. "What time does Costco close?" gets you the time, not a page to look for it on.
 With a video, something in a store, a recipe or an article up, ask what you'd ask a person: "how long is this?", "how much is it?", "what's the next step?", "who wrote this?".
 
@@ -135,6 +140,9 @@ Measured with computer voices in American, British and other accents, some with 
 | 215 names of people, songs, shows, places, brands and dishes, each said by 2 voices it hadn't heard | right for 382 of 430 (89%). Before it knew names by ear it was 80% |
 | 78 things said right after another one, typed: "newest ones", "who's his caddie?", "from Greenville", "make it 4" | right for 66 (85%). Before it followed along it was half. It has since been taught the rest |
 | "Pull up a chart of..." for 260 S&P 500 companies picked at random | the right chart for 209 (80%). The speech model on its own spelled 141 of the names right (54%) |
+| 400 requests it hadn't been tried on, most with two to four things in one sentence, typed | right for 48%. 38% went to Claude whole, and 13% did something wrong or left a part out. It has since been taught those |
+| 500 more, worded the way people really talk ("bro pull up Nvidia and like put it on the hourly"), half of them said one after another, typed | right for 73%. 21% went to Claude, and 7% did something wrong. It has since been taught those |
+| 200 of those 500, said out loud by voices it hadn't heard | the same as when they're typed for 164 (82%). After it was taught the words it missed, 181 (90%) in other new voices |
 | 2,000 requests written for other assistants, typed: songs, weather, movies, restaurants, things by their name | about 70% right, 9% wrong, and the rest went to Claude |
 | 553 messages people sent to chatbots | acted on 1 by mistake |
 

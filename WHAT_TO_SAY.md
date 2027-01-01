@@ -37,7 +37,7 @@ Tap right Option twice, or say "free flow", and you don't have to hold the key a
 - "Go to Target and look for lamps" ... then "what about Costco?", "in black", "under 50 dollars"
 - "Add the first one to my cart", and "take the golf balls out of my cart". Checking out is always yours
 - "Find me a flight to Denver on Friday", "I'm hungry for pizza", "book a table for four at a steakhouse in Savannah" opens the page, and the booking is yours to make
-- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "how far is Atlanta from Charlotte?", "take me to the closest gas station", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium"
+- "How far is Savannah?", "how do I get to the airport?", "directions from Boston to New York", "how far is Atlanta from Charlotte?", "take me to the closest gas station", "directions to Charlotte by train", "show me Napa on the map", "find parking near the aquarium", "how much is gas around here?", "find the cheapest gas in Aurora", "I need gas"
 - "What time does Costco close?", "is Target open on Sunday?", "what's the number for Domino's?", "call Pizza Hut": she finds the nearest one and tells you. A call only gets as far as your Mac asking you
 - With a place up on Google Maps: "what time do they close?", "what about Saturday?", "are they any good?", "do they have outdoor seating?", "do they take reservations?", "how expensive is it?", "how far is it?", "show me the menu", "go to their website", "call them"
 - With a list of places up: "which one has the best reviews?", "which ones are open?", "what are my options?", "is the first one open?", "take me to the best one", "the cheapest one", "directions to the second one". Then "take me there" is the one she just told you about
@@ -114,7 +114,7 @@ Shannon opens Forex Factory's calendar, reads it there, and tells you. The times
 - "When MNQ hits 22,000, open my Topstep dashboard", "if Nvidia drops below 180, open CNBC". It tells you, then does it. It works for anything that opens, plays or changes a setting, and never for a trade
 - "What alerts do I have?", "move my MNQ alert to 22,100", "cancel the 21,900 alert", "cancel my price alerts", "stop watching it"
 - "How far are we from 28,000?", "how close is it to 40?": how many points or dollars away, and the percent
-- "What's moving pre-market?", "any big movers?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
+- "What's moving today?", "what's moving pre-market?", "any big movers?", "any Fed speakers today?", "what stocks are in play?", "after hours movers", "any earnings today?", "who reports tomorrow?"
 - "What are the biggest movers?", "show me the losers", "show me the greeks", "how did the market close?", "any red folder news today?", "pull up the economic calendar for next week", "unusual options activity", "the fear and greed index"
 - "Is this bullish?", "where's support?", "what pattern is this?", "why did it just drop?" go to Claude with a picture of the chart. "Why is this down today?" tells Claude which stock you mean
 - Change the ticker on TradingView yourself, and Shannon goes by what's on the chart now. It never presses anything there, so indicators, lines and TradingView's own alerts are yours to add
@@ -155,7 +155,16 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Find a Mexican restaurant near me" ... "something cheaper" ... "which ones are open now?" ... "with outdoor seating"
 - "Search Amazon for running shoes" ... "in size 11" ... "only the Nikes" ... "used ones" ... "open the cheapest one", or "the best rated one"
 - "Look up the Durham Bulls" ... "how do I get tickets?" ... "the schedule". "Look up Tesla" ... "pull up the chart"
-- "Set a timer for 20 minutes" ... "add another 5" ... "how much is left?"
+- "Set a timer for 20 minutes" ... "add another 5" ... "how much is left?" ... "cancel it"
+- "Make a grocery list with chicken, rice and broccoli" ... "add garlic" ... "take off the rice" ... "read it back"
+- "Make a note that says call Keith about the audit" ... "remind me about it tomorrow at 9"
+- "Take a screenshot" ... "open it" ... "send it to Katie": it's copied, and her message is up for you to paste it in
+- "Pull up a daily of Apple, Microsoft and Google" ... "close Google". "Pull up a chart of bitcoin and a chart of gold" ... "make them both the daily". "Pull up Nvidia" ... "what about AMD?" ... "put them side by side"
+- "Show me the Nasdaq futures on the 15" ... "five" ... "one minute"
+- "How's the market doing?" ... "how about gold?" ... "pull up the news on it"
+- "Do I have any emails from Topstep?" ... "any from Katie?". "Look up the Masters" ... "show me the highlights"
+- "Find me a hotel in Nashville for next weekend" ... "cheaper ones" ... "with a pool" ... "show me the map"
+- "Text Casey that I'm running late" ... "add that I'll be there in ten" goes in the same text, and sending it is yours
 
 ## Move around
 - With a list of results up, just say which: "the second one", "go to the first one", "the one from Golf Digest", "the Rick Shiels one". After that, "the next one" or "go back to the first one"
@@ -205,6 +214,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Copy that", "paste it into Notes", "undo", "select all", "what's on my clipboard?"
 - "Go to the end of the line", "select this paragraph", "delete the last three words", "undo the last three things", "go down two lines", "hit enter twice", "copy everything"
 - "Add a comma", "type today's date", "type my email address" (from your own card in Contacts), "make a bulleted list", "make this a heading", "make it all caps"
+- What you dictate keeps every word, to the last "for me" and "let you know". Say "question mark", "exclamation point" or "comma" and you get the mark, in texts and emails too
 
 ## Apps, windows and files
 - "Put Safari on the left and Notes on the right", "split the screen with Notes", "put this in the top right corner", "move this to my other screen", "next desktop". Then "put it back how it was"
@@ -220,7 +230,7 @@ Say only the part that's different. It works for about two minutes after Shannon
 - "Find the email from Keith about the audit" (searches Gmail), "record my screen", "paste without formatting", "open Gmail and Google Calendar side by side", "make a Google Doc called meeting notes"
 - "Open my resume", "pull up my Series 65 notes", "find the grocery list in my notes", "show me the pictures from last night", "do I have any texts?"
 - "What's my volume?", "am I in dark mode?", "how long has my computer been on?", "are there any updates for my Mac?", "is low power mode on?", "how hot is my computer?"
-- "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "how fast is my internet?"
+- "How much storage do I have left?", "what apps are open?", "why is my Mac so slow?", "how fast is my internet?", "show me my screen time"
 
 ## In the app you're in
 These go by what's in front of you, or by the app you open first: "open Excel and add a row".
@@ -304,6 +314,8 @@ With a practice test in front of you in Safari:
 - Shannon tries what you said in the words she knows before she gives up: "can you find out who wrote this" is "who wrote this", and "pull the news up on this one" is "pull up the news on this"
 - On macOS 27 she can also ask the small language model that comes with your Mac. It's free, it runs on your Mac, and it only puts your words another way: what happens after that still
   goes by all the rules here. Apple wants you to agree to its terms once: type `sudo fm license` in Terminal. Shannon finds it by herself after that, and "no" keeps her from taking that one the same way again
+- Talk the way you talk: "bro pull up Nvidia and like put it on the hourly", "um go back to my charts and then uh make it MNQ", "alright let's get to work, open my email and my calendar". What you dictate stays the way you said it
+- Just the name of something is enough: "golf videos", "IonQ news", "sports scores". In Claude's chat, those go to Claude
 - Anything else goes to Claude
 
 ## It learns as you use it
@@ -327,9 +339,14 @@ With a practice test in front of you in Safari:
 - "Remind me tomorrow at 9 to email Katie and put it on my calendar": the reminder's set, and Google Calendar's form is filled in for you to save
 - "New note, call it packing list, and add socks, shoes and a charger". "Make a new folder called taxes and open it"
 - "Find flights to Denver and then look at hotels there", "check the weather for Saturday and find me a tee time for that morning"
+- Two questions at once: "which one's the highest rated and how do I get there?", "what time does it close and what's the number?"
+- "Look for a dress shirt on Amazon, slim fit, white, under 40": what comes after the store's name counts too
+- "Open the second one" ... "go back and open the next one" ... "go back and open the first one instead"
+- "Make a list of what I need for the trip: sunscreen, tees and a charger"
 - "Sort by price, then open the cheapest one with four stars", "search YouTube for bunker shots, filter by this week and play the first one"
 - "Look for internships in Denver and filter by past week". The same works on LinkedIn: "find finance internships on LinkedIn posted in the last 24 hours"
-- "Show me gold and silver side by side on the one hour", "pull this up on the daily, then the weekly, then the monthly"
+- "Show me gold and silver side by side on the one hour", "pull this up on the daily, then the weekly, then the monthly", "give me the 1, the 5 and the 15 all at once"
+- "Get me a chart of SPY and throw VWAP on there" pulls up the chart and tells you how to put VWAP on it, since she never presses anything on TradingView
 - "Open my email and my calendar side by side". With a chart up, "put this on the left and the news for it on the right"
 - If there's a part Shannon can't do, the whole thing usually goes to Claude, so you don't get half of it
 

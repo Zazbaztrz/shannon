@@ -264,6 +264,11 @@ def playing(text):
     slower = full(rf"(?:slow (?:{IT}|{THE}{PLAYING}) down|slow down {THE}{PLAYING}|play (?:it|this|{THE}{PLAYING}) (?:(?:{LITTLE}|{LOTS}) )?slower|(?:play (?:it|this) )?in slow motion)(?: (?:{LITTLE}|{LOTS}))?", text)
     if watching and not (faster or slower):
         faster, slower = full(rf"(?:go |make it (?:go )?)?(?:(?:{LITTLE}|{LOTS}) )?faster|speed up", text), full(rf"(?:go |make it (?:go )?)?(?:(?:{LITTLE}|{LOTS}) )?slower|slow down", text)
+    if watching and not (faster or slower):  # "turn the speed down"
+        the_speed = r"(?:the |its |his |her |that )?(?:playback |video )?speed"
+        size = rf"(?: (?:{LITTLE}|{LOTS}))?"
+        faster = full(rf"(?:turn|bring|take|crank|bump|put|push) {the_speed} up{size}|(?:turn|bring|crank|bump) up {the_speed}{size}|(?:increase|raise|up) {the_speed}{size}", text)
+        slower = full(rf"(?:turn|bring|take|drop|put|knock) {the_speed} down{size}|(?:turn|bring|take|knock) down {the_speed}{size}|(?:decrease|lower|reduce|drop) {the_speed}{size}", text)
     if (faster or slower) and (watching or re.search(rf"\b(?:play|{PLAYING})\b", text, re.I)):
         return "video", ("speed", (1 if faster else -1) * (3 if size_of(text) == "lot" else 1))
     rate = full(rf"(?:(?:play|put|run|watch|set|make|have|get|change|switch|go|speed|slow|crank|bump|kick|jack|turn|push|take|drop|bring|ramp)(?: (?:{IT}|{THE}{PLAYING}))?(?: (?:up|down|back))?(?: (?:at|in|on|to))? )?(?:a )?(?P<r>three quarters?|a quarter|one and (?:a|one) quarter|one and three quarters|double|twice|two times|two|2|triple|half|normal|regular|one and a half|one point (?:two five|five|seven five|two|seven)|zero point five|point five|\d?\.\d+|1)(?: ?x| times)?(?: the)?(?: (?:the )?(?:playback )?speed| the normal speed)", text) or full(
@@ -416,6 +421,8 @@ def typing(text):
         return "type mine", next(name for name, found in mine.groupdict().items() if found)
     if re.match(r"what (?:i|we|you)\b", words, re.I) and match["h"]:  # "put what I copied here" is a paste
         return None
+    if re.match(r"(?:(?:the|my|your|our|his|her) [\w' ]{1,24}? (?:is|are|was|were|isn't|works|has|will)\b|check (?:your|my|the)\b)", words, re.I) and match["t"]:
+        return "type", words  # "type the code is 4521": it says something, so it isn't a code for Claude to write
     if re.match(r"(?:in|into|to|on|onto|at|code|something|anything)\b", words, re.I) or re.search(r"\b(?:claude|the chat|chat ?box|search (?:bar|box|field)|address bar|url bar)\b", words, re.I) or re.match(r"(?:me |up )?(?:an?|the|some) (?:[\w'\-]+ ){0,3}(?:e-?mails?|letters?|lists?|essays?|reports?|summar(?:y|ies)|paragraphs?|sentences?|messages?|stor(?:y|ies)|poems?|tables?|code|scripts?|responses?|repl(?:y|ies)|words?|phrases?|notes?|documents?|memo)\b", words, re.I) or re.fullmatch(r"(?:it|that|this|them|these|those|up)(?: (?:all|up|out|in|down|again|here|there|for me|over|neatly|properly))*", words, re.I) or re.match(r"(?:of|the following|[a-d]|one|two|1|2|error|safe|safety|hints?|annotations?|system|check\w*)\b", words, re.I):
         return None
     return "type", words
@@ -741,6 +748,10 @@ def files(text):
     if full(r"(?:open|show|pull up|find|get|bring up|see|let me see|where(?:'s| is))(?: me)?(?: up)? (?:the |that |my )?screen ?shot (?:from |i took )?(?:today|earlier|just now|a (?:minute|second) ago|from (?:today|earlier))", text):
         return "newest", "screenshot"
     just = r"(?: (?:that )?(?:(?:i|we) (?:just )?(?:took|downloaded|saved|made|grabbed|got)|you (?:just )?(?:took|grabbed))(?: (?:yesterday|today|earlier(?: today)?|last night|this (?:morning|afternoon|evening)|just now|a (?:minute|second|while|few minutes) ago))?)"
+    few = full(rf"(?:open|show|pull up|find|get|bring up|see|let me see)(?: me)?(?: up)? {THE}(?:latest|last|most recent|newest) (?P<n>two|three|four|five|couple(?: of)?|few|[2-5]) (?P<k>screen ?shots|downloads|pdfs|pictures|photos){just}?", text)
+    if few:  # "pull up my last three screenshots"
+        many = {"couple": 2, "couple of": 2, "few": 3}.get(few["n"].lower()) or int(number(few["n"]) if not few["n"].isdigit() else few["n"])
+        return "newest", f"{many} {re.sub(r' ', '', few['k'].lower())}"
     match = full(rf"(?:open|show|pull up|find|get|bring up|see|let me see|where(?:'s| is))(?: me)?(?: up)? {THE}(?:latest|last|most recent|newest) (?P<k>screen ?shot|download|{FILE}){just}?", text) or full(
         rf"(?:open|show|pull up|find|get|bring up|see|let me see|where(?:'s| is))(?: me)?(?: up)? (?:the |that |my )?(?P<k>screen ?shot|download|{FILE}){just}", text)
     if match:
@@ -789,7 +800,7 @@ def notes(text):
     if match and len(match["t"].split()) >= 2 and not re.search(r"\b(?:on (?:the|this) (?:doc|page|slide|issue|pr|ticket)|to the (?:client|team|memo|email)|in the (?:code|readme|doc))\b", match["t"], re.I):
         words = re.sub(r"^(?:of|called|named|titled|that(?= (?:my|the|our|i|we|he|she|they|it|there|\w+(?:'s| is| are| was| has| owes?| wants?| needs?))\b)) (?=\w)", "", spelled_right(match["t"]), flags=re.I)
         return "note", words[0].upper() + words[1:]
-    match = full(r"(?:add|put|write|jot|save)(?: down)? (?P<t>(?!(?:this|that|it|these|those|a|an|another|what|everything)\b).+?) (?:to|in|into|on|down in) (?:my |the )notes(?: app)?", text)
+    match = full(r"(?:add|put|write|jot|save)(?: down)? (?P<t>(?!(?:this|that|it|these|those|a|an|another|what|everything|the (?:transcript|whole|entire|video|article|page|link|chart|picture|screenshot|answer|summary))\b).+?) (?:to|in|into|on|down in) (?:my |the )notes(?: app)?", text)
     if match and len(match["t"].split()) <= 25:
         words = spelled_right(match["t"])
         return "note", words[0].upper() + words[1:]
@@ -1058,6 +1069,13 @@ def reminders(text, now=None):
     if not match or not match["t"] and not match["k"]:
         return None
     rest = match["t"].strip(" ,.")
+    saturday = f"{'today' if now.weekday() > 4 else 'on Saturday'}"
+    rest = re.sub(r"\b(?:this|over the|on the) weekend\b", saturday, rest, flags=re.I)
+    its_own = re.search(rf"[\s,]+(?:about|for) (?:this |next )?{A_DAY}$", rest, re.I) if match["r"] and not re.match(r"(?:about|for)\b", rest, re.I) else None
+    if its_own and its_own.start() > 3:  # "remind me to book a tee time for Saturday": Saturday is when he plays, and too late to remind him
+        first = reminders(f"remind me {rest[: its_own.start()]}", now)
+        if first and first[0] == "reminder":
+            return "reminder", (first[1][0] + rest[its_own.start() :].rstrip(" ."), first[1][1])
     hour = rf"(?P<h>\d{{1,2}}|{'|'.join(HOURS)})"
     rest = re.sub(r"^(?:of|a|it|that|if|had|add|ad)\s+(?=(?:\d{1,2}(?::\d\d)?|noon|midnight)\b)", "at ", rest, flags=re.I)  # "at 5", misheard
     rest = re.sub(rf"\bhalf past {hour}\b", lambda m: f"{HOURS.get(m['h'].lower()) or m['h']}:30", rest, flags=re.I)
@@ -1170,7 +1188,7 @@ PANES = {
     "sound|audio|volume": "com.apple.Sound-Settings.extension", "displays?|screen|monitor": "com.apple.Displays-Settings.extension", "wi-?fi|wireless|internet": "com.apple.wifi-settings-extension", "network": "com.apple.Network-Settings.extension", "bluetooth": "com.apple.BluetoothSettings",
     "battery|power": "com.apple.Battery-Settings.extension", "notifications?": "com.apple.Notifications-Settings.extension", "keyboard": "com.apple.Keyboard-Settings.extension", "track ?pad": "com.apple.Trackpad-Settings.extension", "mouse": "com.apple.Mouse-Settings.extension",
     "privacy|security|privacy and security|permissions?": "com.apple.settings.PrivacySecurity.extension", "accessibility": "com.apple.Accessibility-Settings.extension", "software updates?|update": "com.apple.Software-Update-Settings.extension", "wallpaper|background": "com.apple.Wallpaper-Settings.extension",
-    "dock|desktop and dock|desktop": "com.apple.Desktop-Settings.extension", "focus|do not disturb": "com.apple.Focus-Settings.extension", "appearance|theme": "com.apple.Appearance-Settings.extension", "general|mac|computer": "", "printers?|printer and scanner": "com.apple.Print-Scan-Settings.extension",
+    "dock|desktop and dock|desktop": "com.apple.Desktop-Settings.extension", "focus|do not disturb": "com.apple.Focus-Settings.extension", "screen ?time": "com.apple.Screen-Time-Settings.extension", "appearance|theme": "com.apple.Appearance-Settings.extension", "general|mac|computer": "", "printers?|printer and scanner": "com.apple.Print-Scan-Settings.extension",
     "storage": "com.apple.settings.Storage", "lock ?screen": "com.apple.Lock-Screen-Settings.extension", "date and time|date|clock": "com.apple.Date-Time-Settings.extension", "microphone": "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone",
 }
 
@@ -1544,6 +1562,11 @@ def answers(text):
     if worked_out:
         return "answer", ("say", worked_out)
     result = sums(text)
+    points = full(rf"(?:what(?:'s| is)|how much is|calculate|compute)?\s*\$?(?P<a>{NUMBER}) minus \$?(?P<b>{NUMBER}) (?P<o>times|multiplied by|x|divided by|over) \$?(?P<c>{NUMBER})", text) if result is not None and result < 0 else None
+    a, b, c = [number(points[name]) for name in "abc"] if points else (None, None, None)
+    if None not in (a, b, c) and a >= b and c:  # "21950 minus 21900 times 2": the points, and then what they're worth
+        times = points["o"].lower() in ("times", "multiplied by", "x")
+        return "answer", ("say", f"{neat((a - b) * c if times else (a - b) / c)}, in the order you said it. {'Multiplying' if times else 'Dividing'} first, it's {neat(result)}.")
     if result is not None:
         return "answer", ("say", neat(result))
     return None
@@ -1624,7 +1647,7 @@ ABOUT_PAGE = re.compile(r"\bthis (?:page|article|website|web ?page|site|post|thr
 
 def showing(text):
     """"Look at my screen and tell me..." goes to Claude with a picture."""
-    if full(r"(?:show|send|give) (?:claude|you) (?:my|the|this|what's on my|a (?:picture|screen ?shot|photo|shot) of (?:my|the|this))? ?(?:screen|screen ?shot|what i'm (?:looking at|seeing|doing))|(?:show|send) (?:my|the|this) screen to (?:claude|you)|(?:show|send|give) (?:claude|you) a screen ?shot|show (?:this|that|it) to claude|(?:show|send) claude (?:this|that)|screen ?shot (?:this|that|it|my screen)?,? ?and (?:send|show|give) (?:it|that|this) to (?:claude|you)|screen ?shot (?:this|that|it|my screen)?,? ?and (?:send|show|give) (?:claude|you) (?:it|that|this)", text):
+    if full(r"(?:show|send|give) (?:claude|you) (?:my|the|this|what's on my|a (?:picture|screen ?shot|photo|shot) of (?:my|the|this))? ?(?:screen|screen ?shot|what i'm (?:looking at|seeing|doing))|(?:show|send) (?:my|the|this) screen to (?:claude|you)|(?:show|send|give) (?:claude|you) a screen ?shot|show (?:this|that|it) to claude|(?:show|send) claude (?:this|that)|(?:screen ?shot (?:this|that|it|my screen)?|(?:take|grab|get|snap) (?:a |an )?(?:picture|photo|pic|shot) of (?:my|the|this) ?(?:screen|page|chart|window)?),? ?and (?:send|show|give) (?:it|that|this) to (?:claude|you)|screen ?shot (?:this|that|it|my screen)?,? ?and (?:send|show|give) (?:claude|you) (?:it|that|this)", text):
         return "look", "look at my screen"
     if LOOK.match(text) and len(text.split()) <= 60 and not re.search(r"\b(?:i|we|you)(?:'ve| have| just)? (?:sent|shared|gave|made|attached|uploaded|pasted|wrote|built|posted)\b|\battached\b", text, re.I):
         return "look", text
@@ -1676,7 +1699,11 @@ def about_page(text):
 SCREENS = r"(?:screen|monitor|display)"
 SLIDES = re.compile(r"keynote|powerpoint|preview|acrobat|books|docs\.google\.com/presentation|canva\.com|\.pdf(?:$|[?#])", re.I)
 COUNT = rf"(?P<n>{NUMBER}|couple(?: of)?|few)"
-PEOPLE = r"(?:(?i:mom|mama|mommy|dad|daddy|grandma|grandpa)|(?i:my) (?:mom|dad|brother|sister|girlfriend|boyfriend|wife|husband|roommate|boss)|[A-Z][\w'\-]+(?: (?!I\b|I'|That|Saying|About|The|It|On|At|To|And|Please)[A-Z][\w'\-]+)?)"
+A_WHOLE_MESSAGE = re.compile(  # it starts like something to send, "the memo", but it says something: "the market is crazy today"
+    r"(?:the|my|our|his|her) (?!(?:link|url|page|site|article|story|video|recipe|screenshot|picture|photo|address|file|memo|chart|location|number|song|playlist|email|note)\b(?! (?:is|was|isn't|wasn't|works|worked|looks|looked|has|will|won't|just|got|came|went|goes|says|said|needs|didn't|doesn't)\b))[\w' ]{2,40}?(?:'s|\b(?:is|are|was|were|isn't|aren't|wasn't|has|have|hasn't|will|won't|looks?|got|just|starts|started|opens|opened|closes|closed|said|says|can|can't|needs?|broke|died|goes|came|comes|did|does|didn't|doesn't|went|feels?|hurts?|sucks?|crashed))\b.*\w|"
+    r"when (?:are|is|do|does|did|will|can|should|was|were) .*\w|(?:if|when) (?:you|we|i|they|he|she)\b.{12,}|"
+    r"on (?:my|the|our) way\b.*|in (?:a |the |my )?(?:meeting|class|car|traffic|bed|line|office|gym|shower|middle)\b.*|at (?:work|home|school|lunch|dinner|practice|the (?:store|gym|office|airport|house|beach|course|range|bank|doctor)|my (?:desk|parents'?|mom's|dad's|house|place))\b.*|for real\b.*", re.I)
+PEOPLE = r"(?:(?i:mom|mama|mommy|dad|daddy|grandma|grandpa)|(?i:my) (?:mom|dad|brother|sister|girlfriend|boyfriend|wife|husband|roommate|boss)|[A-Z][\w'\-]+(?: (?!I\b|I'|That|Saying|About|The|It|On|At|To|And|Please|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Tomorrow|Today|Tonight|Happy|Good|Merry|Can\b|Are|Do\b|Did|What|When|Where|Why|How|Let|Don|Just|Yes|Yeah|No\b|Ok|Hey|Hi\b|Hello|Sorry|Thank|Call\b|Bring|We\b|He\b|She\b|They|My\b|Your|If\b|Is\b|Was\b|Will you|Would|Could|Should|Congrat|Love\b|Miss\b|Ask\b|Tell\b|Back\b|Running|Almost|Still|Never|Maybe|This|There|Here)[A-Z][\w'\-]+)?)"
 
 
 def more_of_your_mac(text):
@@ -1735,12 +1762,18 @@ def more_of_your_mac(text):
         return None  # "text Kyle and Katie": one text can only be got ready for one person, so Claude helps with that
     if match and re.match(r"(?:send|shoot)\s+(?!a\b|an\b)", text, re.I) and not match["t"]:
         match = None  # "send Kyle the memo" is for Claude
+    a_ticker = match and re.fullmatch(r"(?P<a>\S+) (?P<b>\S+)", match["w"])
+    if a_ticker and re.match(r"(?:is|are|was|looks?|just|went|hit|dropped|ripped|closed|opened|ran|got|has|did|broke)\b", match["m"], re.I) and a_ticker["a"].lower() != "my" and __import__("commands").one_market(a_ticker["b"]):  # "text Sam Nvidia is up five percent"
+        match = {"w": a_ticker["a"], "m": f"{a_ticker['b']} {match['m']}", "t": match["t"]}
+    if match and A_WHOLE_MESSAGE.match(match["m"]) and len(match["m"].split()) <= 60:
+        said = match["m"].strip()
+        return "text", (re.sub(r"^my ", "", match["w"]), said[0].upper() + said[1:])
     if match and not re.match(r"(?:about|back|when|if|the|my|for|with|on|in|at|analysis|processing|size|box|field|color|message|thread)\b", match["m"], re.I) and len(match["m"].split()) <= 60:
         said = match["m"].strip()
         if FRONT["page"].startswith("http") and full(r"(?:this|the|that) (?:link|page|article|video|site|website|recipe|chart|url|post|story|clip|song|listing)", said):
             said = "<this page>"
         asks = re.match(r"(?:(?:and|then|to)[\s,]+)*ask(?:ing)?\b[\s,]*(?P<q>.+)", said, re.I)
-        if asks:  # "text Taylor and ask if he's coming"
+        if asks:  # "text Casey and ask if he's coming"
             said = questions.to_them(asks["q"])
         else:
             said = questions.and_then(said)

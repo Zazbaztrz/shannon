@@ -81,5 +81,22 @@ for place, text in (  # the same words where they mean what they say
     at(place)
     check(f"[{place}] {text}: left as it is", misheard.put_right(text), text)
 
+# the start of it: "bro", "yo", "um" and "alright" come out as something else
+for place, heard, meant in (
+    ("the news", "I'll go back to my charts and then I'll make it a MNQ", "Go back to my charts and make it MNQ"), ("a chart", "I'll right switch it to Tessa real quick.", "Alright switch it to Tesla real quick."), ("the news", "Row what time does the market open tomorrow?", "What time does the market open tomorrow?"),
+    ("the news", "You turn off my Wi-Fi", "Turn off my Wi-Fi"), ("a video", "RoMate this full screen and turn it up.", "Make this full screen and turn it up."), ("a video", "You'll go to the next one.", "Go to the next one."), ("the news", "Let's pull up oil and gold and Seether doing", "Let's pull up oil and gold and see how they're doing"),
+    ("the news", "Pull up like a 5 minute chart of the S and a 5 minute of NQ.", "Pull up like a 5 minute chart of ES and a 5 minute of NQ."), ("the news", "Pull up the panther's score.", "Pull up the Panthers score."), ("the news", "Hit me the phone number for the ocean course.", "Get me the phone number for the ocean course."),
+    ("a chart", "Throw on the 2, 100 day moving average.", "Throw on the 200 day moving average."), ("a chart", "We're support on this.", "Where's support on this."), ("a search", "search for tight list fittings near me.", "search for Titleist fittings near me."), ("a chart", "Compare this to QQQQ", "Compare this to QQQ"),
+    ("a store", "Fill me ones with free shipping.", "Show me ones with free shipping."), ("the news", "was the next Fed meeting.", "When's the next Fed meeting."), ("the news", "But on the news.", "Put on the news."),
+    ("the news", "Let's pull up oil and gold and see there doing", "Let's pull up oil and gold and see how they're doing"), ("the news", "I'm go back to my charts and then I make an MNQ.", "Go back to my charts and make it MNQ."), ("a chart", "Roaches put it on the 5.", "Put it on the 5."), ("Spotify", "Row skip this and turn it up.", "Skip this and turn it up."),
+    ("the news", "Pull up the panther score.", "Pull up the Panthers score."), ("a video", "Skip to where he toss about grip.", "Skip to where he talks about grip."), ("the news", "What's 15% of 2, 140?", "What's 15% of 240?"), ("the news", "Let me know when MNQ hits 2, 150", "Let me know when MNQ hits 250"),
+    # and these stay as they are
+    ("the news", "Pages 2, 140 and 150", "Pages 2, 140 and 150"), ("the news", "I'm going back to my charts", "I'm going back to my charts"), ("the news", "a tiger game", "a tiger game"),
+    ("the news", "I'll go back to bed", "I'll go back to bed"), ("Claude", "I'll pull up my charts later", "I'll pull up my charts later"), ("the news", "You make this look easy", "You make this look easy"), ("the news", "Pull up a chart of the S and P", "Pull up a chart of the S and P"), ("the news", "I'll open the store tomorrow morning", "I'll open the store tomorrow morning"),
+    ("the news", "Row the boat", "Row the boat"), ("the news", "the panther's habitat", "the panther's habitat"), ("the news", "Search for Seether", "Search for Seether"),
+):
+    at(place)
+    check(f"[{place}] {heard}", misheard.put_right(heard), meant)
+
 print(f"{checked} misheard words checked, {wrong} wrong")
 sys.exit(bool(wrong))

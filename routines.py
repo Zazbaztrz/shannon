@@ -111,7 +111,7 @@ def about(text, has_some=None):
                 continue
             at = f"{moment[0]}:{moment[1]:02}"
         what = re.sub(r"^(?:then|and|please|i want you to|you should|can you|you)[\s,]+", "", said["what"].strip(" ,"), flags=re.I)
-        what = re.sub(r"^(?P<n>\S.{1,40}?) (?:to (?:be )?)?(?:open(?:s|ed)?(?: up)?|comes? up|pops? up|pulled up|brought up|up)$", r"open \g<n>", what, flags=re.I)  # "I want MNQ pulled up", "TradingView opens"
+        what = re.sub(r"^(?P<n>(?!(?:the )?(?:stock |futures )?markets?\b)\S.{1,40}?) (?:to (?:be )?)?(?:open(?:s|ed)?(?: up)?|comes? up|pops? up|pulled up|brought up|up)$", r"open \g<n>", what, flags=re.I)  # "I want MNQ pulled up", "TradingView opens"
         ready = everyday.later(f"In 10 minutes, {'Shannon, ' if name else ''}{what}")
         if ready and ready[0] == "refuse":
             return ready

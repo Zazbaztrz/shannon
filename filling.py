@@ -73,6 +73,9 @@ def one(text, more=False):
             continue  # "make the title bigger"
         return box, match["q"], asks is MAKE_IT  # "change the message to ...". Otherwise what you've written stays
     if composing():
+        as_it = re.fullmatch(rf"{SO}(?:put|set|make|have|type|write)(?: in)? (?:the |a |my )?subject(?: line)? (?:as|to|to be|to say|be|is) (?P<q>\S.*)", text, re.I)  # "put subject as weekly update"
+        if as_it:
+            return "subject", as_it["q"], True
         match = SUBJECT.fullmatch(text)
         if match and not A_REMARK.match(match["q"]):
             return "subject", match["q"], True
@@ -108,11 +111,13 @@ def single(text, more=False):
     if not first:
         return None
     box, words, instead = first
+    if box == "subject" and re.match(r"(?:bold|bolder|bigger|smaller|larger|cent(?:er|re)(?:ed)?|italics?|underlined?|red|blue|black|green|all caps|capital)\b", words.strip(), re.I):
+        return None  # "make the title bold" is how it looks
     return "fill", (box, tidied(box, words), instead or box == "subject" and not re.match(rf"{SO}(?:add|insert)\b", text, re.I))  # a subject is one line, so a new one takes its place
 
 
 def pieces(text, more=False):
-    """The boxes in a sentence, one after the other: "to Taylor, subject stocks, and in the message say let's plan for another class"."""
+    """The boxes in a sentence, one after the other: "to Casey, subject stocks, and in the message say let's plan for another class"."""
     for join in AND_THEN.finditer(text):
         left = join.start() and single(text[: join.start()], more)
         rest = left and pieces(text[join.end():], True)

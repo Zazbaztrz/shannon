@@ -91,7 +91,7 @@ clock_right = controls.clock_right
 
 
 ROUND_THE_BELL = re.compile(  # "5 minutes before the close", "when the market opens tomorrow"
-    rf"(?:(?:for |at )?(?P<n>{controls.NUMBER}|an?|a few|a couple(?: of)?|half an) (?P<u>minutes?|mins?|hours?) (?P<w>before|after|prior to|past) (?:the )?|(?:right )?(?:for|at|when|on|until|till|once|as soon as) (?:the )?)(?:stock )?(?:market(?:'s)? )?(?P<b>opens?|closes?|opening(?: bell)?|closing(?: bell)?|bell)\b(?! (?:day|night|house|mic|of|ceremony|costs?|date|act|line|party|weekend|game|up shop|season))(?P<t> tomorrow)?", re.I)
+    rf"(?:(?:for |at )?(?P<n>{controls.NUMBER}|an?|a few|a couple(?: of)?|half an) (?P<u>minutes?|mins?|hours?) (?P<w>before|after|prior to|past) (?:the )?|(?:right )?(?:for|at|when|on|until|till|once|as soon as) (?:the )?|(?P<w2>before|after) (?:the )?)(?:stock )?(?:market(?:'s)? )?(?P<b>opens?|closes?|opening(?: bell)?|closing(?: bell)?|bell)\b(?! (?:day|night|house|mic|of|ceremony|costs?|date|act|line|party|weekend|game|up shop|season))(?P<t> tomorrow)?", re.I)
 
 
 def round_the_bell(text, now):
@@ -101,9 +101,11 @@ def round_the_bell(text, now):
     found = ask and ROUND_THE_BELL.search(text, ask.end())
     if not found or found["b"].lower() == "bell" and not found["w"]:
         return None
+    if re.search(r"\b(?:at|by|around) (?:\d|noon|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|eleven\b|twelve\b)|\bin (?:an?|\d+|\w+) (?:minutes?|hours?)\b", text[ask.end() : found.start()] + text[found.end() :], re.I) and not found["n"]:
+        return None  # "at 9:25 to get ready for the open" says when already
     closes = "clos" in found["b"].lower() or found["b"].lower() == "bell"
     count = {"a": 1, "an": 1, "half an": 0.5, "a few": 3, "a couple": 2, "a couple of": 2}.get((found["n"] or "").lower()) or controls.number(found["n"] or "0") or 0
-    shift = timedelta(minutes=count * (60 if (found["u"] or "").lower().startswith("h") else 1) * (-1 if re.match(r"before|prior", found["w"] or "", re.I) else 1))
+    shift = timedelta(minutes=-15 if (found["w2"] or "").lower() == "before" else 5) if found["w2"] else timedelta(minutes=count * (60 if (found["u"] or "").lower().startswith("h") else 1) * (-1 if re.match(r"before|prior", found["w"] or "", re.I) else 1))
     start = datetime(now.year, now.month, now.day) + timedelta(days=1) if found["t"] else now
     when = bell(closes, max(now, start) - min(shift, timedelta(0)))
     when = when and when + shift
@@ -227,6 +229,10 @@ TOGETHER = re.compile(  # one thing, for all the "and"
     r"salt and vinegar \w+|sour cream and onion \w+|bath and body \w+|johnson and johnson|black and decker|dolce and gabbana)\b", re.I)
 
 
+TO_DO = (r"(?:(?:call|e-?mail|text|message|book|buy|get|pick|drop|send|finish|start|write|read|study|clean|wash|pay|order|schedule|ask|tell|check|fix|go|meet|print|return|cancel|renew|sign|submit|apply|practice|work|walk|feed|make|cook|do|review|update|post|register|"
+         r"prepare|prep|pack|plan|find|look|research|watch|take|bring|set|talk|reply|respond|follow|confirm|organi[sz]e|download|install|back|charge|mow|vacuum|hit|stop|grab|turn|move|put|add|file|mail|visit|see|learn|edit|record|upload|reschedule|order|refill)\b)")
+
+
 def items_in(said, which):
     """["Eggs", "Bacon"] from "eggs and bacon" for the store. Anywhere else "call mom and dad" is one thing."""
     kept = {}
@@ -235,7 +241,7 @@ def items_in(said, which):
         kept[f"\x00{len(kept)}\x00"] = match.group()
         return list(kept)[-1]
 
-    parts = re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+(?:also\s+)?(?:(?:a|an|some|the)\s+)?" if re.search(r"grocer|shopping|packing|costco|target|walmart|publix|teeter|depot|lowe", which, re.I) else r"\s*;\s*", TOGETHER.sub(hold, said))
+    parts = re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+(?:also\s+)?(?:(?:a|an|some|the)\s+)?" if re.search(r"grocer|shopping|packing|costco|target|walmart|publix|teeter|depot|lowe", which, re.I) else rf"\s*;\s*|\s*,\s*(?:and\s+|then\s+)*(?={TO_DO})|\s+and\s+(?:also\s+|then\s+)*(?={TO_DO})", TOGETHER.sub(hold, said))
     found = []
     for part in parts:
         for mark, words in kept.items():

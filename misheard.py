@@ -17,6 +17,16 @@ START = r"^((?:(?:okay|ok|now|and|alright|all right|so|please|shannon|hey|can yo
 ENDS = r"(?=[\s.!]*$|,? (?:and|then|center|underline|italicize|highlight)\b)"
 RULES = [(where, re.compile(heard, re.I), meant) for where, heard, meant in (
     # anywhere
+    ("away from Claude", r"^(?:i'll|i will|you'll|you) (?=(?:go back to (?!bed\b|sleep\b|work\b|school\b|it\b)|go to the (?:next|last|first|previous)|pull up|turn (?:on|off|up|down)|put on|switch (?:it|to|this)|close (?:this|that|it)|scroll|skip (?:this|ahead|back|to)|search)\b(?!.*\b(?:later|tomorrow|tonight|soon|when|after|if|once|next week)\b))(\w)", lambda match: match[1].upper()),
+    ("away from Claude", r"(?<=\w)((?:,? and)? then|,? and) i'll (?=(?:make|go|pull|open|put|turn|switch|play|close|scroll|set|click)\b)", " and "), ("a chart", r"\bmake it an? (?=(?-i:[A-Z]{2,4})\b)", "make it "), ("away from Claude", r"\bmake it an? (?=(?:MNQ|MES|MCL|MGC|NQ|ES|CL|GC|SPY|QQQ)\b)", "make it "),
+    ("", r"^i'll right,? (?=(?:switch|go|pull|open|let's|now|make|put|turn|so|play|next|close|show)\b)", "Alright "), ("", r"^(?:row|ro|roe|brow|brah|bra|grow|rowe)[\s,]+(?=(?:what|who|when|where|how|why|is|pull up|open|go to|put on|play|turn|show me|switch|make|close|skip|search|look|find|let's|can you|just)\b)(\w)", lambda match: match[1].upper()), ("", r"^(?:romate|ro mate|rome ate|room ate|roommate),? (?=(?:this|it|that)\b)", "Make "),
+    ("", r"\b(?:seether|see there|see their) doing\b", "see how they're doing"), ("", r"^i'm (?=go back\b)(\w)", lambda match: match[1].upper()), ("", r"^(?:roaches|roach|rogers|roger|brochures?)[\s,]+(?=(?:put|pull|go|open|make|play|turn|skip|switch|show|close)\b)(\w)", lambda match: match[1].upper()),
+    ("", r"(?<=\w)(?:,? and)? then i make (?:an? |it )?(?=(?:MNQ|MES|MCL|MGC|NQ|ES|CL|GC|SPY|QQQ)\b)", " and make it "), ("", r"\b(he|she|they) toss(?:es)? about\b", r"\1 talks about"), ("", r"\b(of|at|hits?|reach(?:es)?|above|below|past|under|over) ([1-9]), 1(\d\d)\b(?!,)", r"\1 \2\3"),
+    ("", r"\b(panther|falcon|cowboy|raven|steeler|packer|laker|celtic|gamecock|hornet|hurricane|yankee|dodger|bronco|bengal|buccaneer|texan|jaguar|seahawk|cardinal|viking|dolphin|patriot) (?=(?:score|schedule|roster|highlights|record|stats|standings)\b)", lambda match: f"{match[1].capitalize()}s "), ("", r"\b(chart|minute|daily|hourly|weekly|minutes?) (of|on|for) the S(?=[\s.,?!]|$)(?!,? ?(?:&|and|n) ?P\b)", r"\1 \2 ES"),
+    ("", r"\b(panther|falcon|cowboy|eagle|giant|raven|steeler|packer|saint|brave|warrior|laker|celtic|tiger|gamecock|bulldog|hornet|hurricane|yankee|dodger|bronco|bengal|brown|lion|bear|viking|buccaneer|commander|patriot|dolphin|bill|jet|colt|texan|jaguar|titan|charger|raider|chief|ram|seahawk|cardinal)'s (?=(?:score|game|schedule|roster|highlights|record|stats|standings)\b)", lambda match: f"{match[1].capitalize()}s "),
+    ("", r"^(?:hit|hid|yet|kit|bet) me (?=(?:the|a|an|some|my) (?:phone|number|directions|chart|weather|news|price|address)\b)", "Get me "), ("", r"\b([1-9]), ?100 (?=(?:day|period|week|ema|sma)\b)", r"\g<1>00 "), ("", r"\btight(?:er)? list\b|\btidal list\b", "Titleist"), ("", r"\bQQQQ+\b", "QQQ"),
+    ("", r"^(?:fill|chill|sho|shew|shown|feel|shall) me (?=(?:(?:the|some|only|just) )?(?:ones?|more|pictures|videos|how|what|my)\b)", "Show me "), ("", r"^was the next (?=(?:fed|fomc|cpi|jobs|earnings|meeting|game|flight|tournament)\b)", "When's the next "), ("", START + r"but on (?=(?:the|a) (?:news|music|game|radio|tv|song|movie|podcast|playlist)\b)", r"\1Put on "),
+    ("a chart", r"\b(switch|change|flip|go|move)( it)?( over)? to tess?a\b", r"\1\2\3 to Tesla"), ("a chart", r"^we're (?=(?:support|resistance)\b)", "Where's "),
     ("", START + r"(?:but|putt|pud) on (?=(?:some|my) (?!(?:days?|nights?|mornings?|occasions?|levels?|weekends?|other|own|part|way|mind|side|phone|computer)\b)\w+(?: [\w']+){0,2}[\s.!]*$)", r"\1Put on "),
     ("", r"\b(?:soo|sue),? she\b|\bsoo,? shi\b|\bso,? she(?= (?:spots?|places?|bars?|restaurants?|near|rolls?|joints?)\b)", "sushi"),
     ("", START + r"(?:frink|shriek|fringe|rink|drink|brink) (?=(?:this|that|the|my) (?:window|browser|safari)\b)", r"\1Shrink "),
@@ -74,7 +84,7 @@ RULES = [(where, re.compile(heard, re.I), meant) for where, heard, meant in (
 def put_right(text):
     """What you said, with what it heard wrong put right for the app or page in front of you."""
     here, straight = f"{controls.FRONT.get('page') or ''} {controls.FRONT.get('app') or ''}", text.replace("\u2019", "'")
-    fits = {"", *(where for where, which in IN_FRONT.items() if re.search(which, here, re.I))}
+    fits = {"", *(() if controls.CLAUDE_APP.search(controls.FRONT.get("app") or "") else ("away from Claude",)), *(where for where, which in IN_FRONT.items() if re.search(which, here, re.I))}
     for where, heard, meant in RULES:
         if where in fits:
             straight = heard.sub(meant, straight)

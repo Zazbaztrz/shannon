@@ -2,6 +2,7 @@
 
 import re
 import sys
+import time
 
 import aware
 import commands
@@ -321,6 +322,44 @@ check("GitHub has tags of its own", commands.fix_words("Go to the latest tag") =
 for said in ("Do I have any YouTube tabs open?", "Do I have a YouTube tab open?", "Is there a YouTube tab open?", "Do I have any tabs of YouTube open?", "Is YouTube open in a tab?", "Have I got YouTube open?"):
     start()
     check(f"{said}", (commands.parse(said) or ("",))[0] == "aware" and commands.parse(said)[1][0] == "open", commands.parse(said))
+
+# a list she showed you, and some of those are closed since
+CHARTS = [{"window": "1", "index": str(n), "current": n == 1, "address": f"https://www.tradingview.com/chart/?symbol={symbol}", "title": title} for n, (symbol, title) in enumerate((("TVC%3AGOLD", "GOLD 3,576.480 \u25b2 +1.46% Unnamed"), ("AAPL", "AAPL 250.00 \u25bc \u22120.78% Unnamed"), ("MSFT", "MSFT 457.31 \u25bc \u22121.05% Unnamed")), 1)]
+start(row=[dict(tab) for tab in CHARTS])
+say("What tabs do I have open")
+check("gold is the metal, and not a company called Gold.com", "1. Gold chart, up 1.46%" in Mac.shown[-1] if isinstance(Mac.shown[-1], str) else "Gold chart, up 1.46%" in str(Mac.shown[-1]), Mac.shown[-1])
+NOW["tabs"] = NOW["tabs"][:1]  # you closed the other two
+say("Go to my TradingView tab")
+check("closed since: there's only one it could be", NOW["went"] == [CHARTS[0]["address"]] and "Which one?" not in str(Mac.shown[-1]), (NOW["went"], Mac.shown[-1:]))
+start(row=[dict(tab) for tab in CHARTS])
+say("What tabs do I have open")
+NOW["tabs"] = NOW["tabs"][:2]
+say("Go to my TradingView tab")
+check("closed since: and it isn't offered", "Which one?" in str(Mac.shown[-1]) and "Microsoft" not in str(Mac.shown[-1]), Mac.shown[-1:])
+for text, wanted in {"Go to 9": ("tab", ("number", 9)), "Switch to 3": ("tab", ("number", 3))}.items():
+    start()
+    got = commands.parse(text)
+    check(f"{text}: the tab with that number", got == commands.parse(re.sub("to ", "to tab ", text)) and got and got[0] == "tab", got)
+controls.FRONT.update(page="https://www.tradingview.com/chart/?symbol=NASDAQ%3AIONQ", title="IONQ 34.00 \u25b2 +6.08% Unnamed")
+got = commands.parse("Go to 5")
+check("but on a chart, it's the five minute", bool(got and got[0] == "url" and "interval=5" in got[1]), got)
+
+# "make them both the hourly": the two charts that are up, and not two more tabs
+chart = lambda symbol, frame="": f"https://www.tradingview.com/chart/?symbol={symbol}" + (f"&interval={frame}" if frame else "")
+up = [{"window": "1", "index": str(n), "current": n == 3, "address": address, "title": "A tab"} for n, address in enumerate(("https://mail.google.com/", "https://www.tradingview.com/chart/AbC/?symbol=TSLA", "https://www.tradingview.com/chart/AbC/?symbol=AAPL"), 1)]
+went, opened, real = [], [], (safari.go_to, safari.open_page)
+safari.go_to, safari.open_page = (lambda tab, address="": went.append((tab["index"], address)) or True), (lambda page, new_tab=False: opened.append(page) or True)
+for before, pages, in_place, name in (
+    ([chart("TSLA"), chart("AAPL")], [chart("TSLA", 60), chart("AAPL", 60)], True, "the same two on another time frame"), ([], [chart("TSLA", 60), chart("AAPL", 60)], False, "but not when she hasn't just pulled them up"),
+    ([chart("TSLA"), chart("AAPL")], [chart("TSLA", 60), chart("MSFT", 60)], False, "one of them is new"), ([chart("TSLA")], [chart("TSLA", 1), chart("TSLA", 5)], False, "one stock on two time frames"), ([chart("TSLA"), chart("AAPL")], ["https://www.cnn.com", "https://www.espn.com"], False, "other pages"),
+):
+    start(row=[dict(tab) for tab in up])
+    went.clear(), opened.clear()
+    commands.OPENED[:] = [(time.time() - 60, page) for page in before] + [(time.time(), page) for page in pages]
+    safari.open_pages(pages)
+    check(f"both of them: {name}", went == ([("2", pages[0]), ("3", pages[1])] if in_place else []) and opened == ([] if in_place else pages), (went, opened))
+safari.go_to, safari.open_page = real
+commands.OPENED.clear()
 
 print(f"{checked} checks on your tabs, {wrong} wrong")
 sys.exit(bool(wrong))

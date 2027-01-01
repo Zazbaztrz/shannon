@@ -343,13 +343,18 @@ LIKE_THAT = re.compile(r"(?:(?:a|an|another|some|more|the|one|any|good)\b.*\b(?:
 ASKED_IN = ("search_query", "q", "k", "query", "searchTerm", "searchterm", "keyword", "term", "text")
 
 
+def newest_in_the_mail(action):
+    """True for "the newest one from LinkedIn" with your mail up: that's an email, and not a video."""
+    return bool(action) and action[0] == "video" and action[1][0] == "newest" and "mail.google.com" in (controls.FRONT.get("page") or "")
+
+
 def not_a_search(action):
     """True for a search that's really about what's up: nobody wants a video called "this on the TV"."""
     if not action or action[0] != "url" or not isinstance(action[1], str) or "?" not in action[1]:
         return False
     asked = parse_qs(urlparse(action[1]).query)
     words = next((asked[name][0] for name in ASKED_IN if asked.get(name)), "")
-    return bool(ONLY_POINTING.fullmatch(words) or LIKE_THAT.fullmatch(words) or re.fullmatch(r"the (?:newest|latest|most recent|next|last|first|second|third|top|best|other) (?:one|video|upload)", words, re.I))
+    return bool(ONLY_POINTING.fullmatch(words) or LIKE_THAT.fullmatch(words) or re.fullmatch(r"the (?:newest|latest|most recent|next|last|first|second|third|top|best|other) (?:one|video|upload|episode)", words, re.I))
 
 
 # ---------------------------------------------------------------- what's said in it, off the page's transcript

@@ -73,6 +73,9 @@ def on(text, by_name=False):
     here = a_list(page) or lately and page == PICKED["page"]
     from_it = not here and lately and same_place(page)
     if not here and not from_it:
+        again = full(r"(?:\w+[\s,]+){0,3}?(?:go|head|jump|take me|get) back\b.*\b(?:open|click|play|try|pick|choose|check|look|watch|tap|press|hit|show)\b.*", said) and by_number(said)
+        if again and again[1][0] == "" and page.startswith("http") and not links.hands_off(page):
+            return "steps", [("tab", ("back", [], None)), again]  # one you opened by hand, so the list is the page before this one
         story = by_number(said) if page.startswith("http") and not full(r"(?:what's|what is|who|when|how|why)\b.*", said) and not links.hands_off(page) else None  # "the second story", on a front page
         story = story if story and story[1][2] == "result" and full(r".*\b(?:story|article|headline|post)\b.*", said) else None
         return ("steps", [story, ("read", "page")]) if story and full(r"(?:.*\b)?read me\b.+", said) else story
@@ -105,12 +108,12 @@ def by_number(said):
 def following_on(said, page, here):
     """"The next one", after you've opened one of them."""
     match = full(NEXT, said)
-    if not match or not PICKED or time.time() - PICKED["time"] > RECENT or PICKED["number"] < 1 or re.search(r"youtube\.com/(?:watch|shorts)", page) and "youtube.com" in PICKED["page"]:  # with a video on, that's the next video
+    if not match or not PICKED or time.time() - PICKED["time"] > RECENT or PICKED["number"] < 1 or re.search(r"youtube\.com/(?:watch|shorts)", page) and "youtube.com" in PICKED["page"] and not re.search(r"\bback\b", match["lead"], re.I):  # with a video on, that's the next video
         return None
     if match["w3"] and here and not DOES.search(match["lead"]):
         return None  # just "next", with the list itself up, could be anything
     number = PICKED["number"] + (1 if (match["w"] or match["w2"] or match["w3"]).lower() in ("next", "following", "after") else -1)
-    return ("click", ("", number, PICKED["kind"], *((0, "new tab") if match["t"] else ()))) if number > 0 else None
+    return ("click", (PICKED.get("only") or "", number, PICKED["kind"], *((0, "new tab") if match["t"] else ()))) if number > 0 else None
 
 
 def a_name(words):
@@ -159,7 +162,7 @@ def picked(action, page, there=""):
     click = next((what for kind, what in reversed(steps) if kind == "click"), None)
     if click and isinstance(click[1], int) and click[1] and not str(click[4:]).startswith("('directions"):
         PICKED.clear()
-        PICKED.update(page=page, number=click[1], kind=click[2], time=time.time(), there=there)
+        PICKED.update(page=page, number=click[1], kind=click[2], time=time.time(), there=there, only=click[0] if str(click[0]).startswith("itself ") else "")
 
 
 # ---------------------------------------------------------------- the way to a place on the map

@@ -32,7 +32,7 @@ MONTHS = r"(?:january|february|march|april|may|june|july|august|september|octobe
 DATE = re.compile(
     rf"\b(?:(?:the )?day after tomorrow|tonight|today|tomorrow(?: (?:morning|afternoon|evening|night))?|(?:this|next|the) weekend|(?:this |next |on )?{DAYS}(?: (?:this|next) week)?(?: (?:morning|afternoon|evening|night))?|"
     rf"(?:the )?\d{{1,2}}(?:st|nd|rd|th)(?: of)? (?:this month|next month|{MONTHS})|{MONTHS} (?:the )?\d{{1,2}}(?:st|nd|rd|th)?|the \d{{1,2}}(?:st|nd|rd|th)|\d{{1,2}}/\d{{1,2}}(?:/\d{{2,4}})?|"
-    rf"(?:in|around|during|for|by|over) (?:early |mid[- ]?|late |the (?:beginning|start|middle|end) of )?(?:(?:the |this |next )?(?:spring|summer|fall|winter)|(?-i:May)|{MONTHS.replace('may|', '').replace('|may', '')})(?! \d)|"
+    rf"(?:in|around|during|for|by|over) (?:early |mid[- ]?|late |the (?:beginning|start|middle|end) of )?(?:(?:the |this |next )?(?:spring(?! break)|summer|fall|winter)|(?-i:May)|{MONTHS.replace('may|', '').replace('|may', '')})(?! \d)|"
     r"christmas(?: eve| day)?|new year'?s(?: eve| day)?|thanksgiving|memorial day|labor day|(?:the )?fourth of july|valentine'?s day|easter|halloween|spring break|(?:this|next) (?:week|month|summer|winter|spring|fall))\b", re.I)
 CAPITAL = r"(?-i:[A-Z][\w'&]*(?:-\w+)*)"
 NOT_PLACES = (
@@ -514,6 +514,8 @@ def look_up(text):
         named = re.search(rf"\b(?:at|in) (?:the )?{A_HOTEL}", text, re.I)
         if named and not house:
             return "https://www.google.com/travel/search?" + urlencode({"q": re.sub(r"\s+", " ", f"{named['n']} {named['c'] or ''} {when}").strip()})
+        stay = re.search(r"\bfor (?:\d+|a|one|two|three|four|five|six|seven|a couple(?: of)?|a few) (?:nights?|weeks?)\b|\b(?:to|through|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b", text, re.I)
+        when = f"{when} {stay[0]}" if stay and stay[0].lower() not in str(when).lower() else when  # how long you're staying
         extras = " ".join(m.group().lower() for m in re.finditer(r"\b(?:cheap|affordable|pet[- ]friendly|beachfront|oceanfront|luxury|with (?:a )?pool|laundry service|free breakfast)\b", text, re.I))
         most = re.search(r"\b(?:under|below|less than|cheaper than|for under) \$?(?P<n>\d[\d,]*)\b(?! ?(?:miles?|minutes?|mins?|stars?))", text, re.I)
         return "https://www.google.com/travel/search?" + urlencode({"q": re.sub(r"\s+", " ", f"{stars.group() if stars else ''} {extras} {'vacation rentals' if house else 'hotels'} {'in ' + (where or end) if where or end else 'near me'} {when} {'under $' + most['n'] if most else ''}").strip()})

@@ -15,7 +15,7 @@ called(address, title) -> what to call one. after(said, ...) -> what you want fr
 
 import re
 import time
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import companies
 import links
@@ -69,12 +69,14 @@ def in_brief(words):
     return " ".join(short).strip(" ,;:-")
 
 
-def a_chart(title):
+def a_chart(title, address=""):
     """("IonQ", "up 6.08%") off the name of a TradingView tab, or None."""
     shown = stocks.ON_THE_TAB.match(title)
     if not shown:
         return None
-    name = companies.name_of(shown[1])
+    asked = parse_qs(urlparse(address).query).get("symbol", [""])[0]
+    metal = ":" in asked and asked.split(":")[-1] == shown[1] and not stocks.shares(asked)  # TVC:GOLD is gold, and not Gold.com
+    name = (companies.name_of(asked) or (shown[1].capitalize() if shown[1].isalpha() and companies.name_of(shown[1]) else "")) if metal else companies.name_of(shown[1])
     moved = re.search(r"([+\u2212-])([\d.,]+)%", title)
     way = "" if not moved or not float(moved[2].replace(",", "")) else f"{'up' if moved[1] == '+' else 'down'} {moved[2]}%"
     return name if 0 < len(name) < 18 else re.sub(r"\d?!$", "", shown[1]), way
@@ -91,7 +93,7 @@ def called(address, title):
     host = links.host(address)
     named = site[:4].replace("the ", "The ") + site[4:]
     if address.startswith(stocks.CHARTS):
-        chart = a_chart(title)
+        chart = a_chart(title, address)
         return (f"{chart[0]} chart{', ' + chart[1] if chart[1] else ''}", f"your {chart[0]} chart") if chart else (named, site)
     if links.hands_off(address):  # a bank's tab can have a balance in its name
         return named or host, site or host
@@ -674,6 +676,15 @@ def show(how, tabs, numbers=()):
     import mac
 
     if how == "which":
+        import safari
+
+        there = [number for number, tab in zip(numbers, still_there(numbers, tabs)) if tab]  # some can be closed since
+        if not there:
+            mac.tell("Those are closed now.")
+            return False
+        if len(there) == 1:
+            return safari.switch_tab("listed", there, None)
+        numbers = there
         put_up(["Which one?", *written(windows(LISTED["tabs"]), numbers), "Say the number."])
         return True
     if how == "where":

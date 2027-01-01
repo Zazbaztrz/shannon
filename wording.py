@@ -6,6 +6,7 @@ To teach her another way of saying something, add a line to FIRST or INSTEAD.
 """
 
 import re
+import time
 from urllib.parse import parse_qs, quote, quote_plus, urlsplit
 
 import controls
@@ -268,6 +269,15 @@ def in_numbers(text):
 
 SPOTS = r"(?:restaurants?|(?:golf |disc golf )?courses?|bars?|caf(?:e|\u00e9)s?|coffee shops?|parks?|gyms?|beach(?:es)?|trails?|brewer(?:y|ies)|pubs?|spas?|diners?|baker(?:y|ies)|churches|church|driving ranges?|steak ?houses?|playgrounds?|marinas?|campgrounds?|bowling alleys?|pools?|pharmac(?:y|ies)|vets?|dentists?|barbers?|salons?)"
 WHAT_ITS_LIKE = r"(?:with (?!(?:my|our|me|us|him|her|them|friends?|family|everyone|people)\b)|that(?:'s|'re| is| are| has| have| allows?| serves?| takes?| accepts?| stays?| opens?| do| does)\b|where (?:you|i|we) can\b|which )"
+
+
+def at_the_pump(match):
+    """"How much is gas in Denver", "find me cheap gas", "I need gas"."""
+    kind = match["x"].lower()
+    if re.fullmatch(r"what(?:'s| is| are)(?: the)? (?:gas|gasoline)|(?:pull|look) up (?:gas|gasoline)(?: prices)?", match[0], re.I):
+        return "do", None  # a question about what it is, or something to look up
+    words = "cheap gas" if "cheap" in kind else "gas stations" if re.match(r"(?:i (?:need|want)|get|find|where)\b", match[0], re.I) else "gas prices"
+    return "do", ("url", maps(words + (match["w"] or " near me")))
 
 
 def a_spot(match):
@@ -543,6 +553,116 @@ def unread_when(match):
     return found and ("do", ("url", found[1][1].replace("#search/", "#search/is%3Aunread+")))
 
 
+def on_those_days(said, action):
+    """"Anything from Schwab this week": the search in Gmail, with the days you said. action: what it came to without them."""
+    page = str(action[1]) if action and action[0] == "url" else ""
+    when = re.search(rf"\b{WHEN_MAILED}[\s.?!]*$", said, re.I) if "mail.google.com" in page and "#search/" in page and "_than" not in page else None
+    found = emailed_when(when) if when else None
+    if not found:
+        return action
+    days = re.sub(rf"(?:\+|%20)?(?:from|since|in)?(?:\+|%20)*{re.sub(' ', '+', re.escape(when['w'])).replace(chr(92) + '+', '(?:%20|[+])')}$", "", page, flags=re.I)
+    return "url", days + "+" + found[1][1].partition("#search/")[2]
+
+
+def with_a_file(match):
+    """"Emails with attachments from last week"."""
+    found = emailed_when(match)
+    return found and ("do", ("url", found[1][1].replace("#search/", "#search/has%3Aattachment+")))
+
+
+def all_on_it(match):
+    """"Show me NVDA, AMD and INTC on the weekly": every one of them on the weekly."""
+    import commands
+
+    found, frame = commands.parse(match["x"]), commands.company_name(f"SPY on the {match['f']}")[1]
+    pages = found[1] if frame and found and found[0] == "urls" else []
+    return ("do", ("urls", [f"{page}&interval={frame}" for page in pages])) if pages and all(str(page).startswith(commands.CHART_PAGE + "?symbol=") and "interval=" not in page for page in pages) else None
+
+
+def two_dials(match):
+    """"Turn the volume down and the speed up"."""
+    import commands
+
+    each = [commands.parse(f"turn the {match[dial]} {match[way]}") for dial, way in ("ax", "by")]
+    return ("do", ("steps", each)) if all(each) and match["a"] != match["b"] else None
+
+
+def next_to_it(match):
+    """"Pull this up next to bitcoin on the daily", with a chart up."""
+    import commands
+
+    both = commands.parse(f"put {match['x']} next to this")
+    frame = commands.company_name(f"SPY on the {match['f']}")[1] if match["f"] else ""
+    if not both or both[0] != "two windows" or match["f"] and not frame:
+        return None
+    return "do", ("two windows", [re.sub(r"&interval=\w+", "", page) + (f"&interval={frame}" if frame else "") for page in both[1]] if frame else both[1])
+
+
+def at_the_top(match):
+    """"Type meeting notes at the top" of the document you're in."""
+    if not re.search(r"docs\.google|Notes|TextEdit|Pages|Word", f"{controls.FRONT.get('app')} {page_up()}") or re.search(r"\b(?:you|me|us|them|him|her|be|is|are|was)$", match["x"], re.I):
+        return None  # "see you at the top" is what it says
+    return "do", ("steps", [("key", "text end" if match["e"] else "text start"), ("type", match["x"])])
+
+
+def two_about_it(match):
+    """"Pull up the analyst ratings and the short interest", with a chart up: both, for that stock."""
+    import stocks
+
+    pages = [stocks.and_its(f"and the {match[each]}", controls.FRONT) for each in "ab"]
+    return ("do", ("urls", [page[1] for page in pages])) if all(page and page[0] == "url" for page in pages) and pages[0] != pages[1] else None
+
+
+def a_checklist(match):
+    """"Make a checklist with eggs, milk, bread and chicken"."""
+    import commands
+
+    kind = "check" if match["k"].lower().startswith("check") else "to do"
+    made = commands.parse(f"make a grocery list with {match['x']}")
+    return ("do", ("list", ("make", kind, made[1][2]))) if made and made[0] == "list" and made[1][0] == "make" else None
+
+
+NEEDED_FOR = r"(?:(?:the |all the |all of the )?(?:what|things?|stuff|everything|items?)(?: (?:that )?(?:i|we)(?:'ll)? (?:need|have|want|gotta|got)(?: to (?:get|do|bring|pack|buy|have|take))?)?(?: to (?:get|bring|pack|buy|take))? (?:for|on|from|at) )?(?:the |my |our |a |an )?"
+
+
+def a_named_list(match):
+    """"Make a packing list: socks, shoes and a charger", "a list of what I need for the trip: ..."."""
+    import everyday
+
+    name = re.sub(r"^(?:check ?|new |short |quick )+$", "", (match["n"] or match["n2"] or match["n3"] or "").strip(" ,:"), flags=re.I).lower()
+    name = {"to-do": "to do", "check": "to do", "task": "to do", "grocery": "grocery", "groceries": "grocery", "shopping": "shopping", "things to do": "to do", "stuff to do": "to do", "to dos": "to do", "to-do": "to do", "todo": "to do"}.get(name, name)
+    if not name or len(name.split()) > 4 or re.search(r"\b(?:best|top|worst|all|every|ideas?|reasons?|ways?|names?|pros|stocks?|companies)\b", name):
+        return None
+    things = everyday.items_in(controls.spelled_right(match["x"]), "to do" if name == "to do" else "packing")
+    return ("do", ("list", ("make", name, things))) if things and not controls.CLAUDE_APP.search(controls.FRONT.get("app") or "") else None
+
+
+def something_attached(match):
+    """"Emails from Topstep with attachments", "emails with attachments from Sam this week"."""
+    import commands
+
+    rest = re.sub(r"\b(?:anything|everything|something|(?:the |that )?ones?)\b", "emails", f"{match['a']}{match['b'] or ''}".strip(), flags=re.I)
+    found = commands.parse(rest if re.match(r"(?:can you )?(?:show|find|open|pull|get|give|search|look|see|any|are|do|is)\b", rest, re.I) else f"find {rest}")
+    if not found or found[0] != "url" or "mail.google.com" not in str(found[1]) or "#search/" not in found[1]:
+        return None
+    return "do", ("url", found[1].replace("#search/", "#search/filename%3Apdf+" if re.search(r"\bpdfs?\b", match[0], re.I) else "#search/has%3Aattachment+"))
+
+
+def best_and_there(match):
+    """"Which one's the highest rated and how do I get there", with places on a map: which, and then the way to it."""
+    import commands
+
+    best = commands.parse(match["q"]) if "/maps/search" in page_up() else None
+    return ("do", ("steps", [best, ("click", (f"best {best[1][1]}", 0, "", 0, "directions"))])) if best and best[0] == "spot" and best[1][0] == "best" else None
+
+
+def on_and_full(match):
+    """"Go to YouTube and put on a Scottie Scheffler interview and make it full screen"."""
+    import commands
+
+    return "do", ("steps", [("url", commands.search_site("youtube", match["x"])), ("click", ("", 1, "")), ("video", ("full screen", True))])
+
+
 def open_ones(match):
     """"Which ones are open right now?", over Google's results."""
     import pages
@@ -565,7 +685,8 @@ THE_NEWEST = [(re.compile(said, re.I), newest_video) for said in (
     rf"(?:{LOOK_AT} )?(?P<n>(?!{LOOK_AT} )(?-i:[A-Z])\S*(?: \S+){{0,3}}?)(?:'s?)? {NEWEST} (?:(?:youtube|yt) )?(?:video|vid|upload)(?: (?:on|from) youtube)?",
 )]
 WHEN_MAILED = r"(?P<w>today|yesterday|tonight|this (?:morning|week|month)|last (?:night|week|month)|the (?:past|last) (?:\d+|two|three|four|five|six|seven|few|couple(?: of)?) (?:days|weeks|months))"
-UNREAD_WHEN = [(re.compile(rf"(?:(?:show me|see|pull up|find|open|check|any|get|do i have any|are there any|look at)(?: me)? )?(?:(?:all|my|the|new|any) )*unread(?: (?:e-?mails?|mail|messages?|ones?))?(?: from| in)? {WHEN_MAILED}", re.I), unread_when)]
+WITH_A_FILE = re.compile(rf"(?:(?:show me|see|pull up|find|open|check|any|get|look for|search for|look at)(?: me)? )?(?:(?:all|my|the|any) )*(?:(?:e-?mails?|mail|messages?|ones?) )?with (?:an? |the )?(?:attachments?|files?|pdfs?)(?: from| in)? {WHEN_MAILED}", re.I)
+UNREAD_WHEN = [(WITH_A_FILE, lambda match: with_a_file(match)), (re.compile(rf"(?:(?:show me|see|pull up|find|open|check|any|get|do i have any|are there any|look at)(?: me)? )?(?:(?:all|my|the|new|any) )*unread(?: (?:e-?mails?|mail|messages?|ones?))?(?: from| in)? {WHEN_MAILED}", re.I), unread_when)]
 EMAILED_WHEN = [(re.compile(said, re.I), over_at_gmail(emailed_when)) for said in (
     rf"(?:(?:show me|see|pull up|find|open|check|any|all|get|do i have any|are there any|look at)(?: me)? )?(?:all )?(?:my |the )?(?:new )?(?:e-?mails?|mail|messages?|ones?|everything)(?: (?:that )?(?:i got|i've gotten|came in))? (?:from |in )?{WHEN_MAILED}",
     rf"(?:who|what)(?: all)? (?:e-?mailed|wrote|has e-?mailed|has written)(?: me)? {WHEN_MAILED}|what (?:e-?mails?|mail) (?:did i get|came in|have i gotten) (?P<w2>{WHEN_MAILED[5:-1]})",
@@ -913,7 +1034,7 @@ def charts_in_windows(match):
     """"Show me gold and silver side by side on the one hour", "the one hour on gold and the one hour on silver side by side"."""
     import commands
 
-    asked = re.sub(r"^put(?! up)\b", "show me", match["q"], flags=re.I)
+    asked = re.sub(r"^(?:put(?! up)|go to|switch to|take me to)\b", "show me", match["q"], flags=re.I)
     found = commands.parse(f"{asked} on the {match['t']}" if match["t"] else asked)
     pages = found[1] if found and found[0] in ("urls", "two windows") else []
     return ("do", ("two windows", pages)) if len(pages) == 2 and all("tradingview.com/chart" in page and "interval=" in page for page in pages) else None
@@ -952,6 +1073,151 @@ def with_a_doc(action):
 
 def at_amazon(action):
     return lambda match: ("do", action) if re.search(r"//(?:www\.)?amazon\.com", page_up()) else None
+
+
+def in_that_order(match):
+    """"Put these in order from cheapest to most expensive", with a store's search up."""
+    import commands
+    import shopping
+
+    store = (shopping.last_search(page_up()) or ("",))[0]
+    said = match[0].lower()
+    how = "rated" if re.search(r"rating|review|best|rated", said) else "dear" if re.search(r"(?:from |by |with )(?:the )?(?:most expensive|highest|priciest|high) |expensive first|high to low|highest first", said) else "cheap"
+    return ("do", commands.parse({"cheap": "sort by price", "rated": "sort by best reviews", "dear": "sort by price high to low"}[how])) if shopping.SORTS.get(store, {}).get(how) else None
+
+
+def over_that_long(match):
+    """"Show me where it was a year ago", with a chart up: as far back as that."""
+    few = match["n"].lower() in ("a", "an", "one", "1")
+    return "do", __import__("commands").parse(f"show me this over the last {match['u'].lower() if few else match['n'] + ' ' + match['u'].lower() + 's'}")
+
+
+STOCKS_WITH_A_SHOP = {"tesla", "apple", "microsoft", "dell", "intel", "ford", "sony", "disney", "gm", "general motors", "honda", "toyota"}
+
+
+def two_stocks(match):
+    """"Pull up Tesla and Apple": one of them could be its website. Two of them are charts."""
+    import commands
+
+    names = [re.sub(r"^the ", "", name.strip(), flags=re.I) for name in re.split(r",(?: and)?|\band\b", match["l"]) if name.strip()]
+    markets = [commands.one_market(name) for name in names]
+    return ("do", ("urls", [commands.chart_url(market, None) for market in markets])) if 2 <= len(names) <= 4 and all(markets) and all(name.lower() in STOCKS_WITH_A_SHOP for name in names) else None
+
+
+def on_your_calendar(match):
+    """"Add golf on Saturday at 9", with a calendar up."""
+    import following
+
+    last = following.BEFORE.get("action") if time.time() - following.BEFORE.get("time", 0) < 600 else None
+    if not re.search(r"ical|calendar", (controls.FRONT.get("app") or "") + page_up(), re.I) and last not in (("app", "Calendar"), ("url", "https://calendar.google.com")):
+        return None
+    made = __import__("commands").parse(f"add {match['x']} to my calendar")
+    return ("do", made) if made and made[0] == "event" else None
+
+
+def like_it(match):
+    """"I like this one", with music on."""
+    import following
+
+    last = following.BEFORE.get("action") if time.time() - following.BEFORE.get("time", 0) < 1200 else None
+    return "like this song" if last and last[0] in ("spotify", "playing", "media") or "spotify" in (controls.FRONT.get("app") or "") else None
+
+
+def what_it_costs(match):
+    """"How much is the second one?", with a store's search up: opens it, and reads the price."""
+    import picking
+    import shopping
+
+    number = picking.ORDER.get((match["n"] or match["n2"]).lower())
+    return ("do", ("steps", [("click", ("", number, "")), ("fact", ("price", 0, match["h"] or match[0]))])) if number and (shopping.last_search(page_up()) or ("",))[0] else None
+
+
+def open_now(words):
+    """"Find me a coffee shop that's open right now"."""
+    import commands
+
+    found = commands.parse(f"find me {words}" + ("" if re.search(r"\b(?:in|near|by|around|downtown|at|on)\b", words, re.I) else " near me"))
+    return ("do", ("url", found[1] + "+open+now")) if found and found[0] == "url" and "/maps/search/" in found[1] and "open+now" not in found[1] else None
+
+
+def the_last_two(match):
+    """"Put them next to each other", after you've pulled up two charts."""
+    import commands
+
+    lately = [page for when, page in commands.OPENED if time.time() - when < 900]
+    two = list(dict.fromkeys(reversed(lately)))[:2]
+    return ("do", ("two windows", two[::-1])) if len(two) == 2 and all(page.startswith(commands.CHART_PAGE) for page in two) else "put those side by side"
+
+
+def one_more_line(match):
+    """"Add that I'll be there in ten", with the text you just made up in front of you. "Add lag putting drill", in the note you just started."""
+    import following
+
+    last = following.BEFORE if time.time() - following.BEFORE.get("time", 0) < 600 else {}
+    kind, what = last.get("action") or ("", None)
+    app, words = controls.FRONT.get("app") or "", match["x"].strip(" ,.")
+    words = words[:1].upper() + words[1:]
+    if app == "com.apple.MobileSMS" and (kind == "text" and isinstance(what, tuple) or kind == "type"):
+        before = str(what[1] if kind == "text" else what)
+        return "do", ("type", ("" if not before or before.startswith("<") else " " if re.search(r"[.?!]$", before) else ". ") + words)
+    if "Notes" in app and not match["t"] and not re.search(r"\b(?:to|on|in) (?:my|the)\b.*\b(?:list|calendar|reminders?|note)\b|^(?:a|an|another) (?:note|reminder|timer|photo|picture|link|table|checklist)\b", words, re.I) and (kind, what) == ("note", "") or kind == "steps" and "Notes" in app and what[-1] == ("key", "enter") and what[0][0] == "type" and not match["t"] and not re.search(r"\b(?:to|on|in) (?:my|the)\b.*\blist\b", words, re.I):
+        return "do", ("steps", [("type", words), ("key", "enter")])
+    return None
+
+
+THE_TOP_ONE = re.compile(r"(?:how (?:do|can|would|could) (?:i|we) get (?:there|to it)|(?:get me |give me )?directions(?: (?:there|to it))?|(?:take|get) me there|what(?:'s| is) (?:the|its|their) (?:phone )?number(?: for (?:it|them))?|(?:get|give|find) me (?:the|its|their) (?:phone )?number(?: (?:for|to) (?:it|them))?|(?:what time|when) (?:does|do) (?:it|they) (?:close|open)(?: (?:today|tonight|tomorrow))?)", re.I)
+
+
+def about_the_top_one(text):
+    """"How do I get there?", "what's the number?", with a list of places up: that's about the one at the top."""
+    import commands
+
+    match = THE_TOP_ONE.fullmatch(text) if "/maps/search" in page_up() else None
+    if not match:
+        return None
+    said = match[0].lower()
+    return commands.parse("what's the number for the first one" if "number" in said else "directions to the first one" if re.search(r"get|direction|take me", said) else "what time does the first one close" if "close" in said else "what time does the first one open")
+
+
+def narrowed_to(match):
+    """"Show me ones with free shipping", "just ones under 30 with Prime"."""
+    import commands
+    import shopping
+
+    if "google.com/travel/search" in page_up():
+        return "do", commands.parse(match["x"])
+    return ("do", commands.parse(f"only the ones {match['x']}")) if (shopping.last_search(page_up()) or ("",))[0] else None
+
+
+def your_picture(match):
+    """"Send my last screenshot to Sam": it's copied, and her message is up for you to paste it in."""
+    who = match["w"] or match["w2"]
+    return ("do", ("steps", [("copy newest", "screenshot"), ("text", (who, "<picture>"))])) if who.lower() not in ("claude", "you", "shannon", "me") else None
+
+
+def with_that_on_it(match):
+    """"Get me a chart of SPY and throw VWAP on there": the chart, and how to put that on it, which is yours to do."""
+    import commands
+
+    chart = commands.parse(match["c"])
+    if not chart or chart[0] != "url" or not str(chart[1]).startswith(commands.CHART_PAGE):
+        return None
+    before = controls.FRONT["page"]
+    controls.FRONT["page"] = chart[1]
+    try:
+        how = commands.more_about_charts(f"add {match['w']}")
+    finally:
+        controls.FRONT["page"] = before
+    return ("do", ("steps", [chart, ("answer", ("say", how[1].split("by accident. ")[1]))])) if how and how[0] == "refuse" and "press /" in how[1] else None
+
+
+def best_of_these(match):
+    """"Which one has the best reviews?", with a store's search up: the same search, best first."""
+    import commands
+    import shopping
+
+    store = (shopping.last_search(page_up()) or ("",))[0]
+    return ("do", commands.parse("sort by best reviews")) if shopping.SORTS.get(store, {}).get("rated") else None
 
 
 def with_a_chart_up(means):
@@ -998,7 +1264,7 @@ FIRST = [(re.compile(said, re.I), means) for said, means in (
     (r"(?:(?:are there |is there |show me |do they have |got )?(?:any|anything|something|ones?|the ones?|what's)(?: (?:that's|that are|ones?))? )?on sale(?: (?:right now|today))?", narrowed("on sale")),
     (r"(?:(?:only|just|show me(?: only| just)?) )?(?:the )?pdfs?(?: (?:only|files))?|(?:only|just) pdf files", only_pdfs),
     (r"(?:scroll|go|skip|move)(?: down)? (?:past|below|under|by) (?:the |all the |these )?(?:ads?|sponsored(?: (?:ones|results|stuff))?|ai (?:overview|answer|summary))", lambda match: "scroll down"),
-    (r"forward (?:this|it|that|this (?:e-?mail|one|message))(?: on)? to (?P<w>\S.{1,40})", lambda match: ("do", ("steps", [("press", ("forward", "button")), ("type", match["w"])])) if "mail.google.com" in page_up() else None),
+    (r"forward (?:this|it|that|this (?:e-?mail|one|message))(?: on)? to (?P<w>(?!.*\b(?:and (?:say|tell|write|add|ask)|saying|that says|with)\b)\S.{1,40})", lambda match: ("do", ("steps", [("press", ("forward", "button")), ("type", match["w"])])) if "mail.google.com" in page_up() else None),
     (r"snooze (?:this|it|that|this (?:e-?mail|one))(?: .+)?", lambda match: ("do", ("press", ("snooze", "button"))) if "mail.google.com" in page_up() else None),
     (r"(?:(?:scroll|go|jump|take me|skip|get me)(?: down| over)? to|show me|see|what's) (?:his|her|their|the) (?P<w>experience|education|skills|about(?: section)?|activity|recommendations|certifications|licenses|honors|interests|volunteering)(?: section)?", on_linkedin(lambda match: ("do", ("reveal", match["w"].split()[0].capitalize())))),
     (r"(?:(?:are there |does .{2,30} have |show me |find(?: me)? |search for |look for |see )?(?:any |some |the )?(?:open )?(?:jobs|positions|roles|openings|internships) (?:at|with|for) (?P<n>(?-i:[A-Z])[\w&. ]{1,30})|is (?P<n2>(?-i:[A-Z])[\w&. ]{1,30}?) hiring)", on_linkedin(lambda match: ("do", ("url", "https://www.linkedin.com/jobs/search/?keywords=" + quote_plus(match["n"] or match["n2"]))))),
@@ -1046,6 +1312,80 @@ FIRST = [(re.compile(said, re.I), means) for said, means in (
     (r"(?:(?:can you |please )?(?:open|put|pull up|bring up|show me|get|set up)(?: up)?) (?P<a>[\w' ]{2,24}?)(?:,? and| next to| beside| with) (?P<b>[\w' ]{2,24}?) (?:side by side|next to each other|in two windows|on one screen|on the same screen)", both_in_windows),
     (r"(?:put|open|show me|pull up|have|throw) (?:the |a )?(?:chart (?:for|of|on) (?P<n>[\w&.' -]{1,30}?)|(?P<n2>[\w&.' -]{1,30}?)(?:'s)? chart) on the (?P<s>left|right)(?:,? and|,? with|,)+ (?:put |have )?(?:the |its |their )?(?P<w>news|earnings|options(?: chain)?|financials|stats)(?: (?:for|on|about|of) (?:it|them|that|this))? on the (?:left|right|other side|other half)"
      r"|(?:put|open|show me|pull up|have|throw) (?:the )?(?P<w2>news|earnings|options(?: chain)?|financials|stats) (?:for|on|about|of) (?P<n3>[\w&.' -]{1,30}?) on the (?P<s2>left|right)(?:,? and|,? with|,)+ (?:put |have )?(?:the |its |their )?chart(?: (?:for|of) (?:it|them|that))? on the (?:left|right|other side|other half)", a_chart_and_its),
+    (r"(?P<v>(?:show me|see|pull up|find|open|check|any|all|get|look for|search for|do i have(?: any)?|are there any)(?: me)? )?(?:(?:all|my|the|any|new) )*(?:e-?mails?|messages?|mail|anything|everything|something) from (?P<x>(?!the (?:past|last)\b)(?!(?:today|yesterday|tonight|this|last)\b)\S.{1,30}?) (?P<w>(?:from |since )?(?:today|yesterday|this (?:week|month)|last (?:week|month)|the (?:past|last) \S+ (?:days|weeks|months)))", lambda match: ("do", on_those_days(match["w"], ("url", "https://mail.google.com/mail/u/0/#search/from%3A" + quote(match["x"] if " " not in match["x"] else f"({match['x']})").replace("%20", "+")))) if "mail.google.com" in page_up() else None),
+    (r"(?:(?:can you|please) )*(?:go (?:to|in|into)|open|search|look (?:in|through)|check)(?: (?:my|the))? sent(?: (?:mail|folder|items|e-?mails|messages|box))?(?:,? and then|,? and|,? then|,)? ?(?:search |look |find )?(?:for )?(?P<q>\S.{1,50})", lambda match: ("do", ("url", "https://mail.google.com/mail/u/0/#search/in%3Asent+" + quote(match["q"]).replace("%20", "+"))) if "mail.google.com" in page_up() and not re.match(r"(?:mail|folder|items|and|then)\b", match["q"], re.I) else None),
+    (r"(?:what's|what is|show me|pull up)?\s*the news behind (?P<x>it|this|that)(?: (?:move|drop|pop))?", lambda match: ("do", __import__("commands").parse(f"the news on {match['x']}"))),
+    (r"(?:pull up|show me|open|go to|look up|check|find|see)(?: me)?(?: up)? the (?P<x>(?!.*\b(?:and|then)\b)(?-i:[A-Z])\S* .{2,40}? (?:leaderboard|standings|schedule|bracket|roster|scores?|rankings|results|line ?up|field|tee times))", lambda match: ("do", ("url", google(match["x"])))),
+    (r"(?:pull up|show me|open(?: up)?|let me see|see|bring up|go to|take me to|check(?: on| out)?|look at)(?: the)?(?: (?:stock|overall|whole))? markets?(?: (?:today|now|right now))?", lambda match: "how's the market doing"),
+    (r"(?P<c>(?=.*\b(?:charts?|show|pull|bring|open|get|give|go to)\b)\S.{5,60}?)(?:,? and then|,? and|,? then|,) (?:throw|put|add|slap|get|turn on|show)(?: me)?(?: on)? (?:the |a |an )?(?P<w>\S.{2,40}?)(?: on)?(?: (?:there|it|that|the chart|this|that chart|too|as well))*", with_that_on_it),
+    (r"(?:can you )?(?:put|arrange|order|rank|list|organi[sz]e|sort) (?:these|them|those|it|this|everything|the results)(?: all)?(?: in (?:the )?order)?(?: (?:of|by|from|based on|in|with)(?: the)?)? (?:the )?(?:price|cost|cheap(?:est)?|low(?:est)?|high(?:est)?|most expensive|expensive|priciest|ratings?|reviews?|best(?: rated)?)\b(?:,? (?:to|first|rated|the|(?:most )?expensive|priciest|low(?:est)?|high(?:est)?|cheap(?:est)?|stars?|please|for me|going (?:up|down)))*", in_that_order),
+    (r"(?:show me|give me|only|just|find(?: me)?|let me see|see|i (?:only |just )?want)(?: only| just)?(?: the)? ones (?P<x>(?:with|that|from|in|for)\b.{2,40})|(?:show me|find(?: me)?|get me) one (?P<x2>with (?:free shipping|prime|free returns|same day delivery))", lambda match: narrowed_to(match if match["x"] else {"x": match["x2"]})),
+    (r"(?:text|send|message|share)(?: (?P<w>my \w+|(?!(?:claude|shannon|me|you|the|a|this|that|it|my)\b)[a-z][\w']+|mom|dad))? (?:my|the) (?:last|latest|newest|most recent) (?:screen ?shot|screen ?grab)(?: (?:to|with|over to) (?P<w2>my \w+|[a-z][\w']+))?", lambda match: your_picture(match) if match["w"] or match["w2"] else None),
+    (r"(?:open(?: up)?|go to|pull up|bring up|get on|use) (?:google |apple )?maps(?:,? and then|,? and|,? then|,| to) (?P<x>(?:get|give|find|show|pull up|look up|map|plot)(?: me)?(?: out)?(?: the| a)? (?:directions?|route|way|drive) (?:to|from) .+)", lambda match: match["x"]),
+    (r"(?:go (?:to|in|into|on)|open(?: up)?|pull up|check) (?:my |the )?(?:google drive|drive)(?:,? and then|,? and|,? then|,| to) (?:search(?: for)?|find|look for|look up|pull up|open|get)(?: me)? (?:my |the |that )?(?P<x>\S.{1,50})", lambda match: f"search Google Drive for {match['x']}"),
+    (r"(?:find|search(?: for)?|look for|pull up|open|get)(?: me)? (?:my |the |that )?(?P<x>\S.{1,50}?) (?:in|on|from) (?:my |the )?(?:google )?drive", lambda match: f"search Google Drive for {match['x']}"),
+    (r"(?:search|look (?:in|through)|check) (?:my |the )?(?:google )?drive for (?:my |the |that )?(?P<x>\S.{1,50})", lambda match: f"search Google Drive for {match['x']}"),
+    (r"(?:write|jot|put) (?:that )?down (?!this\b|that\b|what\b|it\b|everything\b|all\b|the (?:page|article|answer)\b)(?P<x>\S.{2,200})", lambda match: f"make a note that says {match['x']}" if not re.search(r"docs\.google|com\.apple\.(?:Notes|TextEdit|iWork)|Word", page_up() + (controls.FRONT.get("app") or "")) else None),
+    (r"(?:go|switch|jump|flip|hop)(?: back)?(?: over)? to (?:number )?(?P<n>\d{1,2})", lambda match: f"go to tab {match['n']}" if "tradingview.com/chart" not in page_up() else None),
+    (r"(?:(?:how (?:much|are|is)(?: (?:is|are|does))?|what(?:'s| is| are)(?: the)?(?: prices? of)?|check(?: the| on)?|show me(?: the)?|find(?: me)?(?: the| some)?|where(?:'s| is| can i (?:get|find))(?: the| some)?|i (?:need|want)(?: to (?:get|find))?(?: the| some)?|get(?: me)?(?: some)?|pull up|look up)(?: prices? (?:of|for))? )?(?P<x>(?:cheap|cheaper|cheapest) gas|gas prices|(?<= )(?:gas|gasoline))(?: (?:cost|prices?|at|going for|like|looking))*(?: (?:around here|near me|here|right now|today|nearby|these days|in town))*(?P<w> (?:in|near|around) (?-i:[A-Z])[\w .']{2,30})?", at_the_pump),
+    (r"(?:look up|find(?: me)?|search(?: up| for)?|get me|show me|pull up|google|check(?: for)?) (?P<q>(?!(?:concert|movie|event|show|sports?|plane|train|bus|airline|flight|cheap|any|some)\b)\S.{2,40}? tickets (?:in|at) (?-i:[A-Z])[\w .']{2,30})", lambda match: ("do", ("url", google(match["q"])))),
+    (r"i (?:need|want) (?:some |the )?(?P<x>(?:directions|the way|a route) to .+)", lambda match: f"get me {match['x']}"),
+    (r"(?:go to|open(?: up)?|pull up|check|look up|get on) (?P<x>\w[\w&' .-]{1,24}?)(?:,? and then|,? and|,? then|,) (?:get|look at|check(?: out)?|show me|pull up|find|see|read|go to)(?: me)? (?:the|their) menu|(?:pull up|show me|open|let me see|get me|find(?: me)?|look up) (?:the )?(?P<x2>(?-i:[A-Z])[\w&'. -]{1,24}?)(?:'s)? menu", lambda match: ("do", __import__("commands").parse(f"{match['x'] or match['x2']} menu"))),
+    (r"(?:open|show me|pull up|go to|look at|check|find) (?:my |the )?notes from (?:yesterday|today|this morning|last (?:night|week|month)|earlier|this week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)", lambda match: ("do", ("app", "Notes"))),
+    (r"(?:go |take me |switch |get me )?back to (?:what|the one|the chart|whatever) i (?:had|was on|was looking at)(?: up)?(?: (?:before|earlier|a second ago|a minute ago|just now))*", with_a_chart_up(lambda match: "go back")),
+    (r"(?P<a>.{2,40}?\bon|the 1|give me|show me|do|go to) the (?P<l>\d{1,3}(?:,? and \d{1,3}|,? \d{1,3}){1,3})(?: minutes?)?(?P<b>(?: all)?(?: at once| at the same time| together| side by side))?", with_a_chart_up(lambda match: ("do", __import__("commands").parse(f"{match['a']} " + ", ".join(f"the {n}" for n in re.findall(r"\d+", match["l"])[:-1]) + f" and the {re.findall(r'[0-9]+', match['l'])[-1]} all at once")))),
+    (r"(?:(?:can you )?(?:google|apple) maps|maps?)(?: me)? to (?:the |my )?(?P<x>\S.{1,50})", lambda match: f"directions to {match['x']}"),
+    (r"(?:look|hunt|browse)(?: around)? for (?P<x>\S.{1,60})", lambda match: f"search YouTube for {match['x']}" if re.match(r"https?://(?:www\.)?youtube\.com", page_up()) else None),
+    (r"(?:get rid of|lose|ditch|clear out|shut(?: down)?|x out(?: of)?) (?:all of |all )?(?:everything|every ?thing) else(?: (?:that's )?open)?", lambda match: "close everything else"),
+    (r"(?:find|show|pull up|get|look for|give|play)(?: me)?(?: up)?(?: (?:a|an|some|the|any|good|best|short|quick|easy|simple|great|decent))* (?:youtube )?(?:videos?|clips?|tutorials?)(?: that(?:'s)?| which| where (?:he|she|they|someone|somebody))? (?:explain(?:s|ing)?|show(?:s|ing)?|teach(?:es|ing)?|break(?:s|ing) down|go(?:es|ing) over|cover(?:s|ing)?|talk(?:s|ing)? about|walk(?:s|ing)? (?:me )?through|demonstrat(?:es|ing)) (?P<x>\S.{2,60})", lambda match: f"find me a video on {match['x']}"),
+    (r"(?P<a>how(?:'s| many (?:views|likes|impressions|comments|people|reactions|reposts)| much| well| is| did| are) (?:.{0,24} )?)my (?P<k>last |latest |newest |new |recent |most recent )?posts?(?P<b>(?: (?:get|got|doing|do|have|has|reach|reached|did|going|so far|now|today|on there))*)", lambda match: ("do", __import__("commands").parse(f"{match['a']}my {match['k'] or ''}LinkedIn post{match['b'] or ''}")) if not re.search(r"x\.com|substack|reddit|instagram|facebook|tiktok|threads", page_up()) else None),
+    (r"(?:show me|let me see|pull up|find(?: me)?|i want to see|watch|look at) (?P<x>(?-i:[A-Z])[\w.-]*(?: (?-i:[A-Z])[\w.-]*){0,2}'s? (?:golf |driver |iron |full )?(?:swing|putting stroke|stroke|short game|grip|tempo|bunker shot|wedge shot)s?(?: in (?:slow ?-?mo(?:tion)?|super slow ?-?mo(?:tion)?))?)", lambda match: ("do", ("url", __import__("commands").search_site("youtube", match["x"])))),
+    (r"(?:put on|watch|play|throw on|let me watch|i want to watch)(?: the)?(?: live)? news(?: channel)?(?: live)?|(?:put|turn) the news on", lambda match: "turn on the news"),
+    (r"(?P<a>.{0,40}\b)this thing\b(?P<b>.{0,40})", with_a_chart_up(lambda match: ("do", __import__("commands").parse(f"{match['a']}this{match['b']}")))),
+    (r"(?:(?:look at|show me|pull up|do|try|switch to|go to|check|now|let me see|see|give me) )?(?P<x>\S.{0,24}?) (?:on|with|in) the same (?:one|frame|thing|interval|candles?)", with_a_chart_up(lambda match: ("do", __import__("commands").parse(f"same time frame on {match['x']}")))),
+    (r"(?:show me |let me see |see |go back to )?(?:where|what) (?:it|this|that|the (?:price|stock|chart)) (?:was|looked like)(?: at| trading)? (?:about |around )?(?P<n>a|an|one|two|three|four|five|six|ten|\d+) (?P<u>year|month|week)s? ago|(?:where|what) was (?:it|this|that)(?: at| trading)? (?:about |around )?(?P<n2>a|an|one|two|three|four|five|six|ten|\d+) (?P<u2>year|month|week)s? ago", with_a_chart_up(lambda match: over_that_long(match if match["n"] else {"n": match["n2"], "u": match["u2"]}))),
+    (r"open(?: up)? (?:all|every one|each)(?: one)?(?: of)?(?: the| these| those| them)?(?: (?:results|links|ones|videos|articles|pages))?(?:(?: up)?(?: (?:in|into))? (?:new|separate|their own|different) tabs?)?", lambda match: "open the first six" if re.search(r"google\.com/search|youtube\.com/results", page_up()) else None),
+    (r"(?:(?:can you )?(?:put|show me|get|see|let me see|open|pull up|line|bring up) )?(?:them|those|these|both|both of (?:them|those|these)|(?:those|these|the) two(?: of them)?|all of them|the charts|both charts)?(?: up)? ?(?:side by side|next to (?:each other|one another)|beside (?:each other|one another))", the_last_two),
+    (r"(?:(?:and|also|then|oh|okay|ok)[\s,]+)*(?:add|put|jot|include|also say|say|tell (?:him|her|them))(?: down| in)? (?P<t>that )?(?P<x>\S.{1,200})", one_more_line),
+    (r"(?:pull up|show me|bring up|put up|let me see|open|give me) (?P<l>\w[\w ]{1,20}(?:,(?: and)? | and )\w[\w ,]{1,50})", two_stocks),
+    (r"(?:add|put|create|schedule|make|set up)(?: in| down)?(?: an?(?: new)? (?:event|thing|meeting)(?: for| called)?)? (?P<x>\S.{2,80})", on_your_calendar),
+    (r"(?:i (?:really |kinda )?like|save|keep|heart) (?:this|that)(?: (?:one|song|track))", like_it),
+    (r"how much (?:is|are|does|for|would) (?:the )?(?P<n>first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|top) (?:one|thing|item|result|pair)(?: (?:cost|go for|be|run))?|(?:open|click(?: on)?|go to|look at|check(?: out)?|pull up) (?:the )?(?P<n2>first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|top) (?:one|thing|item|result|pair)(?:,? and then|,? and|,? then|,) (?:tell me|see|check|find out|show me|let me know|read me)?(?: me)? ?(?P<h>how much (?:it is|is it|it costs|it's going for)|(?:the|its) price|what (?:it costs|the price is))", what_it_costs),
+    (r"(?:find|show|get|pull up|look up|look for)(?: me)?(?: up)? (?P<x>(?:a |an |some |any |the )?\S.{2,40}?)(?: near me| nearby| around here)? (?:that(?:'s| is| are|'re) |which (?:is|are) |who's )?(?:still )?open(?:(?: right)? now| at this hour)?(?: (?:near me|nearby|around here))?", lambda match: open_now(match["x"])),
+    (r"which (?:one|of these|of them)(?:'s| is| has| have| got)*(?: the)? (?:best|highest|top|better)(?: (?:rated|rating|ratings|reviews?|reviewed|one))*|which (?:one|of these|of them)(?:'s| is) (?:rated|reviewed) (?:the )?(?:best|highest)|what(?:'s| is) the (?:best|highest|top)[\s-](?:rated|reviewed)(?: one)?", best_of_these),
+    (r"(?:open|make|create|start|pull up|get|give me)(?: up)?(?: me)? (?:a |an )?(?:new |blank )*(?P<k>google (?:docs?|documents?|sheets?|spreadsheets?|slides?|slide ?show|presentation|forms?))(?:,? and then|,? and|,? then|,) (?:title|call|name|label) (?:it|that|this) (?P<x>\S.{1,80})", lambda match: f"make a {re.sub('s$', '', match['k'])} called {match['x']}"),
+    (r"(?:.{2,20} )?something (?:else|different|new)[,.:;]+ (?:like |maybe |how about )?(?P<x>\S.{2,100})", lambda match: match["x"] if re.match(rf"{__import__('commands').A_START}\b", match["x"], re.I) else f"search for {match['x']}"),
+    (r"(?:can you )?show me how (?:to|you) (?P<x>(?!(?:use you|talk to you|this|it)\b)(?!.*\b(?:this|these|it|that|those|them)$)(?!.*\b(?:write|code|python|excel|formula|function|script|sql|website|app|letter|essay|calculate|solve|you|your|claude|shannon)\b)\S.{3,50})", lambda match: ("do", ("url", __import__("commands").search_site("youtube", f"how to {match['x']}")))),
+    (rf"(?:make|start|create|give me|write)(?: me)? (?:a |an |my )?(?:new )?(?:(?P<n>(?!(?:a|an|my|me|the|new|check|(?:\w+ )?(?:grocery|shopping))\b)\w[\w-]*(?: (?!(?:grocery|shopping|check)\b)\w+)?)[ -]list(?: (?:with|that has|that says)|[:,])|list (?:for|of) {NEEDED_FOR}(?P<n2>[\w' -]{{2,30}}?)(?::| with)|list (?:called|named) (?P<n3>[\w' -]{{2,30}}?)(?: with|:)) (?P<x>\S.+)", a_named_list),
+    (r"(?:find|show|get|give|pull up|search(?: for)?|look for)(?: me)?(?: up)? (?P<x>(?:anything|everything|something|whatever|all the stuff|stuff)(?: i (?:got|have))? from \S.{1,40})", lambda match: f"find emails from {match['x'].partition(' from ')[2]}" if "mail.google.com" in page_up() else None),
+    (r"(?:(?:the|my|any|all|some|those) )?(?:e-?mails?|messages?|mail) (?P<x>(?:from|about|with) (?!(?:an? |any )?(?:attachments?|pdfs?|files?)\b)(?!.*\bwith (?:an? |any )?(?:attachments?|pdfs?|files?)\b)\S.{1,40})", lambda match: f"find emails {match['x']}" if "mail.google.com" in page_up() else None),
+    (r"(?P<a>(?:.{0,30} )?(?:e-?mails?|messages?|mail|anything|everything|something|(?:the |that )one)\b.{0,60}?) (?:with|that (?:have|has|had|came with)) (?:an? |any |the )?(?:attachments?|pdfs?|files? attached|something attached)(?P<b> .{2,60})?", something_attached),
+    (r"(?:make|start|create|give me)(?: me)? (?:a |an )?(?:new )?(?P<k>check ?list|list)(?: (?:with|that has|that says)|:| of(?=.*,)) (?P<x>(?!(?:the|all|every|any|some|things|ideas|reasons|ways|places|names)\b)\S.+)", a_checklist),
+    (r"(?:pull up|show me|open|give me|get me|let me see)(?: up)? (?:the |its )?(?P<a>\w[\w ]{2,18}?)(?: (?:for|on|of) (?:this|it|that))? and (?:the |its )?(?P<b>\w[\w ]{2,18}?)(?: (?:for|on|of) (?:this|it|that))?", with_a_chart_up(two_about_it)),
+    (r"(?P<x>(?:show me|pull up|open|give me|let me see|bring up|get me)\b .{3,70}(?:,| and ).{2,30}?),? (?:all )?(?:on|at|in) the (?P<f>[\w -]{3,12}?)(?: charts?| time ?frames?)?", all_on_it),
+    (r"(?:move|put|snap|send|slide|shift) (?:this|the|my)(?: (?:window|one|page))? (?:over )?(?:to|on) the (?P<a>left|right)(?: side)?(?:,? and then|,? and|,? then|,) (?:open|put|pull up|have|bring up|show me) (?P<x>\S.{1,30}?) (?:to|on) the (?P<b>left|right|other side)(?: side)?", lambda match: f"put this on the {match['a']} and {match['x']} on the {'right' if match['a'].lower() == 'left' else 'left'}"),
+    (r"(?:search|look)(?: for| up)? (?:this|that|it)(?: up)? again(?:,? but)?(?: this time)? on (?P<s>\w[\w ]{1,20})", lambda match: ("do", __import__("commands").parse(f"same search on {match['s']}"))),
+    (r"(?:add|put|make|start|write)(?: in)? a new line(?: at the (?:end|bottom))?(?:,? and| that|,)? (?:that says|says|saying|say|type|write|with) (?P<x>\S.+)", lambda match: ("do", ("steps", [("key", "text end"), ("key", "enter"), ("type", match["x"][:1].upper() + match["x"][1:])])) if re.search(r"Notes|TextEdit|docs\.google", f"{controls.FRONT.get('app')} {page_up()}") else None),
+    (r"(?P<x>(?:(?:check|see|tell me|find out) (?:if|whether) )?(?:is |the )?(?:the )?(?:stock )?market(?:'s| is)? (?:open|closed)(?: (?:on |this |next )?\w+)?),? and (?:when|what time|until when)(?: does)? (?:it|they) (?:opens?|closes?)", lambda match: ("do", __import__("commands").parse(match["x"]))),
+    (r"(?P<x>(?:find|get|look for|pull up)(?: me)? the .{2,30}? (?:i|we)(?: just)? (?:downloaded|saved|got)\b.{0,20}?),? and(?: then)? open (?:it|that)(?: up)?", lambda match: ("do", __import__("commands").parse(match["x"]))),
+    (r"(?:turn|put|bring|take) the (?P<a>volume|speed|sound|brightness) (?P<x>up|down)(?:,? and|,) (?:turn |put |bring |take )?(?:the )?(?P<b>volume|speed|sound|brightness) (?P<y>up|down)", two_dials),
+    (r"(?:go to youtube(?:,? and then|,? and|,? then|,)? )?(?:find|go to|open|pull up|look up)(?: me)? (?P<n>[\w.&' -]{2,30}?)(?:'s|'|\u2019s)? (?:youtube )?channel(?: on youtube)?(?:,? and then|,? and|,? then|,) (?:play|watch|open|put on|start) (?:the |his |her |their )?(?:newest|latest|most recent|last)(?: (?:video|one|upload))?", lambda match: ("do", __import__("commands").parse(f"play {match['n']}'s newest video"))),
+    (r"(?:pull|put|bring|have|show me|open) (?:this|it)(?: chart)?(?: up)? (?:next to|beside|alongside|with|against) (?P<x>(?!it\b|this\b)\S.{1,24}?)(?: on the (?P<f>[\w -]{2,12}?))?", with_a_chart_up(next_to_it)),
+    (r"(?:put|have|pull up|open|show me|throw) (?P<x>(?!(?:it|this)\b)\S.{1,24}?) (?:next to|beside|alongside) (?:this|it)(?: chart| one)? on the (?P<f>[\w -]{2,12}?)", with_a_chart_up(next_to_it)),
+    (r"(?:watch|keep an eye on|track|monitor) (?:this|it)(?: one| chart| stock)?(?: for me)?(?:,? and then|,? and|,) (?P<x>(?:tell me|let me know|alert me|ping me|warn me) (?:if|when) .+)", lambda match: ("do", __import__("commands").parse(match["x"]))),
+    (r"(?:make|start|create|open|take)?(?: me)?\s*(?:a |another )?new note (?:with|called|titled|named|for) (?:today's date|today|the date)(?: (?:as|for|in) the (?:title|name))?", lambda match: ("do", ("note", f"{__import__('datetime').date.today():%B} {__import__('datetime').date.today().day}, {__import__('datetime').date.today().year}"))),
+    (r"(?:go|scroll|move|jump|skip)(?: on)? down to (?:the )?(?P<x>videos|images|pictures|news|shopping|maps?)", lambda match: f"go to the {match['x']}" if re.match(r"https://www\.google\.com/search\?", page_up()) else None),
+    (r"(?:filter|narrow)(?: it| them| these| this)?(?: down)? (?:for|by|to) (?P<x>(?!(?:price|date|size|week|month|year|this|last|past|the)\b)[\w' -]{3,24})", lambda match: ("do", __import__("commands").parse(f"only {match['x']}")) if (__import__("shopping").last_search(page_up()) or ("",))[0] else None),
+    (r"(?P<x>\S.{4,60}? (?:on|at|from) (?:amazon|e ?bay|walmart|target|etsy|best buy|costco|home depot|lowe'?s|nike)),? (?:but )?(?:(?:the|only|just|in) )+(?P<a>[\w-]+(?: [\w-]+)?) ones?(?: please)?", lambda match: f"{match['x']} {match['a']}"),
+    (r"(?:search|look (?:in|through)|check)(?: in| through)? my (?P<f>downloads|documents|desktop)(?: folder)? for (?:the |my |a |an )?(?P<x>\S.{1,40})", lambda match: f"find the {match['x']} in my {match['f']}"),
+    (r"(?:type|write|put|add) (?P<x>\S.{1,60}?) (?:(?:up |right )?at (?:the )?(?:very )?top(?: of (?:the |this )?(?:doc|document|page|note))?|(?:down |right )?at (?:the )?(?:very )?(?P<e>bottom|end)(?: of (?:the |this )?(?:doc|document|page|note))?)", at_the_top),
+    (r"(?:(?:reply|respond) (?:to )?(?:all|everyone|everybody)|reply[- ]all)(?: (?:to|on) (?:this|it))?,? (?:and |to )?(?:say(?:ing)?|tell (?:them|everyone)|write|with) (?P<x>\S.{1,200})", lambda match: ("do", ("steps", [("press", ("reply all", "button")), ("type", match["x"][:1].upper() + match["x"][1:])])) if "mail.google.com" in page_up() else None),
+    (r"(?P<x>(?:switch|go|change|flip|move)(?: it)? (?:over )?to \S.{0,24}?|(?:now|try|show me|pull up|do|let's see|let me see|see|give me) \S.{0,24}?),? (?:but )?(?:(?:on|with|in|at|keep) )?(?:the )?same time ?frame", with_a_chart_up(lambda match: ("do", __import__("commands").parse(f"same time frame on {re.sub(r'^(?:(?:switch|go|change|flip|move)(?: it)? (?:over )?to|now|try|show me|pull up|do|let.s see|let me see|see|give me) | now$', '', match['x'], flags=re.I)}")))),
+    (r"(?P<q>which (?:one|place)(?:'s| is| has)? (?:the )?\S.{2,30}?)(?:,? and then|,? and|,) (?:how do i get (?:there|to it)|(?:get me |give me )?directions(?: (?:there|to it))?|take me (?:there|to it))", best_and_there),
+    (r"(?:go to|open|on|pull up) youtube(?:,? and then|,? and|,? then|,)? (?:put on|play|throw on|find(?: me)?|pull up) (?P<x>(?:a |an |some |the )?\S.{3,60}?)(?:,? and then|,? and|,) (?:make it |put it (?:in|on) |go )?full ?screen(?: it)?", on_and_full),
+    (r"(?:put on|throw on) an? (?P<x>\S.{3,60}?) on youtube", lambda match: ("do", ("url", __import__("commands").search_site("youtube", match["x"])))),
+    (r"(?:what time|when) (?:does|do|will|is) the (?:closest|nearest) (?P<n>\S.{1,30}?) (?P<v>close|closing|open|opening)(?: (?:today|tonight|tomorrow))?", lambda match: ("do", __import__("commands").parse(f"what time does {match['n']} {match['v'].replace('closing', 'close').replace('opening', 'open')}"))),
+    (r"(?:find|show me|where's|look up|pull up)(?: me)? the (?:closest|nearest) (?P<n>\S.{1,30}?)(?:,? and then|,? and|,) (?:tell me|see|check|find out|let me know) (?:when|what time) (?:it|they) (?P<v>close|open)s?", lambda match: ("do", __import__("commands").parse(f"what time does {match['n']} {match['v']}"))),
     (r"(?:(?P<x>\S.{8,70}?)(?:,? and then|,? and|,? then|,) )?(?:make|put|switch|set|change) (?:(?:them )?both(?: of them)?|both charts|the two of them)(?: (?:on|to))? (?:the )?(?P<f>[\w -]{2,14}?)(?: charts?)?", both_on_it),
     (r"(?P<x>(?:(?:show me|find|only|just|the|some|any) )*\S.{2,40}?),? (?:with|and|that have) (?:good|great|high|the best) (?:reviews|ratings)", with_good_reviews),
     (r"(?:(?:can you|please|now|just) )*(?:play|watch|open|click(?: on)?|put on|start) the (?:newest|latest|most recent)(?: (?:one|video|upload))?", lambda match: ("do", ("click", ("", 1, ""))) if re.search(r"youtube\.com/(?:feed/subscriptions|(?:@|c/|channel/|user/)[^/]+/videos)", page_up()) else None),
@@ -1067,7 +1407,7 @@ FIRST = [(re.compile(said, re.I), means) for said, means in (
     (r"(?:(?:get|give|show|pull up|open|bring up)(?: me)?(?: the)? directions(?: (?:there|to it|to (?:the )?(?:first|top) one))?|take me there|navigate there)(?: (?:please|for me))*", lambda match: ("do", ("click", ("", 1, "", 0, "directions"))) if "/maps/search" in page_up() else None),
     (r"(?:look up|google|search(?: up| for)?|find out) (?P<q>(?:how to|(?:(?:a|an|some|the|good|best|nice|quiet|easy|fun) )*(?:places?|spots?|things?|ways?|apps?|tools?) to) (?!.*\b(?:and|then) (?:then )?(?:play|open|click|read me|tell|show|pull|text|send|e-?mail|save|summari[sz]e|explain|give|make me|compare|write|sort|go to)\b).{4,80})", lambda match: ("do", ("url", google(match["q"]))) if " and " in match["q"] and not page_up().startswith("https://www.youtube") else None),
     (r"(?:open|click(?: on)?|pull up|go to|go with|pick|view|take me to|bring up)(?: up)? the (?:(?P<c>cheapest|lowest[- ]priced|least expensive)|(?P<r>best[- ](?:rated|reviewed)|(?:highest|top)[- ]rated)|(?P<d>most expensive|priciest))(?: (?:one|item|option|pair|set|result))?(?P<s>(?: (?:with|that has|that's got|that have|and has))? (?:at least )?(?:four|4)(?: or more)?(?: plus)? stars?(?: (?:and|or) (?:up|above|more|better))?)?", first_in_order),
-    (r"(?P<q>(?:show me|give me|pull up|put(?: up)?|open|bring up|let me see|get me)(?: up)? \S.{4,70}?) (?:side by side|next to each other|beside each other|in two windows)(?: (?:on|at|in) (?:the |a )?(?P<t>[\w -]{2,14}?)(?: (?:charts?|time ?frame))?)?", charts_in_windows),
+    (r"(?P<q>(?:show me|give me|pull up|put(?: up)?|open|bring up|let me see|get me|go to|switch to|take me to)(?: up)? \S.{4,70}?) (?:side by side|next to each other|beside each other|in two windows)(?: (?:on|at|in) (?:the |a )?(?P<t>[\w -]{2,14}?)(?: (?:charts?|time ?frame))?)?", charts_in_windows),
     (r"(?:(?:can you |please )?(?:start|make|open|create|begin|give me))(?: me)? (?:a |another )?(?:new|blank|fresh) one", lambda match: ("do", ("note", "")) if controls.FRONT.get("app") == "com.apple.Notes" else None),
     (r"(?P<a>(?:show me|pull up|give me|put up|open|bring up|let me see|get me)\b.{5,80}?),? (?:and )?all (?:of them |three |four |two )?(?:on|at|in) (?P<b>the [\w -]{3,14})", lambda match: f"{match['a']} on {match['b']}"),
     (r"(?:open|go to|click(?: on)?|pull up|take me to|show me|visit)(?: up)? (?:the|their|its|his|her) official (?:web ?site|site|page|one|link)", lambda match: ("do", ("click", ("", 1, "result"))) if re.match(r"https://www\.google\.com/search\?", page_up()) else None),
@@ -1149,7 +1489,33 @@ FIRST = [(re.compile(said, re.I), means) for said, means in (
     (r"(?P<a>open (?:up )?(?:my |the )?notes(?: app)?),? (?:and|then|and then) (?:start|make|create|open|write|begin|take)(?: up)?(?: me)? (?:a |another )?(?:new |blank )?(?:one|note)", lambda match: "make a new note"),
     (r"(?P<a>(?:go to|open(?: up)?|get on|pull up) \S.{1,20}?,? (?:and|then|and then) (?:find|look for|search for|get|watch)) (?:me )?(?:a|an|some) (?P<q>\w+)", lambda match: f"{match['a']} {match['q']}" if re.search("netflix|hulu|youtube|spotify|disney|max", match["a"], re.I) else None),
 )]
+A_NAME_OF_IT = re.compile(r"(?!.*\b(?:i|i'm|you|he|she|it|we|they|me|my|your|his|her|our|their|these|those|this|that|that's|it's|there's|the|a|an|is|are|was|were|be|do|does|did|have|has|had|no|not|too|many|more|some|any|good|bad|big|great|nice|cool|sad|crazy|amazing|love|like|hate|need|want|"
+                          r"delete|close|save|send|share|post|make|take|upload|download|record|edit|add|remove|move|copy|hide|mute|stop|pause|watch|see|check|show|play|open|find|search|look|get|give|put|pull|and|or|but|if|of|for|to|in|on|at|with|from|about|what|which|who|when|where|why|how|all|other|old|last|first|next|same|another|breaking|fake)\b)[\w'&.-]+(?: [\w'&.-]+){0,3}", re.I)
+
+
+def only_its_name(match):
+    """"Golf videos", "IonQ news", "sports scores": said on their own, outside of Claude's chat, you want to see them."""
+    if not A_NAME_OF_IT.fullmatch(match["x"]) or controls.CLAUDE_APP.search(controls.FRONT.get("app") or ""):
+        return None
+    kind = match["k"].lower()
+    return f"show me the news about {the_market(match['x'])}" if kind in ("news", "headlines") else f"{'pull up' if kind == 'scores' else 'show me'} {match[0]}"
+
+
+def the_market(words):
+    return "the market" if re.fullmatch(r"(?:stock )?markets?", words, re.I) else words
+
+
 INSTEAD = [(re.compile(said, re.I), means) for said, means in (
+    (r"(?:(?:oh|ok|okay|no|nah|actually|you know what)[\s,]+)*(?:never ?mind|forget (?:it|about it|that)|don't worry about it)(?: (?:then|now|shannon))?", lambda match: ("do", ("answer", ("say", "Okay.")))),
+    (r"(?:show me |check |open |see |how(?:'s| is) |what(?:'s| is) )?my screen ?time(?: (?:today|this week|like|looking))*", lambda match: ("do", ("settings", "com.apple.Screen-Time-Settings.extension"))),
+    (r"(?:can you )?track (?:my |the |that )?(?:package|order|delivery|amazon (?:package|order))s?|where(?:'s| is| are) my (?:package|order|delivery|stuff)s?(?: (?:at|now|right now))?", lambda match: ("do", ("url", "https://www.amazon.com/gp/css/order-history"))),
+    (r"(?:what(?:'s| is| stocks are|'re| are the)?|which stocks are) (?:moving|running|ripping|popping|hot)(?: (?:today|now|right now|this morning|premarket|in the market))*|(?:show me |any )?(?:big |the biggest )?movers(?: (?:today|this morning))?", lambda match: "what are the biggest movers today"),
+    (r"(?:is there |are there |do we have |anything from )?(?:any |the )?(?:fed|fomc)(?: (?:speakers?|speeches|news|events?|announcements?|meetings?|speak(?:ing)?|talking))*(?: (?:today|this morning|this afternoon))", lambda match: "what's on the economic calendar today"),
+    (r"(?:go|jump|take me|head|switch)(?: over)? to (?:the )?(?P<x>golf|nfl|nba|mlb|nhl|soccer|tennis|football|college football|basketball|college basketball|baseball|hockey|racing|boxing|mma|politics|markets|business|tech|technology|investing|world|opinion|sports|entertainment|science|health|scores|standings|schedule|pricing|careers|about us|contact|contact us)", lambda match: ("do", ("part", match["x"].lower())) if page_up().startswith("http") and not re.search(r"//(?:www\.)?(?:google|youtube|tradingview)\.|mail\.google|docs\.google", page_up()) else None),
+    (r"(?P<x>\S.{1,40}?) (?P<k>videos|highlights|clips|memes|pictures|photos|pics|news|headlines|scores)", only_its_name),
+    (r"(?:show me|find(?: me)?|give me|get me|let me see|see|check)(?: some| any| the)?(?: latest| newest| recent)? (?P<x>\S.{1,40}?) (?P<k>news|headlines)", only_its_name),
+    (r"(?:show me|give me|get me|let me see|see|check|what are)(?: the)?(?: latest)? (?P<x>\S.{1,30}?) (?P<k>scores)", lambda match: f"pull up {match['x']} scores" if A_NAME_OF_IT.fullmatch(match["x"]) else None),
+    (r"(?:what|all) i(?:'m| am)? (?:really |actually |just )*(?:want|need|looking for|would like|'d like)(?: (?:right now|now|here|today))? is(?: for you)?(?: to)? (?P<x>\S.{3,160})", lambda match: match["x"] if re.match(rf"{__import__('commands').A_START}\b", match["x"], re.I) else f"open {match['x']}" if re.match(r"my\b", match["x"], re.I) else f"I want {match['x']}"),
     (r"(?:what(?:'s| is|'re| are)?|anything|is there anything|is anything|any(?: news| data| reports?)?)(?: (?:news|data|reports?|numbers?))? (?:coming out|dropping|releasing|on the calendar|scheduled) (?P<d>today|tomorrow|tonight|(?:on )?(?:mon|tues|wednes|thurs|fri)day)(?: (?:morning|afternoon|premarket|before the open|at (?:8|eight)[: ]?(?:30|thirty)))*", lambda match: f"any red folder news {re.sub('^on ', '', match['d'], flags=re.I)}"),
     (r"(?:how (?:many days|long)(?: (?:is it|do i have|are left|left))*|days)(?: (?:till|until|to|before)) (?:the )?(?:expiration|expiry|opex|options? expir\w+|monthly expiration)(?: (?:day|date|friday))?", lambda match: "how many days until options expiration"),
     (r"i(?:'m| am)? ?(?:need|want|looking for|gotta have|could use|have to find) (?P<q>(?:a|an|some|the) (?:\w+ )?recipes? (?:for|with) .+)", lambda match: ("do", ("url", google(match["q"])))),
@@ -1260,7 +1626,7 @@ def look(rules, text, anywhere=True):
         better = match and means(match)
         if better and isinstance(better, str) and commands.norm(better) != commands.norm(said):
             return f"Shannon, {better}" if by_name else better
-        if better and isinstance(better, tuple):
+        if better and isinstance(better, tuple) and better[1]:  # ("do", None) is a rule that found nothing after all
             return better
     return None
 

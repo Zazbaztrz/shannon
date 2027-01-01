@@ -615,5 +615,15 @@ for text, wanted in {"Take a screenshot of this window": ("screenshot", "window"
         "Open the folder on my desktop called trading": ("file", ("trading", "open")), "Open the folder on my desktop named trading": ("file", ("trading", "open")), "Open the file on my desktop called budget": ("file", ("budget", "open")), "Find the folder in my documents called taxes": ("file", ("taxes", "show")), "Open the PDF in my downloads called syllabus": ("file", ("syllabus", "open")), "Pull up the spreadsheet on my desktop called budget": ("file", ("budget", "open")),
         "Hide everything except Safari": ("steps", [("app", "Safari"), ("key", "hide others")]), "Minimize everything but Notes": ("steps", [("app", "Notes"), ("key", "hide others")]), "Hide everything except this": ("key", "hide others"), "Hide everything": ("desktop", None), "Put the window back where it was": ("window", ("back", None)), "How long until my battery dies?": ("answer", ("battery", "")), "When will my laptop be charged?": ("answer", ("battery", ""))}.items():
     does(text, wanted)
+# the day can be what it's about, and not when to remind you
+for text, what, when in (
+    ("Remind me to let Sam know about Saturday", "Let Sam know about Saturday", None), ("Remind me to book a tee time for Saturday", "Book a tee time for Saturday", None), ("Remind me tonight to book a tee time for Saturday", "Book a tee time for Saturday", "20:00"), ("Remind me to call mom on Saturday", "Call mom", "Saturday 09:00"),
+    ("Remind me at 9:25 to get ready for the open", "Get ready for the open", "09:25"), ("Remind me at 3 to check my stops before the close", "Check my stops before the close", "15:00"), ("Remind me before the open to check futures", "Check futures", "09:15"), ("Remind me to check IonQ earnings after the close", "Check IonQ earnings", "16:05"),
+    ("Remind me this weekend to clean my clubs", "Clean my clubs", "Saturday 09:00"), ("Remind me to clean my clubs this weekend", "Clean my clubs", "Saturday 09:00"),
+):
+    got = commands.parse(text)
+    at = got and got[0] == "reminder" and got[1][1]
+    check(text, (got and got[0] == "reminder" and got[1][0], at.strftime("%A %H:%M" if when and " " in when else "%H:%M") if at else None), (what, when))
+
 print(f"{checked} everyday things checked, {wrong} wrong")
 sys.exit(bool(wrong))

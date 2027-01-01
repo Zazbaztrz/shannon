@@ -620,6 +620,13 @@ NOT_BY_HAND = re.compile(  # what TradingView does with a key of its own: (what 
 OFF_THE_CHART = re.compile(r"^(?!turn\b.*\bvolume)(?:take|turn|get|remove|hide|delete|lose|clear|get rid of|drop) (?:(?:off )?(?:all |all of )?(?:the|my|those|these) (?P<w>indicators?|lines?|drawings?|studies|trend ?lines?|moving averages?|emas?|smas?|volume(?: bars?)?|vwap|rsi|macd)(?: off)?)(?: (?:the|this|my) chart)?$", re.I)
 
 
+def what_to_type(indicator):
+    """What you'd do on TradingView to put that on: "the 200 day moving average" is called Moving Average there, and 200 is its length."""
+    lengths = re.findall(r"[0-9]+", indicator) if re.search(r"average|sma|ema", indicator, re.I) else []
+    name = re.sub(r"^(?:[0-9]+(?:,? (?:and )?[0-9]+)* )?(?:(?:day|period|week)s? )?", "", indicator.strip(), flags=re.I)
+    return f"press / and type {name}" + (f". Then set its length to {lengths[0]}" + "".join(f", and add it again for {length}" for length in lengths[1:]) if lengths else "")
+
+
 def more_about_charts(text):
     """Several charts at once, the one before this, seconds, and what only you can press on TradingView."""
     said = re.sub(r"^(?:now|then|okay|ok|and|so)[\s,]+", "", text.strip(" ,.?!"), flags=re.I)
@@ -685,7 +692,7 @@ def more_about_charts(text):
         return "refuse", "I don't press anything on TradingView, so nothing gets traded by accident. On the chart, Option-W adds it to your watchlist."
     by_hand = on_one and NOT_BY_HAND.match(said)
     if by_hand:
-        key = "double-click a candle to change the colors" if by_hand["k"] and re.search(r"\b(?:colou?r|green|red|blue|white|black)\b", said, re.I) else "Option-T draws a trend line" if by_hand["t"] else "Option-H draws a line at a price" if by_hand["h"] else "Option-F draws the levels" if by_hand["f"] else "Option-A sets an alert" if by_hand["a"] else "Option-R resets the chart" if by_hand["r"] else "the chart types are in the bar along the top" if by_hand["k"] else f"press / and type {re.sub(r'^[0-9]+(?:,? (?:and )?[0-9]+)* ', '', by_hand['w'].strip())}"
+        key = "double-click a candle to change the colors" if by_hand["k"] and re.search(r"\b(?:colou?r|green|red|blue|white|black)\b", said, re.I) else "Option-T draws a trend line" if by_hand["t"] else "Option-H draws a line at a price" if by_hand["h"] else "Option-F draws the levels" if by_hand["f"] else "Option-A sets an alert" if by_hand["a"] else "Option-R resets the chart" if by_hand["r"] else "the chart types are in the bar along the top" if by_hand["k"] else what_to_type(by_hand["w"])
         return "refuse", f"I don't press anything on TradingView, so nothing gets traded by accident. On the chart, {key}."
     over = on_one and re.fullmatch(r"(?:compare|overlay|lay)(?: (?:it|this|that|the chart))?(?: (?:with|to|against|over|on top of))? (?P<n>.+?)(?: (?:on top|over (?:it|this|that)|to (?:the|this) chart|on (?:the|this) chart))?|(?:add|put) (?P<n2>.+?) (?:on top(?: of (?:it|this|that))?|over (?:it|this|that)|to (?:the|this) chart|as a comparison)", said, re.I)
     if over and one_market(over["n"] or over["n2"]):
@@ -1663,7 +1670,28 @@ def only_cancelling(text):
     return bool(SCRATCH.fullmatch(re.sub(r"^(?:no|oh|wait|actually|shannon)[\s,]+", "", text.strip(" .!?,").replace("’", "'"), flags=re.I)))
 
 
+YOUR_WORDS = re.compile(r"(?:(?:can you|please|and|then|okay|ok|now)[\s,]+)*(?:type|write(?: back)?|reply(?: back)?|respond|dictate|(?:text|message) (?:my \w+|[A-Z][\w']+|mom|dad)) (?!(?:an?|the|this|my) )(?=\S+ \S)", re.I)  # "type sounds good, thanks": the thanks is part of it
 THE_MESSAGE = re.compile(r"(?:^|[\s,])(?:(?:text|message|tell|answer)(?: back)?(?: my)? [\w']+|(?:saying|says|say)(?: that)?|reply)$", re.I)  # "text Katie", and all that's left to send her is "thanks"
+
+
+ASKS_THEM = re.compile(r"\b(?:can|could|will|would) (?:you|we|i)\b|^(?:please |just |hey |and )*(?:call|text|send|get|grab|pick|bring|let|tell|come|go|don't|do|be|wait|stop|help|give|make|meet|remind|check|buy|order|save|leave|take|turn|open|close|feed|move|find|look|ask|pay|watch|delete|forget|ignore|cancel|clean|wash|cook|drive|drop|put|keep|hold|hang|hurry|answer|reply|respond|read|write|show|play|sell|use|try|share|post|upload|venmo|zelle)\b"
+                       r"|\b(?:works?|fine|good|great|perfect|better|easier|okay|ok|enough|hard|tough|new|weird|cheap|expensive|much|early|late) for me$", re.I)
+
+
+def said_to_her(text):
+    """What you dictate keeps every word. Only a "please" or a "for me" that can't be for them comes off: "text mom I'm on my way please"."""
+    end = re.search(r"[\s,]+(?:please|for me)$", text, re.I)
+    words = re.sub(r"^(?:(?:can you|please|and|then|okay|ok|now)[\s,]+)*(?:type|write(?: back)?|reply(?: back)?(?: (?:and say|saying))?|respond|dictate|(?:text|message) (?:my \w+|[A-Z][\w']+|mom|dad)(?: (?:that|saying|and (?:say|tell (?:him|her|them))))?)\s+", "", text, flags=re.I)
+    return text[: end.start()] if end and not ASKS_THEM.search(words) else text
+
+
+def spoken_marks(words):
+    """"Are we still on for tonight question mark" -> "Are we still on for tonight?", in what you dictate."""
+    words = re.sub(r"(?<=\w)[\s,]*\bquestion mark\b[.?,]*", "?", words, flags=re.I)
+    words = re.sub(r"(?<=\w)[\s,]*\bexclamation (?:point|mark)\b[.!,]*", "!", words, flags=re.I)
+    words = re.sub(r"(?<=\w)[\s,]*\bcomma\b,? +(?=\w)", ", ", words, flags=re.I)
+    end = re.search(r"(?P<w>[\w'-]+)[\s,]+period[.]?$", words, re.I)
+    return words[: end.start()] + end["w"] + "." if end and not re.fullmatch(r"a|an|the|this|that|each|every|per|first|second|third|fourth|last|next|same|one|trial|grace|time|outcome|holding|waiting|class|free|pay|billing|lock-?up|vesting|quiet|blackout|long|short|whole|entire|my|your|his|her|lunch|notice|cooling|probation|test|review", end["w"], re.I) else words
 
 
 def tidy(text):
@@ -1671,8 +1699,8 @@ def tidy(text):
     while previous != text:
         previous = text
         text = text.strip().rstrip(" .!?,;:-")
-        shorter = TRAILING.sub("", text)
-        if shorter != text and re.search(r"\s(?:thanks|thank you)$", text, re.I) and THE_MESSAGE.search(shorter):
+        shorter = TRAILING.sub("", text) if not YOUR_WORDS.match(text) else said_to_her(text)
+        if shorter != text and re.search(r"\s(?:thanks|thank you)$", text, re.I) and (THE_MESSAGE.search(shorter) or YOUR_WORDS.match(text)):
             return text.strip(" ,")
         text = shorter.strip(" ,")
     return text
@@ -1706,7 +1734,7 @@ def even_out(text):
         text = f"{community['v']} reddit.com/r/{re.sub(r'[^a-z0-9_]', '', (community['r'] or community['r2']).lower())}"
     text = re.sub(r"[\"“”]", "", text.strip().replace("’", "'"))
     text = re.sub(r"\$(?= ?index\b)", "dollar", text)  # "the $ index"
-    text = re.sub(r"[\s,]*\b(?:um+|uh+|erm*|hmm+|(?<!do )(?<!did )(?<!if )(?<!as )(?<!n't )(?<!to )(?<!that )you know(?! (?:where|what|how|who|why|when|if|of|a|any|the|that|it|him|her|them)\b)|like,)(?=[\s,.]|$)[,.]?", " ", text, flags=re.I)
+    text = re.sub(r"[\s,]*\b(?:um+|uh+|erm*|hmm+|(?<!do )(?<!did )(?<!if )(?<!as )(?<!n't )(?<!to )(?<!that )(?<!\blet )(?<!\blets )(?<!letting )you know(?! (?:where|what|how|who|why|when|if|of|a|any|the|that|it|him|her|them)\b)|like,)(?=[\s,.]|$)[,.]?", " ", text, flags=re.I)
     text = re.sub(r"\b([a-z]+)(?:[\s,.\-]+\1\b)+", r"\1", text)  # "a, a chart"
     text = re.sub(r"\b(go|head|switch|jump|navigate)-to\b", r"\1 to", text, flags=re.I)
     text = re.sub(r"\bth(?:e|is|at) (?:sky|skies|skis|guys?)(?:'s|s')? (channel|profile|(?:other |last |next |latest |newest )?videos?)\b", r"this guy's \1", text, flags=re.I)  # "the Sky's channel"
@@ -2161,7 +2189,7 @@ def do_on_mac(text, by_name):
     if leaving and CAN_CLOSE and simple_name(leaving["s"]) in SITES and not (app_named(leaving["s"]) and urlparse(SITES[simple_name(leaving["s"])]).netloc.replace("www.", "") not in controls.FRONT["page"]):
         host = re.sub(r"^https?://(?:www\.)?", "", SITES[simple_name(leaving["s"])]).split("/")[0]
         return "close", ("", 1, "current") if host in controls.FRONT["page"] else (host, 1, simple_name(leaving["s"]))
-    if re.fullmatch(r"(?:(?:go|switch|jump|flip|get)(?: back)?(?: over)? to|take me (?:back )?to|show me|open|pull up|bring up|back to|let me see|bring back) my (?:trading ?view )?charts?(?: (?:again|back up))?|(?:(?:go|switch|jump|flip|get)(?: back)?(?: over)? to|take me (?:back )?to|show me|back to|(?:let me|can i|i want to|i wanna) (?:see|look at)|bring back) the (?:trading ?view )?charts?(?: (?:again|back up))?", text, re.I):
+    if re.fullmatch(r"(?:(?:go|switch|jump|flip|get)(?: back)?(?: over)? to|take me (?:back )?to|show me|open(?: up)?|pull up|bring up|back to|let me see|bring back) my (?:trading ?view )?charts?(?: (?:again|back up))?|(?:(?:go|switch|jump|flip|get)(?: back)?(?: over)? to|take me (?:back )?to|show me|back to|(?:let me|can i|i want to|i wanna) (?:see|look at)|bring back) the (?:trading ?view )?charts?(?: (?:again|back up))?", text, re.I):
         return "tab", ("find", ["tradingview.com/chart"], CHART_PAGE)
     on_a_chart = re.match(r"^(?:what(?:'s| does| is) (?:the |a )?(?P<a>.+?)(?:'s)? (?:charts?|graph) look(?:ing)? like|(?:show|put|throw|get)(?: me)? (?P<b>.+?) (?:up )?on (?:the|a|my) (?:chart|graph))$", text, re.I)
     if on_a_chart:
@@ -2186,7 +2214,7 @@ def do_on_mac(text, by_name):
     if found and not by_name and controls.about_the_chat(text, found):
         return None
     if found and found[0] == "type":  # "type candles into Chewy" is a search there, and "type in Netflix" opens it
-        named = re.search(r"(?:^type(?: in)?|\b(?:in|into|on|at|to))\s+(?P<s>[^,]+)$", tidy(text), re.I)
+        named = re.search(r"(?:^type(?: in)?|\b(?:in|into|on|at|to))\s+(?P<s>[^,]+)$", tidy(text), re.I) if not to_someone(text) else None  # "type I'll see you at Starbucks" is for somebody
         if named and (simple_name(named["s"]) in SITES or any(m.sure for m in shopping.mentions(named["s"]))):
             return None
     return found
@@ -2402,6 +2430,9 @@ def ran_on(name, app_first):
 
 def several(text):
     """"Open TradingView, Gmail and Notes" -> each of them, when every name is one Shannon knows."""
+    charts = wording.first(tidy(POLITE.sub("", BY_NAME.sub("", text)))) if CAN_CONTROL and len(text.split()) < 14 and re.search(r"\b(?:and|,)", text) else None
+    if charts and charts[0] == "do" and charts[1][0] == "urls":
+        return charts[1]  # "pull up Tesla and Apple" is two charts
     text = tidy(POLITE.sub("", BY_NAME.sub("", text)))
     if re.search(r"\bside by side$", text, re.I):
         return None  # wording.py has the two of them in windows
@@ -2471,19 +2502,23 @@ def each_on_its_own(text):
 
 THE_FRAME = rf"(?:(?:the|an?) )?(?:{A_FRAME}|{SHORT_FRAME})"
 SOME_FRAMES = rf"(?:both )?{THE_FRAME}(?:(?:, and |,? and |, ){THE_FRAME})+(?: (?:charts?|graphs?|candles?|time ?frames?|views?))?"
-ON_SOME_FRAMES = re.compile(rf"^(?:{OPENING}|{stocks.SHOW}|{LOOKING})\s+(?:(?P<fs>{SOME_FRAMES})(?: (?:of|on|for) (?P<n>\S.{{0,40}}))?|(?P<n2>\S.{{0,40}}?)(?: (?:charts?|graphs?))?,? on (?P<fs2>{SOME_FRAMES}))$", re.I)
+ON_SOME_FRAMES = re.compile(rf"^(?:(?:{OPENING}|{stocks.SHOW}|{LOOKING}|(?:go|run|cycle|flip) through)\s+)?(?:(?P<fs>{SOME_FRAMES})(?: (?:of|on|for) (?P<n>\S.{{0,40}}))?|(?P<n2>\S.{{0,40}}?)(?: (?:charts?|graphs?))?,? on (?P<fs2>{SOME_FRAMES}))$", re.I)
 
 
 def on_each_frame(text):
     """"The daily and the five minute on MNQ", "Tesla on the 5, the 15 and the hourly": the same market more than once. With a chart in front you needn't say which."""
-    match = ON_SOME_FRAMES.match(tidy(POLITE.sub("", BY_NAME.sub("", text))))
+    plain = tidy(POLITE.sub("", BY_NAME.sub("", text)))
+    together = re.search(r",? (?:all )?(?:at once|at the same time|together|side by side|up at once)$", plain, re.I)
+    match = ON_SOME_FRAMES.match(plain[: together.start()] if together else plain)
     if not match:
         return None
     called = match["n"] or match["n2"]
+    called = None if called and re.fullmatch(r"(?:(?:pull|bring|put|open|show)(?: me)? )?(?:this|it|that)(?: (?:one|chart|stock))?(?: up)?", called, re.I) else called
+    together = together or len(re.findall(r"\bthe [\d\w]+\b", match["fs"] or match["fs2"] or "", re.I)) > 2  # "give me the 1, the 5 and the 15"
     symbol = one_market(company_name(called)[0]) if called else stocks.in_front(controls.FRONT)
     said = [(FRAME.search(part), re.search(rf"\b{SHORT_FRAME}\b", part, re.I)) for part in re.split(r",? and |, ", match["fs"] or match["fs2"])]
     frames = [interval(whole) if whole else str(int(controls.number(short[0].replace("-", " ")))) for whole, short in said]
-    return ("urls", [chart_url(symbol, frame) for frame in dict.fromkeys(frames)][:4]) if symbol and len(set(frames)) > 1 and (called or any(whole for whole, _ in said)) else None
+    return ("urls", [chart_url(symbol, frame) for frame in dict.fromkeys(frames)][:4]) if symbol and len(set(frames)) > 1 and (called or together or any(whole for whole, _ in said)) else None
 
 
 def chart_and_more(text):
@@ -2515,7 +2550,7 @@ def after_a_chart(said, page):
 
 
 ONE_MORE_VERB = re.compile(r"(?<=[\w'%]) (?=(?:turn (?:on|off|up|down|it|the|my)|open(?: up)?|pull up|play|put on|set (?:a|an|my)|go to|close|start (?:a|my)|mute|pause|unmute|look up|search|bring up|show me|lock|dim)\b)")
-NOT_A_START = re.compile(r"\b(?:and|then|to|can|could|you|please|i|we|they|he|she|don't|not|never|or|how|when|if|just|go|ahead|also|the|a|an|my|your|his|her|let's|should|would|will|wanna|gonna|me|that|this|it'll|did|do|does|who|which|now|for|of|in|on|with|like|called|named|about|by|says|saying|is|are|was)$", re.I)
+NOT_A_START = re.compile(r"\b(?:and|then|to|can|could|you|please|i|we|they|he|she|don't|not|never|or|how|when|if|just|only|go|ahead|also|the|a|an|my|your|his|her|let's|should|would|will|wanna|gonna|me|that|this|it'll|did|do|does|who|which|now|for|of|in|on|with|like|called|named|about|by|says|saying|is|are|was)$", re.I)
 
 
 def ran_together(text):
@@ -2540,11 +2575,59 @@ A_NEW_VERB = re.compile(  # where the next thing to do starts, when there's no c
     r"(?<=[\w'%$]) (?=(?:turn (?:on|off|up|down|it|the|my)|open (?:up|my|the|it|that|a|[A-Z]\w+)|pull up|play (?:the|some|it|my|that|[A-Z]\w+)|put (?:on|it|this|that|the)|set (?:a|an|my|the|it)|go (?:to|back|full screen|forward|down|up|into)|close (?:it|this|that|the|my|[A-Z]\w+)"
     r"|start (?:a|my|the|it)|mute|unmute|pause|look up|search (?:for|up|[A-Z]\w+)|bring up|show me|lock (?:it|my|the)|dim|scroll (?:down|up|to)|skip (?:it|this|ahead|forward|back|the|to)|(?:sort|filter) (?:it|them|by|these|those)|click (?:on|the)|(?:hit|press) (?:enter|return|play|pause|the)|type (?!of\b)\w+"
     r"|take a (?:screen ?shot|picture)|screenshot (?:it|this|that|the)|switch (?:it|to|back|over|the)|make it|full ?screen (?:it|this)|minimize (?:it|this)|(?:slow|speed) (?:it|this|that)|subscribe|like (?:it|this)|kill the|(?:center|bold|copy|save|read|move|refresh|share|print) (?:it|this|that|them|me)|zoom (?:in|out)|add (?:it|the|this)|call [A-Z]\w+|text [A-Z]\w+"
-    r"|remind me|find (?:me|the|it)|pick the|tell me|crank (?:it|the)|bump (?:it|the)|lower (?:it|the)|raise (?:it|the))\b)")
+    r"|remind me|find (?:me|the|it)|pick the|tell me|loop (?:it|this|that)|crank (?:it|the)|bump (?:it|the)|lower (?:it|the)|raise (?:it|the))\b)")
 ENDS_A_PART = re.compile(  # "mute this", "zoom in": done, so what comes after it is the next thing
     r"(?:^(?:screen ?shot|full ?screen|mute|pause|minimize|maximize) (?:this|that|it)|\b(?:mute|like|pause|play|close|save|copy|skip|stop|share|minimize|hide|shuffle|repeat|center|bold|underline|screenshot|enlarge|refresh|print|archive|unmute|pin|star) (?:this|that|it)|\bzoom (?:in|out)|\b(?:turn|bump|crank|bring) (?:\w+ ){1,3}(?:on|up|down))$", re.I)
 NEW_SENTENCE = re.compile(r"\.\s+(?P<w>[A-Z][^\s.]*)")
 IT_DEPENDS = re.compile(r"\b(?:if|unless|when|whenever|once|until|in case|because|so that|while)\b", re.I)
+
+
+ONE_OF_A_LIST = re.compile(r"\b(?:of|for|about|on|open|click) the (?:first|second|third|fourth|last|next) (?:one|two|three)\b|^(?:the )?(?:first|second|third|fourth|fifth|sixth|last) (?:one|video)$", re.I)
+ONLY_A_PRONOUN = re.compile(r"(?:the |this |that |next )?(?:one|ones|it|that|this|them|those|these|thing)", re.I)
+ONLY_ONE_OF_THEM = re.compile(r"(?:the )?(?:first|second|third|fourth|fifth|sixth|last) (?:one|video)", re.I)
+AS_DICTATED = {"note", "type", "reminder", "text", "list", "event", "fill", "email to", "claude", "ask about", "later", "every", "price watch", "timer"}
+
+
+TWO_QUESTIONS = re.compile(r"(?P<a>(?:who|what|how|when|where|is|does|did|which|what's|who's|how's|are|do)\b.{3,60}?)(?:,? and|,) (?P<b>(?:who|what|how|when|where|is|does|did|which|what's|who's|how's|are|do)\b.{3,60})", re.I)
+
+
+def two_questions(raw, by_name):
+    """"Who made this and how many views does it have": both, about what's up. None unless she can answer each of them off the page."""
+    both = TWO_QUESTIONS.fullmatch(raw.strip())
+    answers = [facts.on(both[each], by_name) or spots.on(both[each], by_name) for each in "ab"] if both else [None]
+    return ("steps", answers) if all(answer and answer[0] in ("fact", "spot") for answer in answers) else None
+
+
+def only_one_half(said, action):
+    """Both steps, when what she'd do is only one half of the sentence and the other half means something too: "turn the speed down and the volume up", and only the volume would change. None otherwise."""
+    if not action or action[0] in ("steps", *AS_DICTATED, "look", "refuse", "leave it", "answer", "urls") or IT_DEPENDS.search(said):
+        return None
+    for join in JOIN.finditer(said):
+        left, right = said[: join.start()].strip(" ,."), said[join.end():].strip(" ,.?!")
+        if len(left.split()) < 2 or len(right.split()) < 2 or re.fullmatch(r"(?:(?:and|then) )*(?:play|open|watch|pull up|show me|read|start|run|do) (?:it|that|this|them)(?: up)?(?: (?:for me|please|now))*", right, re.I):
+            continue
+        halves = one(left), one(right)
+        if ("app", "Maps") in halves and any("/maps/" in str(half) for half in halves):
+            return None  # "go to maps and get directions" is the directions
+        if all(halves) and halves[0][0] != halves[1][0] and action in halves and not any(half[0] in ("look", "claude", "ask about", "refuse", "steps", "help", "call") for half in halves) and not all(half[0] in (*PAGES, "tab") for half in halves):
+            return "steps", list(halves)
+    return None
+
+
+def taken_in(said, action):
+    """Where a second thing to do got taken for more words of the first: "title it ideas and then start a list". None when nothing was. In what you dictate, a plain "and" is yours."""
+    steps_of_it = action[1] if action and action[0] == "steps" else [action] if action else []
+    done = " | ".join(" ".join(norm(unquote_plus(part)).split()) for step in steps_of_it for part in all_words(step))
+    dictated = any(step[0] in AS_DICTATED for step in steps_of_it)
+    for join in JOIN.finditer(said):
+        right = said[join.end():]
+        start = " ".join(norm(right).split()[:2])
+        if start and f" {start} " in f" {done} " and A_NEW_VERB.match(f"x {right}", 1) and (join["strong"] or not dictated) and not A_WAY_TO.search(said[: join.start()]):
+            return join
+    return None
+
+
+A_LIST_OF = re.compile(r"(?:(?:can you|please|okay|ok|so|and)[\s,]+)*(?:make|start|create|give me|write)\b.{0,60}?\blist\b", re.I)
 
 
 def in_one_breath(text, action):
@@ -2556,6 +2639,9 @@ def in_one_breath(text, action):
         return action
     if WORD_FOR_WORD.match(said) and not typing:
         return action
+    a_list = wording.first(tidy(POLITE.sub("", said))) if A_LIST_OF.match(said) else None
+    if a_list and a_list[0] == "do" and a_list[1][0] == "list":  # "make a to do list: call Keith, email Katie" is one list, and nobody gets an email
+        return a_list[1]
     stops = [] if typing else [stop for stop in NEW_SENTENCE.finditer(said) if len(said[: stop.start()].split(". ")[-1].split()) <= 12]
     breaks, last = [], 0
     for gap in A_NEW_VERB.finditer(said):
@@ -2565,8 +2651,15 @@ def in_one_breath(text, action):
         if (len(before.split()) > 1 or gap.start() == 0) and (ENDS_A_PART.search(before) or not NOT_A_START.search(before)) and not re.search(r"[,.;!?]\s*$", before):
             breaks.append(gap.start())
             last = gap.end()
+    join = taken_in(said, action) if action and not breaks and not WORD_FOR_WORD.match(said) else None
+    if join:
+        left, right = said[: join.start()].strip(" ,."), said[join.end():].strip(" ,.")
+        first = parse_it(left)
+        second = first and (one(right) or once_its_up(right, (pages_of(first[1][-1] if first[0] == "steps" else first) or [None])[-1]))
+        second = ("read", "page") if second == ("read", "selection") and first[0] in ("click", "url", "tab") else second
+        return ("steps", [*(first[1] if first[0] == "steps" else [first]), *(second[1] if second[0] == "steps" else [second])]) if second and second[0] not in ("claude", "ask about", "look", "refuse") else None
     if not breaks and not stops:
-        return action
+        return only_one_half(said, action) or action
     words = [part for step in (action[1] if action and action[0] == "steps" else [action] if action else []) for part in all_words(step)]
     done = " | ".join(" ".join(norm(unquote_plus(part)).split()) for part in words)
     starts = [" ".join(norm(said[at:]).split()[:2]) for at in [*breaks, *(stop.start("w") for stop in stops)]]
@@ -2591,12 +2684,12 @@ def in_one_breath(text, action):
     return None if swallowed and breaks else action
 
 
-IN_ITS_OWN_WORDS = {"in app", "video", "key", "volume", "media", "window", "system", "browser", "brightness", "brightness to", "screenshot", "scroll", "aware", "answer", "settings", "refuse", "say"}
+IN_ITS_OWN_WORDS = {"in app", "key", "volume", "media", "window", "system", "browser", "brightness", "brightness to", "screenshot", "scroll", "aware", "answer", "settings", "refuse", "say", "look", "claude", "ask about", "this one", "teach me"}
 
 
 def all_words(step):
     """Every piece of text in a step, however deep. Only for what takes your words as they are: "full screen" in a video's own control is no name."""
-    if isinstance(step, tuple) and len(step) == 2 and step[0] in IN_ITS_OWN_WORDS:
+    if isinstance(step, tuple) and len(step) == 2 and (step[0] in IN_ITS_OWN_WORDS or step[0] == "video" and step[1][:1] != ("part",)):
         return []
     if isinstance(step, str):
         return [step]
@@ -2856,6 +2949,23 @@ def steps(text):
                     return chain + [("browser", "back")]
                 if chain[-1][0] == "click" and len(chain[-1][1]) == 3 and "/maps/" in str(pages_up[-1:] or controls.FRONT["page"]) and GET_THERE.fullmatch(right):
                     return [*chain[:-1], ("click", (*chain[-1][1], 0, "directions"))]  # "open the best one and get me directions"
+                make_it = re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:make|set|turn|change|switch|put|flip) (?:it|that|them)(?: (?:to|on|into))? (?P<x>\S.{0,24})", right, re.I) if chain[-1][0] == "tab" and CHART_PAGE in pages_of(chain[-1]) else None
+                its_market = make_it and one_market(make_it["x"])
+                if its_market:
+                    return chain + [("url", chart_url(its_market, None))]  # "go back to my charts and make it MNQ"
+                if chain[-1][0] in PAGES and re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:let's |let me |i want to )?see (?:how|what) (?:it's|it is|they're|they are|that's|that is)(?: all)? (?:doing|looking|at|up to)(?: (?:today|now|right now))?", right, re.I) and all(str(page).startswith(CHART_PAGE) for page in pages_of(chain[-1])):
+                    return chain  # it's on the chart
+                by_its_name = re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?i:open|click(?: on)?|go to|pull up|show me) the (?P<x>[A-Z][\w.&']+(?: [A-Z][\w.&']+){0,2}) (?:one|result|link|article|page)", right)
+                if by_its_name and chain[-1][0] == "url" and re.match(r"https://www\.google\.com/search\?", str(chain[-1][1])):
+                    return chain + [("click", (by_its_name["x"], 0, ""))]  # "Google how to calculate duration and open the Investopedia one"
+                his_page = re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:open|go to|click(?: on)?|pull up|show me) (?:up )?(?:his|her|their|the|its) (?P<x>instagram|twitter|x|linkedin|facebook|tiktok|youtube|wikipedia|website|web ?site|site)(?: page| profile| account| channel)?", right, re.I)
+                if his_page and chain[-1][0] == "url" and re.match(r"https://www\.google\.com/search\?q=[^&]+$", str(chain[-1][1])):  # "Google Colt Knost and open his Instagram"
+                    return chain + [("click", ("", 1, "result") if re.search("site", his_page["x"], re.I) else (his_page["x"][:1].upper() + his_page["x"][1:], 0, ""))]
+                on_the_site = re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:find|look for|go to|open|click(?: on)?|show me|pull up) (?:the|their) (?P<x>(?!(?:first|second|third|last|next|best|top|cheapest|newest|latest|app|window|news)\b)[a-z][\w ]{3,24})", right, re.I)
+                if on_the_site and chain[-1][0] == "url" and not urlparse(str(chain[-1][1])).query and urlparse(str(chain[-1][1])).path.strip("/") == "" and not re.search(r"google\.|youtube\.", str(chain[-1][1])) and (one(right) or ("part",))[0] == "part":
+                    return chain + [("part", on_the_site["x"].lower())]  # "go to the PGA Tour and find the schedule"
+                if chain[-1][0] == "newest" and re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:open|show me|pull up) (?:it|that)(?: up)?", right, re.I):
+                    return chain  # it's opened already
                 if chain[-1][0] == "url" and re.match(r"https://www\.google\.com/search\?", str(chain[-1][1])) and OFFICIAL_SITE.fullmatch(right):
                     return chain + [("click", ("", 1, "result"))]  # "Google the green fees and open the official site"
                 back_to = BACK_TO_ONE.fullmatch(right)
@@ -2868,9 +2978,17 @@ def steps(text):
                     return chain + [over_there]  # "find flights to Denver and then look at hotels there"
                 if chain[-1][0] == "spot" and chain[-1][1][0] == "number" and CALL_IT.fullmatch(right):
                     return [*chain[:-1], ("spot", ("call", *chain[-1][1][1:]))]  # "get the number for the first one and call it"
-                its_hours = once_its_up(right, page="https://www.google.com/maps/place/it/") if chain[-1][0] == "click" and len(chain[-1][1]) == 3 and "/maps/search" in str(pages_up[-1:] or controls.FRONT["page"]) and re.search(r"\b(?:it|it's|they|they're)\b", right, re.I) else None
+                its_hours = once_its_up(right, page="https://www.google.com/maps/place/it/") if chain[-1][0] == "click" and len(chain[-1][1]) == 3 and "/maps/search" in str(pages_up[-1:] or controls.FRONT["page"]) and re.search(r"\b(?:it|it's|they|they're|(?:the|their|its) (?:menu|photos?|pictures?|reviews?|hours|phone number|number|address|website))\b", right, re.I) else None
                 if its_hours and its_hours[0] == "spot":
                     return chain + [("spot", (its_hours[1][0], "", 0))]  # "open the second one and see what time it closes"
+                if its_hours and its_hours[0] == "steps" and all(step[0] == "spot" for step in its_hours[1]):
+                    return chain + [("spot", (step[1][0], "", 0)) for step in its_hours[1]]  # "...and show me the menu and the photos"
+                about_it = re.fullmatch(r"(?:(?:and|then|also) )*(?:the |its |their )?(?P<w>news|earnings|options(?: chain)?|financials|stats)", right, re.I) if re.search(r"\b(?:for|on|of|about) (?:this|it|that)$", left, re.I) else None
+                its_page = about_it and stocks.and_its(f"and the {about_it['w']}", controls.FRONT)
+                if its_page and its_page[0] == "url":
+                    return chain + [its_page]  # "pull up the options chain for this and the news"
+                if chain[-1][0] == "url" and "/maps/dir" in str(chain[-1][1]) and HOW_LONG_IT_TAKES.fullmatch(right.strip(" ?.!")):
+                    return chain  # she says that anyway, once the way's up
                 if chain[-1][0] == "click" and str(chain[-1][1][-1]).startswith("directions") and HOW_LONG_IT_TAKES.fullmatch(right.strip(" ?.!")):
                     return chain + [("aware", ("trip", ""))]  # "get me directions to the first one and tell me how long it takes"
                 if chain[-1][0] == "click" and chain[-1][1][-1] == "new tab" and ITS_NEW_TAB.fullmatch(right):
@@ -2922,6 +3040,10 @@ def steps(text):
                     return chain + list(second[1])
                 if second and second[0] == chain[-1][0] in ("volume", "brightness") and re.match(r"(?:it's|it is|that's|this is|i can't|i can barely)\b", right, re.I):
                     return chain  # "turn it down, it's way too loud"
+                if chain[-1][0] == "url" and "youtube.com/results" in str(chain[-1][1]) and re.fullmatch(r"(?:(?:and|then)[\s,]+)*(?:play|watch|put on|start|open) the (?:newest|latest|most recent|first|top|last) episode", right, re.I):
+                    return chain + [("click", ("", 1, ""))]  # "find a podcast about options and play the newest episode"
+                if chain[-1][0] == "call" and re.match(r"(?:(?:and|then)[\s,]+)*(?:order|ask|see|tell|book|reserve|make|get|find out|check)\b", right, re.I):
+                    return chain  # what you say on the phone is yours
                 if second and second[0] == "url" and "youtube.com/results" in second[1] and re.fullmatch(r"(?:the |his |her |their )?(?:most popular|latest|newest|first|last|top|best|oldest)(?: \w+)? (?:videos?|ones?|episodes?|uploads?)", search_words(second), re.I):
                     second = None  # "go to the channel and play the most popular video"
                 if second and any(right.endswith(part) and only_half(second, part) for part in unknown):
@@ -3027,7 +3149,10 @@ def steps(text):
         elif step[0] == "url" and "&s=" in str(step[1]) and tidy_chain and tidy_chain[-1] == ("click", ("4 Stars & Up", 0, "")):
             tidy_chain.insert(-1, step)  # the order first, because choosing it again would drop the stars
         elif step[0] == "url" and tidy_chain and tidy_chain[-1][0] == "url" and narrower(tidy_chain[-1][1], step[1]):
-            tidy_chain[-1] = step  # "search Amazon for golf shoes, filter by size 11" is one search
+            in_order = next((code for codes in shopping.SORTS.values() for code in codes.values() if str(tidy_chain[-1][1]).endswith(code)), "")
+            tidy_chain[-1] = ("url", step[1] + (in_order if in_order not in step[1] else ""))  # "search Amazon for golf shoes, filter by size 11" is one search, in the order you asked for
+        elif step[0] == "type" and tidy_chain and tidy_chain[-1][0] == "url" and re.match(r"https://(?:docs|sheets|slides)\.new", str(tidy_chain[-1][1])):
+            tidy_chain.append(("type", re.sub(r" (?:up |right )?at (?:the )?(?:very )?top(?: of (?:the |this |it)?(?:doc|document|page)?)?$", "", step[1], flags=re.I)))  # it's empty, so that's where it goes
         elif step[0] == "note" and tidy_chain and tidy_chain[-1] == ("app", "Notes"):
             tidy_chain[-1] = step
         elif step[0] == "url" and tidy_chain and tidy_chain[-1] == ("browser", "new tab"):  # one new tab, not two
@@ -3441,6 +3566,8 @@ def spelled_right(text):
 
 def with_the_picture(action):
     """"Screenshot this and send it to Katie" sends the picture, not a link."""
+    if action and action[0] == "steps" and len(action[1]) > 1 and action[1][-2][0] == "newest" and action[1][-1][0] == "text" and action[1][-1][1][1] == "<this page>":
+        return ("steps", [*action[1][:-1], ("copy newest", "screenshot"), ("text", (action[1][-1][1][0], "<picture>"))]) if action[1][-2][1] == "screenshot" else None  # a file can't go along with a text from here
     if not action or action[0] != "steps" or len(action[1]) < 2 or action[1][-2][0] != "screenshot" or action[1][-1][0] != "text" or action[1][-1][1][1] != "<this page>":
         return action
     return "steps", [*action[1][:-2], ("screenshot", "clipboard"), ("text", (action[1][-1][1][0], "<picture>"))]
@@ -3538,7 +3665,7 @@ def only_a_guess(action, text):
     return kind == "tab" and what[0] == "find" or kind == "part" or kind == "app" and str(what).lower() not in text.lower() or action == ("url", "https://finance.yahoo.com/markets/")
 
 
-FOR_IT = re.compile(r"google\.com/search\?(?:.*&)?q=(?:[^&]*\+)?(?:about|for|of)\+(?:it|that|this|them)(?:\+(?:on|to|in|at)\+(?:the|my)\+\w+)?(?:&|$)", re.I)
+FOR_IT = re.compile(r"google\.com/search\?(?:.*&)?q=(?:[^&]*\+)?(?:about|for|of|answer\+to|solution\+to|answers\+to)\+(?:it|that|this|them)(?:\+(?:on|to|in|at)\+(?:the|my)\+\w+)?(?:&|$)", re.I)
 NOT_LOUD = re.compile(r"(?P<p>(?:shannon[\s,]+)?(?:(?:can|could) you |please )*(?:play|put on|throw on|turn on) .{2,50}?),? but (?:not (?:too|so|that|very) loud|(?:keep it|make it|turn it) (?:low|quiet|down|soft)|quietly|not loud|low|quiet)[\s.!]*", re.I)
 FRAME_THEN_NAME = re.compile(r"\b((?i:on|at) the (?:daily|weekly|monthly|hourly|(?:one|two|four|five|fifteen|thirty|\d+)[- ](?:minute|hour)))\s+(?=the [A-Z])")  # "the S&P on the daily the Nasdaq on the hourly"
 THEN_DO = re.compile(r"(?<=[\w'%$]) (?:and )?then (?=(?:click|open|play|pull up|go to|sort|filter|scroll|add|read me|close|text|show me|turn|pause|mute|take|put|set|search|look up|find|call|save|copy|skip|make)\b)", re.I)  # "only Prime then click the second one": two things, without a comma
@@ -3547,8 +3674,59 @@ PRIME_ONLY = re.compile(r"^((?:(?:shannon|and|then|also|ok|okay|now)[\s,]+)*)(pr
 SAFARI_FIRST = re.compile(r"^((?:(?:can|could) you |please |shannon[\s,]+)*)(?:open|go to|pull up|launch|start)(?: up)? safari(?:,? and then|,? and|,? then|,|\.(?: and| then)?)* (?=(?:go (?:to|on)|open|pull up|search|look|find|play|watch|show me|get)\b.*(?:,| and | then ))", re.I)
 
 
+A_START = r"(?:open|go|pull|bring|show|play|put|turn|set|close|click|tap|press|search|look|find|get|give|take|make|scroll|skip|pause|stop|start|save|copy|read|add|check|switch|change|move|mute|unmute|sort|filter|zoom|refresh|hide|minimize|lock|dim|raise|lower|jump|rewind|restart|watch|listen|shuffle|queue|text|call|remind|can you|could you|let's|help me|tell me|compare|drop|throw|crank|bump)"
+FILLER = [(re.compile(said, re.I), instead) for said, instead in (  # what's said while you think, and means nothing: "bro pull up Nvidia and like put it on the hourly"
+    (r"(?:,\s*)?\b(?:um+|uh+|uhm+|erm?)\b(?:\s*,)?\s*", " "),
+    (r"^((?:can|could|would|will) you) (?:just |like |just like |like just |maybe )+(?=\w)", r"\1 "),
+    (rf"\b(and|then|so|but|now) (?:like|just|basically|kinda|kind of|literally|actually|maybe)(?: (?:like|just))?,? (?={A_START}\b)", r"\1 "),
+    (rf"^(?:(?:yeah|yep|yup|yo|bro|bruh|dude|man|nah|okay|ok|alright|all right|cool|so|well|like|basically|real quick)[\s,.]+)+(?={A_START}\b)", ""),
+    (r"^(?:(?:yo|bro|bruh|dude)[\s,.]+)+(?=(?:what|who|when|where|why|how|which|is|are|does|did|do|was|were|has|have)\b)", ""),
+    (r"^(?:let's get (?:to work|started|going|into it|to it)|time (?:to (?:work|get to work|lock in)|for work)|here we go|let's (?:go|do (?:this|it))|back to work)[,.!]+\s*(?=\w+ \w)", ""),
+    (rf"^(?:(?:now |no |nah )?(?:let's |can you |i want to )?(?:search(?: for)?|look(?: up| for)?|find|google|try|do)(?: me)? something (?:else|different)|try again|(?:(?:actually|oh|no|nah|ok|okay|wait|hm+|um+|well)[\s,]+)*(?:never ?mind(?: that)?|forget (?:it|that|about (?:it|that)))|scratch that)[\s,.:;]+(?={A_START}\b)", ""),
+    (r"[\s,]+(?:real|right|really) quick(?=[\s.?!]*$|,? (?:and|then)\b)", ""),
+)]
+
+
+TOO = re.compile(r"^((?:(?:and|also|then|ok|okay|now|please|can you)[\s,]+)*(?:remind me|set (?:a |an |another )?(?:reminder|timer|alarm)|play|put on|pull up|open|search|look up|add)\b.*?\w)(?<!\bme)(?<!\byou)(?<!\bus)(?<! and)(?<! to)[\s,]+(?:too|as well|also)(?=[\s.?!]*$)", re.I)
+PLAY_INSTEAD = re.compile(r"^((?:(?:no|nah|and|ok|okay|now|actually)[\s,]+)*(?:play|put on)\b.*?\w)[\s,]+instead(?=[\s.?!]*$)", re.I)
+NOT_THAT_ONE = re.compile(r"^(?:(?:no|nah|nope)[\s,]+)*(?:that's not (?:it|right|the one|what i (?:want|wanted|meant|said))|not that(?: one)?|wrong one)[\s,.]+(?=(?:search|look up|google|open|go to|pull up|play|show me|find)\b)", re.I)
+LEADS_IN = next(said for said, _ in FILLER if said.pattern.startswith("^(?:(?:yeah"))
+
+
+def without_filler(text):
+    """The same request without the "um", the "like" and the "bro". What you dictate stays as you said it."""
+    named = BY_NAME.match(text)
+    name, rest = (text[: named.end()], text[named.end():]) if named else ("", text)
+    if WORD_FOR_WORD.match(own_words(re.sub(LEADS_IN, "", rest))) or len(rest.split()) > 40:
+        return text
+    for said, instead in FILLER:
+        rest = said.sub(instead, rest).strip() if rest else rest
+    rest = PLAY_INSTEAD.sub(r"\1", TOO.sub(r"\1", NOT_THAT_ONE.sub("", rest)))  # "and remind me to email Katie too"
+    return name + rest
+
+
+def to_someone(text):
+    """True for "type hey Sam, just following up on the website": a message, and not "type candles into Chewy"."""
+    return len(text.split()) > 9 or bool(re.search(r"\b(?:i|i'm|i'll|i've|you|your|my|we|let's|me|us|hey|hi|hello|thanks|just|is|are|was|be)\b", re.sub(r"^.*?\btype\b", "", text, count=1, flags=re.I), re.I))
+
+
+def with_marks(action):
+    """The same, with "question mark" and "comma" turned into what they are, in the parts that are your own words."""
+    kind, what = action
+    if kind == "steps":
+        return kind, [with_marks(step) if isinstance(step, tuple) and len(step) == 2 else step for step in what]
+    if kind in ("type", "note") and isinstance(what, str) and len(what.split()) > 1:
+        return kind, spoken_marks(what)
+    if kind == "text" and isinstance(what, tuple) and isinstance(what[1], str) and not what[1].startswith("<"):
+        return kind, (what[0], spoken_marks(what[1]), *what[2:])
+    if kind == "fill" and isinstance(what, tuple) and isinstance(what[1], str):
+        return kind, (what[0], spoken_marks(what[1]), *what[2:])
+    return action
+
+
 @one_at_a_time
 def parse(text):
+    text = without_filler(text) if CAN_CONTROL else text
     text = SAFARI_FIRST.sub(r"\1", text)  # "open Safari, go to Gmail, and find the email from Schwab"
     softly = CAN_CONTROL and NOT_LOUD.fullmatch(text)  # "play Luke Combs, but not too loud"
     action = parse_it(softly["p"] if softly else text)
@@ -3558,15 +3736,33 @@ def parse(text):
     if CAN_CONTROL and not REWORDED and not SURE_ONLY:
         action = in_one_breath(softly["p"] if softly else text, action)
     if CAN_CONTROL and not action:
-        action = videos.after_all(BY_NAME.sub("", text), bool(BY_NAME.match(text))) or inside.second_look(BY_NAME.sub("", text)) or inside.of_yours(BY_NAME.sub("", text))
+        action = videos.after_all(BY_NAME.sub("", text), bool(BY_NAME.match(text))) or inside.second_look(BY_NAME.sub("", text)) or inside.of_yours(BY_NAME.sub("", text)) or wording.about_the_top_one(own_words(text))
     elif CAN_CONTROL and only_a_guess(action, text):  # "open up my account page": the site's own, before any tab called that
         action = inside.second_look(BY_NAME.sub("", text)) or inside.of_yours(BY_NAME.sub("", text)) or action
     if action and action[0] == "steps" and action[1][0][0] == "video" and all(step == action[1][0] for step in action[1]):
         action = action[1][0]  # "I'll watch this later, save it"
     if CAN_CONTROL and any(map(videos.not_a_search, action[1] if action and action[0] == "steps" else [action])):
         return None  # "play this on the speaker"
+    if CAN_CONTROL and any(map(videos.newest_in_the_mail, action[1] if action and action[0] == "steps" else [action])):
+        return None
+    action = wording.on_those_days(own_words(text), action) if CAN_CONTROL else action
+    if CAN_CONTROL and action and action[0] == "text" and re.search(r"(?:,|\b(?:and|then))\s+(?:then |also )*(?:text|message) (?:my \w+|mom|dad|[A-Z]\w+)\b", str(action[1][1])):
+        return None  # "text Casey happy new year and then text mom the same thing": two of them
+    if CAN_CONTROL and any(step and step[0] == "url" and A_SEARCH_FOR.search(str(step[1])) and ONE_OF_A_LIST.search(search_words(step)) for step in (action[1] if action and action[0] == "steps" else [action])):
+        number = [picking.on(re.sub(r"\+", " ", search_words(step)).join(("play ", ""))) if step[0] == "url" and ONLY_ONE_OF_THEM.fullmatch(search_words(step)) and re.search(rf"\b(?:play|open|watch|click|put on|show me|check out|go to|pull up)\b[^,]{{0,12}}{re.escape(search_words(step))}", text, re.I) else step for step in (action[1] if action[0] == "steps" else [action])]
+        if all(number) and not any(step[0] == "url" and ONE_OF_A_LIST.search(search_words(step)) for step in number if A_SEARCH_FOR.search(str(step[1]))):
+            return ("steps", number) if len(number) > 1 else number[0]  # "scroll down and play the fourth one"
+        return None  # "photos of the first one and the menu": nobody searches the web for "the first one"
+    if CAN_CONTROL and any(step and step[0] == "url" and re.search(r"/maps/dir/\?.*destination=(?:the\+)?(?:first|second|third|fourth|last|next|other|closest|nearest|best|cheapest)(?:\+(?:one|place|spot|option))?(?:&|$)", str(step[1]), re.I) for step in (action[1] if action and action[0] == "steps" else [action])):
+        return None  # and there's no street called "the first one"
+    if CAN_CONTROL and action and action[0] == "url" and re.search(r"q=(?:the\+)?(?:answers?|solution)\+to\+(?:it|this|that|these)(?:&|$)", str(action[1])):
+        return None  # Claude can see what "this" is
     if CAN_CONTROL and action and action[0] == "steps" and any(step[0] == "url" and FOR_IT.search(str(step[1])) for step in action[1]):
         return None  # "the news for it on the right": nobody searches the web for "it"
+    if CAN_CONTROL and action and action[0] in ("type", "text", "note", "fill", "steps"):
+        action = with_marks(action)
+    if CAN_CONTROL and action and action[0] == "url" and A_SEARCH_FOR.search(str(action[1])) and ONLY_A_PRONOUN.fullmatch(search_words(action) or "-"):
+        return None  # "next one", over pictures: nobody searches for "one"
     return spots.and_answer(BY_NAME.sub("", text), action) if CAN_CONTROL else action
 
 
@@ -3595,9 +3791,10 @@ def parse_it(text):
         remember(among)
         return among
     known = CAN_CONTROL and (spots.on(raw, bool(BY_NAME.match(text))) or facts.on(raw, bool(BY_NAME.match(text))) or videos.on(raw, bool(BY_NAME.match(text))) or inside.asked(raw, bool(BY_NAME.match(text))) or price_watch.price_here(raw) or aware.asked(raw, bool(BY_NAME.match(text))) or good_manners(text) or tips.asked(raw, bool(BY_NAME.match(text))) or CAN_SWITCH and tabs.asked(raw))
+    known = known or CAN_CONTROL and two_questions(raw, bool(BY_NAME.match(text)))
     if known:
         return known if known != tips.FOR_CLAUDE_TOO else None
-    if CAN_CONTROL and (BACK_THEN.search(text) or THE_SAME_THING.search(text) and not JOIN.search(text[:THE_SAME_THING.search(text).start()]) and not OPENED and not search_words(("url", here))):  # a chart can't be sent back to a day, and the same as what?
+    if CAN_CONTROL and (BACK_THEN.search(text) or THE_SAME_THING.search(text) and not JOIN.search(text[:THE_SAME_THING.search(text).start()]) and not OPENED and not search_words(("url", here))) and not (on_charts() and re.match(r"\W*(?:show me|let me see|see|where|what|look at|pull up|do|try|now|switch|check)\b", text, re.I) and wording.first(text)):  # a chart can't be sent back to a day, and the same as what?
         return None
     if CAN_CONTROL and NEEDS_EYES.fullmatch(tidy(own_words(text))) and (BY_NAME.match(text) or not controls.CLAUDE_APP.search(controls.FRONT["app"])):
         return "look", own_words(text)
@@ -3694,7 +3891,7 @@ def just_a_name(text):
 CHANGED = re.compile(  # "Nvidia, I mean Tesla", "five minutes, no, ten"
     r"(?:[\s,.;:\-\u2013\u2014]+(?:(?:uh|um|oh|oops|whoops|ah|er|well|okay|ok)[\s,.]+)*(?:(?:no|wait|sorry|actually|oh)[\s,.]+)*(?:no wait|wait no|i mean(?:t)?(?: to say)?|or rather|(?:actually )?make (?:that|it)(?= (?:the |a |an )?[\w$&]+(?: [\w$&]+){0,2}$)|scratch that|correction|no no|actually no|no actually|wait actually|sorry i mean(?:t)?|excuse me)"
     r"|\s*[,.;:\u2013\u2014]+\s*(?:(?:uh|um|oh|oops|whoops|ah|er|well|okay|ok)[\s,.]+)*(?:no|nope|sorry|actually|wait|rather|oops|whoops|not that))(?:[\s,.]+(?:no|wait|sorry|actually|i mean(?:t)?|make that|rather|uh|um))*[\s,.:]+(?=\S)", re.I)
-WORD_FOR_WORD = re.compile(r"(?:type|text|note|message|tell|ask|say|write|make a note|take a note|dictate|send|claude)\b", re.I)  # everything after these is yours
+WORD_FOR_WORD = re.compile(r"(?:type|text|note|message|tell|ask|say|write|make a note|take a note|dictate|send|claude|(?:in|for) the (?:message|body|email|reply|note|comment) (?:say|put|write|type))\b", re.I)  # everything after these is yours
 ORDER = re.compile(rf"(?:{'|'.join(ORDINALS)}|last|next|previous|\d+(?:st|nd|rd|th))$", re.I)
 AMOUNT = re.compile(rf"(?:\d[\d.,:]*%?|{controls.NUMBER}|half|hourly|daily|weekly|monthly|yearly|left|right|top|bottom|up|down|first|second|third)$", re.I)
 BROKEN_OFF = re.compile(r"\b(?:a|an|the|to|of|my|for|in|on|at|up|with|um|uh|er|this|that|is|me|you|can|go|pull|open)$|[\-\u2013\u2014]$|\.\.$", re.I)
@@ -4515,6 +4712,8 @@ def good_manners(text):
         return "answer", ("say", f"{cheer['w'].title()}!".replace("Of ", "of ").replace("'S", "'s"))
     if SORRY.fullmatch(text):
         return "answer", ("say", "No problem.")
+    if THINKING.fullmatch(text) and re.search(r"\bminute", text) and onward.on(text):
+        return onward.on(text)  # "one minute", while you're changing the time frame
     if THINKING.fullmatch(text):  # nothing Claude needs to hear
         return "nothing yet", None
     if HOW_ARE_YOU.fullmatch(text) and not (re.search(r"\bit\b.*\bdoing\b", text, re.I) and "tradingview." in controls.FRONT["page"]):
@@ -4831,6 +5030,8 @@ def shop_or_trip(text, said=""):
         return outings.google(f"{where['p']} tee times{rest}" if where else f"tee times{rest or ' near me'}{'' if re.search('near|around|close', rest or 'near', re.I) else ' near me'}")
     named = any(m.sure for m in shopping.mentions(text))
     trip = outings.look_up(text) or outings.look_up(said) if said else outings.look_up(text)  # "I want to stay in a hotel": the "want" counts
+    if re.search(r"\b(?:Ryder|Presidents'?|Solheim|Walker|Curtis|World|Davis|America'?s) Cup\b", text) and not re.search(r"\b(?:buy|shop|order|shirts?|hats?|jersey|tickets?)\b", text, re.I):
+        return trip  # a tournament, and not a truck or a drugstore
     return not named and trip or shopping.shop(text, SYMBOLS, on_charts()) or trip
 
 
@@ -4959,7 +5160,7 @@ def read_command(text):
         return found
     if CAN_CONTROL:
         found = do_on_mac(text, bool(by_name)) or re.match(r"next\b", said, re.I) and do_on_mac(tidy(said), bool(by_name))  # "next" was dropped as a filler word
-        if found and found[0] == "type" and (SAME_TAB.search(text) or in_context(text, said_now) or here(text, said_now)):
+        if found and found[0] == "type" and not to_someone(text) and (SAME_TAB.search(text) or in_context(text, said_now) or here(text, said_now)):
             found = None  # "now type in Nvidia" after a chart means the next chart
         if found:
             return found

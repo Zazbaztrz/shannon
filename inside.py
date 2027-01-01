@@ -324,6 +324,7 @@ def of_yours(text):
     page = front.get("page") or ""
     if controls.CLAUDE_APP.search(front.get("app") or "") or not page.startswith("http") or NOT_THERE.search(host(page)):
         return None
+    text = re.sub(r"(?<=\w) (?:again|once more|one more time)(?: please)?(?=[\s.?!]*$)", "", text, flags=re.I)
     found = OF_YOURS.fullmatch(re.sub(rf"{LAST}$", "", re.sub(rf"^{FIRST}", "", plain(text), flags=re.I), flags=re.I).strip(" ,.?!"))
     return ("mine", ((found["n"] or found["n2"] or found["n3"]).lower(), text.strip())) if found else None
 

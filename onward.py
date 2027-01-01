@@ -14,7 +14,7 @@ on(text) -> what to do, or None. heard(text, action) is how voice.py says what y
 
 import re
 import time
-from urllib.parse import parse_qs, unquote_plus, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qs, quote_plus, unquote_plus, urlencode, urlparse, urlunparse
 
 import companies
 import controls
@@ -64,6 +64,8 @@ def heard(text, action):
     if name:
         ABOUT.clear()
         ABOUT.update(time=time.time(), name=name, claude=not action or action[0] == "claude")
+    elif ABOUT and action and action[0] in ("url", "urls") and "tradingview." in str(action[1]):
+        ABOUT.clear()  # the chart is what "it" is now
     elif ABOUT:
         ABOUT["claude"] = not action or action[0] == "claude"
 
@@ -73,7 +75,7 @@ def the_one_in(said, action=None):
     page = action[1] if action and action[0] == "url" and isinstance(action[1], str) else ""
     if "tradingview." in page:
         symbol = parse_qs(urlparse(page).query).get("symbol", [""])[0]
-        return companies.name_of(symbol) or companies.name_of(symbol.split(":")[-1]) or ""
+        return companies.name_of(symbol) or stocks.shares(symbol) and companies.name_of(symbol.split(":")[-1]) or ""  # TVC:GOLD is the metal, and not Gold.com
     if "/maps/dir" in page:
         return re.sub(r"^city of ", "", parse_qs(urlparse(page).query).get("destination", [""])[0])  # that's only how Google likes it
     name = names.knows(said) or names.knows(f"Look up {said}")
@@ -119,7 +121,7 @@ def somewhere_else(said, old, before):
     return ("url", commands.google(words) if site == "google" else commands.search_site(site, words)), f"search {site} for {words}"
 
 
-FILTERS = [(re.compile(rf"{SO}(?:(?:find|show|give|get)(?: me)?|i want|just|only|(?:sort|filter)(?: it| them| these)?(?: by)?|from|put|do you have|are there|any|some|something|anything|the ones|ones|the|with)?(?: (?:just|only|something|anything|some|any|the|ones?|by|from|with|that are|that's))*\s*(?:{asks})"
+FILTERS = [(re.compile(rf"{SO}(?:(?:find|show|give|get)(?: me)?|i want|just|only(?: show me)?|(?:sort|filter)(?: it| them| these)?(?: by)?|from|put|do you have|are there|any|some|something|anything|the ones|ones|the|with)?(?: (?:just|only|something|anything|some|any|the|ones?|by|from|with|that are|that's))*\s*(?:{asks})"
     rf"(?: (?:ones?|videos?|first|at the top|instead|only))*{AFTER}|{SO}(?:play |watch |put on |open |click |show me )?(?:the )?(?:one with the )?(?:{alone})(?: one| video)?{AFTER}", re.I), code) for asks, alone, code in (  # YouTube's own filters, the way it writes them in the address. It can't sort by date anymore, so the newest are this month's
     (r"longer|long(?= )|full[- ]length", r"long(?:est|er)", "EgIYAg"), (r"shorter|short(?= )|quick(?:er)?(?= )", r"short(?:est|er)", "EgIYAQ"), (r"newest|most recent|latest|newer|upload date|date uploaded|recent", r"newest|latest|most recent", "EgIIBA"),
     (r"most popular|most viewed|most views|most watched|popular(?:ity)?|view count|views", r"most (?:popular|viewed|watched|views)", "CAM"),
@@ -160,7 +162,7 @@ def of_a_kind(said, old, before):
 
 def only_those(said, old, before):
     """"Only the Nikes", "just Titleist", with a store's search up."""
-    match = full(rf"{SO}(?:only|just)(?: (?:show me|the|want|the ones (?:from|by|made by)|(?:the )?ones?(?= with\b)))* (?P<x>[\w'& -]{{3,30}}?)(?: (?:ones?|stuff|brand))?{AFTER}", said)
+    match = full(rf"{SO}(?:only|just)(?: (?:show me|the|want|the ones (?:from|by|made by)|(?:the )?ones?(?= (?:with|under|over|below|above|between|for|in)\b)))* (?P<x>[\w'& -]{{3,30}}?)(?: (?:ones?|stuff|brand))?{AFTER}", said)
     store, words = (shopping.last_search(old[1]) or ("", "")) if match and old[0] == "url" else ("", "")
     if not words or full(r"(?:one|this|that|those|these|for now|a second|a minute|kidding)", match["x"]):
         return None
@@ -488,8 +490,10 @@ def small_ones(said, old, before):
         new = commands.would_do(whole)
         return new and new[0] == "answer" and (new, whole)
     word = full(r"(?:define|what does|what is|what's|look up|spell|how do you (?:spell|say|pronounce)) (?P<w>[\w-]+)(?: mean)?", before)
-    asks = word and full(rf"{SO}(?:(?P<use>(?:can you )?use (?:it|that) in a sentence|give me an example(?: sentence)?)|(?:how do (?:you|i) |can you )?(?P<v>spell|pronounce|say) (?:it|that)){AFTER}", said)
+    asks = word and full(rf"{SO}(?:(?P<use>(?:can you )?use (?:it|that) in a sentence|give me an example(?: sentence)?)|(?:how do (?:you|i) |can you )?(?P<v>spell|pronounce|say) (?:it|that)|(?P<m>what(?:'s| is| does) (?:it|that) mean|define (?:it|that))){AFTER}", said)
     if asks:
+        if asks["m"]:
+            return ("define", word["w"].lower()), f"define {word['w']}"
         whole = f"use {word['w']} in a sentence" if asks["use"] else f"how do you {asks['v'].lower()} {word['w']}"
         return would(whole), whole
     if old[0] == "url" and full(rf"{SO}(?:what(?:'s| was| is) the (?:final )?score|who(?:'s| is) winning|who won|did they win|what was it){AFTER}", said):
@@ -499,7 +503,7 @@ def small_ones(said, old, before):
             return would(whole), whole
     if (old[0] == "spotify" or re.search(r"spotify\.com/(?:search|artist)", str(old[1]))) and full(rf"{SO}(?:play |put on )?(?:something|anything|another (?:one|song)|a different (?:one|song)) ?(?:else )?(?:by|from) (?:him|her|them|the same (?:guy|person|artist|band)){AFTER}", said):
         return ("media", "next"), before
-    version = full(rf"{SO}(?:play |put on |find |i want |give me )?(?:the )?(?P<a>[A-Z][\w'&. ]+?)(?:'s)? (?:version|cover|one){AFTER}", said)
+    version = full(rf"{SO}(?:play |put on |find |i want |give me )?(?:the )?(?P<a>(?!(?:go|head|jump|take|get|come|skip|switch|open|click|no|nah|i|i'm|this|that|save|like|love|hate|add|my|his|her|a|an|the|one|next|other|last|first|second|third|same|new|old)\b)(?-i:[A-Z])[\w'&. ]+?)(?:'s)? (?:version|cover|one){AFTER}", said) if old[0] != "click" else None
     song = version and full(r"(?:play|put on)(?: me)?(?: some)? (?P<s>.+?)(?: by .+?)?(?P<on> on (?:spotify|youtube|apple music))?", before)
     if song:
         whole = f"play {song['s']} by {version['a']}{song['on'] or ''}"
@@ -621,7 +625,10 @@ def on(text, by_name=False):
             return following.on(f"and {leads['x']}" if re.match(rf"(?:{controls.NUMBER}) contracts?\b", leads["x"], re.I) else f"what about {said}")
         if not found and old and full(rf"{SO}(?:what|how) about (?:the )?(?:{following.right_now.TEAMS})", said) and re.search(rf"\b(?:{following.right_now.TEAMS})\b", last["text"], re.I):
             return following.on(text)  # before Google takes it as a search of its own
-        found = found or (None if to_claude else back_to_someone(text, said, old))
+        import wording
+
+        of_the_list = "/maps/search" in (controls.FRONT.get("page") or "") and wording.THE_TOP_ONE.fullmatch(said)  # with a list of places up, "it" is the one at the top, and not the city
+        found = found or (None if to_claude or of_the_list else back_to_someone(text, said, old))
         if found and found[1]:
             following.stands_for(text, found[1])
         return found[0] if found else None
@@ -629,5 +636,189 @@ def on(text, by_name=False):
         WORKING.clear()
 
 
-PARTS = (tabs.after, somewhere_else, on_youtube, of_a_kind, more_times, a_lot_more, back_as_it_was, one_of_several, on_the_road, finer, only_those, on_a_day, the_list, one_more, a_part_of_it, a_new_one, small_ones)
+def about_what_you_made(said, old, before):
+    """"Open it" and "send it to Katie", after a screenshot. "Remind me about it tomorrow at 9", after a note."""
+    import commands
+
+    if old[0] == "screenshot" and old[1] != "clipboard" or tuple(old) == ("newest", "screenshot"):
+        sends = full(rf"{SO}(?:text|send|message|share)(?: (?:it|that|this))? (?:to |with )?(?P<w>(?!(?:it|that|this|you|claude|me)\b)(?:my )?[\w']+)(?: (?:it|that|this))?{AFTER}", said)
+        if sends:
+            return ("steps", [("copy newest", "screenshot"), ("text", (sends["w"], "<picture>"))]), f"send my last screenshot to {sends['w']}"
+        if full(rf"{SO}(?:(?:open|show me|pull up|bring up|let me see|look at|see)(?: (?:it|that|the (?:picture|screen ?shot)))?(?: up)?){AFTER}", said):
+            return ("newest", "screenshot"), "open my last screenshot"
+        if full(rf"{SO}copy (?:it|that|the (?:picture|screen ?shot)){AFTER}", said):
+            return ("copy newest", "screenshot"), "copy my last screenshot"
+    reminds = full(rf"{SO}(?P<a>remind me|(?:set|make|add|create)(?: me)? (?:a |another )?reminder)(?P<b> .*?)? (?:about|for|of|to do) (?:it|this|that)(?P<c> .*?)?{AFTER}", said) if old[0] == "note" and old[1] else None
+    made = reminds and commands.would_do(f"remind me to do it{reminds['b'] or ''}{reminds['c'] or ''}")
+    if made and made[0] == "reminder":
+        return ("reminder", (old[1], *made[1][1:])), f"remind me to {old[1][:1].lower()}{old[1][1:]}{reminds['b'] or ''}{reminds['c'] or ''}"
+    return None
+
+
+def other_hotels(said, old, before):
+    """"Cheaper ones", "show me the map", with Google's hotels up."""
+    import commands
+
+    words = parse_qs(urlparse(str(old[1])).query).get("q", [""])[0] if old[0] == "url" and "google.com/travel/search" in str(old[1]) else ""
+    if not words:
+        return None
+    if full(rf"{SO}(?:show (?:me )?|let me see |open |pull up |see |put |view )?(?:(?:it|them|these|those|that) )?(?:on |in )?(?:the |a )?map(?: view)?(?: of (?:them|it))?{AFTER}", said):
+        where = re.sub(r"(?: (?:for |on |from )?(?:next|this|tonight|tomorrow|today|the (?:\d|first|second|third|fourth)|mon|tues|wednes|thurs|fri|satur|sun|january|february|march|april|may|june|july|august|september|october|november|december)\b.*| under \$?\d+.*)$", "", words, flags=re.I)
+        return ("url", f"https://www.google.com/maps/search/?api=1&query={quote_plus(where)}"), f"show me {where} on a map"
+    kind = full(rf"{SO}(?:(?:show me|find(?: me)?|give me|i want|what about|how about|any|are there any|do they have|got) )?(?:the |some |any |something |anything |somewhere )*(?:(?P<c>cheaper|cheapest|less expensive|more affordable|affordable|budget|cheap)|(?P<n>nicer|nicest|fancier|fanciest|better|best|luxury|upscale|more expensive))(?: (?:ones?|hotels?|places?|options?))?{AFTER}", said)
+    if not kind:
+        return None
+    plain_words = re.sub(r"^(?:cheap|luxury|best|budget) ", "", words, flags=re.I)
+    new = f"{'cheap' if kind['c'] else 'luxury'} {plain_words}"
+    return ("url", f"https://www.google.com/travel/search?q={quote_plus(new)}"), f"find {new}"
+
+
+def that_timer(said, old, before):
+    """"Cancel it", after a timer."""
+    about = old[0] == "timer" or old[0] == "timers" and isinstance(old[1], tuple) and old[1][0] == "add"
+    if about and full(rf"(?:(?:never ?mind|actually|wait|ok|okay|no|nah)[\s,.]+)*(?:cancel|stop|kill|forget(?: about)?|scratch|end|turn off|get rid of|delete) (?:it|that|this|that one){AFTER}", said):
+        return ("timers", ("cancel", "<last>")), before
+    return None
+
+
+def only_a_number(said, old, before):
+    """"Five", "one minute", when it's the time frame you've been changing."""
+    import commands
+
+    frame = full(r"(?:(?:ok|okay|now|and|then)[\s,]+)*(?P<n>one|two|three|five|ten|fifteen|thirty|forty[- ]five|1|2|3|5|10|15|30|45)(?:[- ]?min(?:ute)?s?)?", said)
+    if not frame or old[0] != "url" or "interval=" not in str(old[1]) or not str(old[1]).startswith(commands.CHART_PAGE) or "tradingview.com/chart" not in (controls.FRONT.get("page") or "") or time.time() - following.BEFORE.get("time", 0) > 180:
+        return None
+    minutes = str(int(controls.number(frame["n"].replace("-", " "))))
+    return ("url", re.sub(r"interval=\w+", f"interval={minutes}", old[1])), re.sub(r"$", f" on the {minutes} minute", before)
+
+
+def moved_to_one(said, old, before):
+    """"Change it to one", after a reminder at noon: one o'clock."""
+    import commands
+
+    asks = full(rf"{SO}(?:change|move|switch|push|set|make|bump) (?:it|that|this) (?:to )?(?P<n>one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:instead|o'clock|o clock))?{AFTER}", said) if old[0] in ("reminder", "reminder moved") else None
+    return (following.on(f"make that {int(controls.number(asks['n']))}"), before) if asks else None
+
+
+def one_of_those_charts(said, old, before):
+    """"Close Google", "close the Apple one", after you've pulled up a few: that chart, and not the site."""
+    import commands
+
+    pages = old[1] if old[0] in ("urls", "two windows") and isinstance(old[1], (list, tuple)) else []
+    asks = full(rf"{SO}(?:close|get rid of|x out(?: of)?|drop) (?:the )?(?P<x>\S.{{1,24}}?)(?: (?:one|chart|tab|window))?{AFTER}", said) if len(pages) > 1 and all(str(page).startswith(commands.CHART_PAGE) for page in pages) else None
+    market = asks and commands.one_market(asks["x"])
+    if not market or not any(f"symbol={quote_plus(market)}" in page for page in pages):
+        return None
+    whole = f"close the {asks['x']} chart"
+    return commands.would_do(whole), whole
+
+
+def on_that_list(said, old, before):
+    """"Add garlic", "take off the rice", "read it back", after "make a grocery list with chicken and rice"."""
+    import commands
+
+    if old[0] != "list" or not isinstance(old[1], tuple) or len(old[1]) < 2 or old[1][0] not in ("make", "add", "done", "read") or not old[1][1] or old[1][1] == "reminders":
+        return None
+    name, whole = old[1][1], ""
+    adds = full(rf"{SO}(?:also )?(?:add|put|throw(?: in)?|include|toss(?: in)?)(?: in)? (?P<x>\S.{{1,80}}?)(?: (?:(?:on|to|in|onto) (?:there|it|that|the list)|on))?(?: (?:too|as well))?{AFTER}", said)
+    drops = full(rf"{SO}(?:take off|take out|remove|cross off|cross out|delete|scratch|drop|lose|get rid of|check off) (?:the )?(?P<x>\S.{{1,40}}?)(?: (?:from|off|on) (?:there|it|that|the list))?{AFTER}|{SO}(?:take|cross|check) (?:the )?(?P<x2>\S.{{1,40}}?) (?:off|out)(?: (?:of )?(?:there|it|that|the list))?{AFTER}", said)
+    if full(rf"{SO}(?:read|say|tell me|show me|give me)(?: me)? (?:it|that|the list|everything)(?: back)?(?: to me)?(?: again)?{AFTER}|what(?:'s| is) (?:on|in) (?:it|there|the list)(?: (?:now|so far))?{AFTER}", said):
+        return ("list", ("read", name, None)), f"read my {name} list"
+    if drops and not re.search(r"\b(?:first|second|third|last) one\b|^(?:it|that|this|everything|all of (?:it|them))$", drops["x"] or drops["x2"], re.I):
+        whole = f"take {drops['x'] or drops['x2']} off my {name} list"
+    elif adds and not re.search(r"\b(?:calendar|cart|reminders?|note|notes|doc)\b", adds["x"], re.I):
+        whole = f"add {adds['x']} to my {name} list"
+    new = commands.would_do(whole) if whole else None
+    return (new, whole) if new and new[0] == "list" else None
+
+
+def the_highlights(said, old, before):
+    """"Show me the highlights", after looking up a game."""
+    import commands
+
+    if old[0] != "url" or "google.com/search" not in str(old[1]) or not full(rf"{SO}(?:(?:show me|play|watch|find(?: me)?|pull up|let me see|i want to see|put on|any) )?(?:the |some )?highlights?(?: (?:of|from|for) (?:it|that|that one|the game))?{AFTER}", said):
+        return None
+    words = parse_qs(urlparse(old[1]).query).get("q", [""])[0]
+    words = re.sub(r"^(?:who (?:won|is winning|'s winning|plays|is playing in)|(?:the )?(?:final )?score (?:of|for)|what(?:'s| is| was) the (?:final )?score (?:of|for)|when (?:is|was)|how did|results? (?:of|for)) ", "", re.sub(r"^site:\S+ ", "", words), flags=re.I)
+    words = re.sub(r" (?:score|scores|results?|leaderboard|standings|highlights?)$", "", words, flags=re.I).strip(" ?")
+    return (("url", commands.search_site("youtube", f"{words} highlights")), f"search YouTube for {words} highlights") if words else None
+
+
+def with_that_too(said, old, before):
+    """"With a washer and dryer", after a search of one site."""
+    import commands
+
+    asks = full(rf"{SO}(?:(?:only |just )?(?:ones )?)?(?P<x>with(?:out)? (?!(?:me|you|him|her|them|it|this|that|claude)\b)\S.{{2,40}}){AFTER}", said) if old[0] == "url" and "google.com/search?q=site%3A" in str(old[1]) and "&" not in str(old[1]) else None
+    return (("url", f"{old[1]}+{quote_plus(asks['x'][:1].lower() + asks['x'][1:])}"), f"{before} {asks['x']}") if asks else None
+
+
+def all_of_those(said, old, before):
+    """"Make them both the daily", after a chart of this and a chart of that."""
+    import commands
+
+    pages = old[1] if old[0] in ("urls", "two windows") and isinstance(old[1], (list, tuple)) else []
+    asks = full(rf"{SO}(?:make|put|switch|change|set|flip|turn|do|show me|give me) (?:(?:them|these|those)(?: (?:both|all))?|both(?: of (?:them|these|those))?|all(?: of (?:them|these|those))?|each(?: of them)?)(?: (?:on|to|in|into))?(?: the| a)? (?P<x>\S.{{1,20}}?)(?: (?:chart|charts|time ?frame))?{AFTER}", said) if len(pages) > 1 and all(str(page).startswith(commands.CHART_PAGE) for page in pages) else None
+    one = asks and commands.would_do(f"pull up a {asks['x']} chart of SPY")
+    frame = parse_qs(urlparse(str(one[1])).query).get("interval", [None])[0] if one and one[0] == "url" else None
+    if not frame:
+        return None
+    return (old[0], [re.sub(r"&interval=\w+", "", page) + f"&interval={frame}" for page in pages]), f"{before} on the {asks['x']}"
+
+
+MONTH = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+
+
+def leaving_then(said, old, before):
+    """"What about leaving on the 6th?", after flights there and back."""
+    asks = full(rf"{SO}(?:(?:what|how) (?:about|if (?:i|we))|make it|try)? ?(?:leav(?:e|ing)|depart(?:ing)?|fly(?:ing)? out|going)(?: on)? (?:the )?(?:(?P<m>{MONTH}) )?(?:the )?(?P<d>\d{{1,2}}(?:st|nd|rd|th)?)(?: instead)?{AFTER}", said) if old[0] == "url" and "/travel/flights" in str(old[1]) else None
+    words = parse_qs(urlparse(str(old[1])).query).get("q", [""])[0] if asks else ""
+    day = re.search(rf"\b({MONTH}) \d{{1,2}}(?:st|nd|rd|th)?\b", words.split(" returning")[0], re.I) if words else None
+    if not day:
+        return None
+    new = f"{words[: day.start()]}{(asks['m'] or day[1]).capitalize()} {asks['d']}{words[day.end():]}"
+    return ("url", f"https://www.google.com/travel/flights?q={quote_plus(new)}"), f"find {new}"
+
+
+def mail_from_them(said, old, before):
+    """"Any from Volland?", after "do I have any emails from Topstep?"."""
+    import commands
+
+    if old[0] != "url" or "mail.google.com" not in str(old[1]) or "#search/from%3A" not in str(old[1]):
+        return None
+    asks = full(rf"{SO}(?:(?:(?:what|how) about|and|or|any(?:thing)?|do i have any(?:thing)?|are there any|is there anything|see if there(?:'s| is| are) any(?:thing)?)\s+)+(?:(?:emails?|ones?|messages?|mail) )?(?:from )?(?P<x>(?!(?:the|this|that|my|new|unread|last|attachments?|with)\b)[\w@.'-]+(?: [\w@.'-]+)?){AFTER}", said)
+    whole = f"find emails from {asks['x']}" if asks else ""
+    new = commands.would_do(whole) if whole else None
+    return (new, whole) if new and new[0] == "url" and "mail.google.com" in new[1] else None
+
+
+def undone_again(said, old, before):
+    """"Open it", after a new folder. "Bring it all back", after everything else was hidden."""
+    if old[0] == "new folder" and full(rf"{SO}(?:open|show me|go (?:to|into|in)|pull up) (?:it|that|the folder|that folder){AFTER}", said):
+        return ("found again", "open"), before
+    hid = old[0] in ("hide", "minimize") or "hide others" in str(old[1])
+    if hid and full(rf"{SO}(?:bring|get|put) (?:(?:it|them|those|these|everything|everyone)(?: all)?|all (?:of )?(?:it|them|those)) back(?: up)?{AFTER}|{SO}(?:un ?hide|show) (?:it|them|those|everything)(?: all)?(?: again)?{AFTER}", said):
+        return ("bring back", None), before
+    return None
+
+
+def no_more_than(said, old, before):
+    """"Nothing over 50", after a search of a store: under 50."""
+    import commands
+
+    asks = full(rf"{SO}(?:but )?(?:nothing (?:over|above|more than|past)|no more than|not (?:over|above|more than)|at most|max(?:imum)?(?: of)?) (?P<n>\$?\d[\d,]*(?: (?:bucks|dollars))?){AFTER}", said)
+    return (commands.would_do(f"under {asks['n']}"), f"{before} under {asks['n']}") if asks and old[0] == "url" and not str(old[1]).startswith(commands.CHART_PAGE) else None
+
+
+def a_market_too(said, old, before):
+    """"How about gold?", "and oil", after "how's the market doing?"."""
+    import commands
+
+    if old[0] != "url" or not full(r"https://finance\.yahoo\.com/markets/?|https://www\.cnbc\.com/markets/pre-markets/?", str(old[1])):
+        return None
+    other = full(rf"(?:(?:and|or|but|ok|okay|so|then)[\s,]+)*(?:(?:what|how) about|how(?:'s| is)|and|what(?:'s| is))\s+(?:the )?(?P<x>\S.{{1,24}}?)(?: (?:today|now|right now|doing|looking|at))*{AFTER}", said) or full(r"and (?:the )?(?P<x>\S.{1,24})", said)
+    market = other and commands.one_market(other["x"])
+    return (("url", commands.chart_url(market, None)), f"how's {other['x']} doing") if market else None
+
+
+PARTS = (no_more_than, all_of_those, leaving_then, mail_from_them, undone_again, one_of_those_charts, on_that_list, the_highlights, with_that_too, about_what_you_made, a_market_too, other_hotels, that_timer, only_a_number, moved_to_one, tabs.after, somewhere_else, on_youtube, of_a_kind, more_times, a_lot_more, back_as_it_was, one_of_several, on_the_road, finer, only_those, on_a_day, the_list, one_more, a_part_of_it, a_new_one, small_ones)
 TO_ONE_OF_THEM = re.compile(rf"{SO}(?:(?:get|give|show) me )?(?:directions|take me|navigate|how do i get|drive|route)\b.* to (?:the )?(?:first|second|third|fourth|fifth|last|top|bottom|other|closest|nearest|next) (?:one|place|result|spot|option)\b.*|{SO}(?:take me|get me|navigate|go) to (?:the )?(?:first|second|third|fourth|fifth|last|top|bottom|other|closest|nearest) (?:place|spot|one)(?: on (?:the|this) (?:list|map))?", re.I)  # Claude can see which one that is

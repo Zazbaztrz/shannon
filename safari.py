@@ -7,7 +7,7 @@ Shift+B and Shift+S place orders. Clicking a link opens its address, the same as
 import re
 import time
 from difflib import SequenceMatcher
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 import buttons
 import commands
@@ -754,7 +754,25 @@ def open_page(page, new_tab=False):
     return opened
 
 
+def where_they_are(pages):
+    """The tabs those charts are up in already, because you've just had her pull them up: "make them both the hourly" changes those. [] when they aren't all there."""
+    what = lambda address: parse_qs(urlparse(address).query).get("symbol", [""])[0]
+    asked = [what(page) for page in pages if page.startswith(commands.CHART_PAGE)]
+    lately = {what(page) for when, page in commands.OPENED if time.time() - when < 1800 and page not in pages and page.startswith(commands.CHART_PAGE)}
+    if len(asked) < 2 or len(asked) != len(pages) or len(set(asked)) < len(asked) or not set(asked) <= lately - {""}:
+        return []
+    tabs, found = read_tabs() or [], []
+    for symbol in asked:
+        found += [tab for tab in reversed(tabs) if tab["address"].startswith(commands.CHART_PAGE) and what(tab["address"]) == symbol][:1]
+    return found if len(found) == len(asked) else []
+
+
 def open_pages(pages):
+    """Each one in a tab of its own."""
+    there = where_they_are(pages)
+    if there:
+        tell("Changing both." if len(pages) == 2 else f"Changing all {len(pages)}.")
+        return all([go_to(tab, page) for tab, page in zip(there, pages)])
     return all([open_page(page, new_tab=True) for page in pages])
 
 

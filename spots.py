@@ -326,6 +326,14 @@ def on(text, by_name=False):
     if not (is_place(page) or is_list(page) or way) or not 1 <= len(said.split()) <= 16:
         return None
     and_call = re.fullmatch(r"(?P<x>.*\bnumber\b.*?),? (?:and then|and|then) (?:call|ring|dial|phone) (?:it|them|that(?: number)?|the number)(?: (?:please|for me))*", said, re.I)
+    both = re.fullmatch(r"(?P<v>(?:show me|pull up|open|let me see|get me|what's|what are) )(?P<a>the [a-z]+) and (?P<b>the [a-z]+)", said, re.I)
+    of_each = [on(both["v"] + both[each], by_name) for each in "ab"] if both else [None]
+    if all(answer and answer[0] == "spot" for answer in of_each):  # "show me the menu and the photos"
+        return "steps", of_each
+    and_there = re.fullmatch(r"(?P<x>which (?:one|place)\b.{3,40}?)(?:,? and then|,? and|,) (?:how do i get (?:there|to it)|(?:get me |give me |show me )?directions(?: (?:there|to it))?|take me (?:there|to it))", said, re.I)
+    best = on(and_there["x"], by_name) if and_there else None
+    if best and best[0] == "spot" and best[1][0] == "best":  # "which one's the highest rated and how do I get there"
+        return "steps", [best, ("click", (f"best {best[1][1]}", 0, "", 0, "directions"))]
     if and_call:  # "get the number for the first one and call it"
         number = on(and_call["x"], by_name)
         return ("spot", ("call", *number[1][1:])) if number and number[0] == "spot" and number[1][0] == "number" else None

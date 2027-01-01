@@ -1040,7 +1040,7 @@ check("use it", tell_shannon("Morning routine.") and ("open", "-a", "Notes") in 
 check("a shortcut for Claude", tell_shannon("Shannon, when I say recap, summarize the market") and tell_shannon("Recap") and ("pasted", "summarize the market") in MAC.did)
 check("list them", tell_shannon("What are my shortcuts?") and "Recap: summarize the market" in str(MAC.did))
 check("forget one", tell_shannon("Forget morning routine") and "morning routine" not in shortcuts.saved())
-check("open a page, then ask Claude", tell_shannon("Open TradingView and ask Claude what's moving today") and any("tradingview" in str(d) for d in MAC.did) and ("pasted", "What's moving today") in MAC.did and replies.SENT == "What's moving today")
+check("open a page, then ask Claude", tell_shannon("Open TradingView and ask Claude what happened with chips today") and any("tradingview" in str(d) for d in MAC.did) and ("pasted", "What happened with chips today") in MAC.did and replies.SENT == "What happened with chips today")
 check("open a chart and ask about it, with a picture", tell_shannon("Pull up a chart of Nvidia and tell me what you think") and [d for d in MAC.did if d[0] in ("screencapture", "pasted")] == [("screencapture", "-x", "-c"), ("pasted", "<a picture of the screen>"), ("pasted", "Tell me what you think")], MAC.did)
 MAC.reset(page="https://www.example.com/fed")
 MAC.text = "Menu\n" + "The Federal Reserve held rates steady on Wednesday and said it would wait for more data before it moves again this year."
@@ -2102,28 +2102,28 @@ def chat(*lines, box=True, writing=False):
 
 
 OLD = ("What's gamma?", "Gamma is how fast delta changes.", "Copy", "Retry")
-MAC.reset(program=chat(*OLD, "What's moving today?", "10:32 AM", "Thought for 4s", "Chips are up.", "Nvidia", "leads, up 3%.", "Copy", "Retry"))
-replies.SENT = "what's moving today?"
+MAC.reset(program=chat(*OLD, "What happened with chips today?", "10:32 AM", "Thought for 4s", "Chips are up.", "Nvidia", "leads, up 3%.", "Copy", "Retry"))
+replies.SENT = "what happened with chips today?"
 check("read the last answer", do("read", "claude") and ("say", "Chips are up.\nNvidia leads, up 3%.") in MAC.did, MAC.did)
 replies.SENT = ""
 check("read it when you typed the question yourself", do("read", "claude") and "how fast delta changes" in str(MAC.did) and "side panel" not in str(MAC.did), MAC.did)
-MAC.program = chat("What's moving today?", "Copy")
-replies.SENT = "What's moving today?"
+MAC.program = chat("What happened with chips today?", "Copy")
+replies.SENT = "What happened with chips today?"
 check("nothing to read yet", not do("read", "claude") and "can't find" in said())
 MAC.open = ["Safari"]
 check("Claude isn't open", not do("read", "claude") and "isn't open" in said())
 MAC.reset(program=chat("Explain this\n\nWhat I have selected:\nGamma", "Explain this", "What I have selected:", "Gamma", "It's the rate of change of delta."))
 replies.SENT = "Explain this\n\nWhat I have selected:\nGamma"
 check("skips the rest of a long message of yours", replies.latest() == ("It's the rate of change of delta.", False), replies.latest())
-MAC.program = chat("What's moving today?", "Chips are", writing=True)
-replies.SENT = "What's moving today?"
+MAC.program = chat("What happened with chips today?", "Chips are", writing=True)
+replies.SENT = "What happened with chips today?"
 check("knows when Claude is still writing", replies.latest() == ("Chips are", True), replies.latest())
 kept_waiting, replies.in_the_background = replies.in_the_background, lambda aloud=False, shown=False: MAC.did.append(("waiting for the answer",))
 check("waits for it", do("read", "claude") and ("waiting for the answer",) in MAC.did and "still writing" in said())
-check("read every answer", do("read answers", True) and tell_shannon("What's moving today?") and ("waiting for the answer",) in MAC.did and replies.SENT == "What's moving today?", MAC.did)
-check("and stop", do("read answers", False) and tell_shannon("What's moving today?") and ("waiting for the answer",) not in MAC.did)
+check("read every answer", do("read answers", True) and tell_shannon("What happened with chips today?") and ("waiting for the answer",) in MAC.did and replies.SENT == "What happened with chips today?", MAC.did)
+check("and stop", do("read answers", False) and tell_shannon("What happened with chips today?") and ("waiting for the answer",) not in MAC.did)
 replies.in_the_background = kept_waiting
-MAC.program = chat("What's moving today?", "Chips are up.")
+MAC.program = chat("What happened with chips today?", "Chips are up.")
 check("the wait ends when it stops changing", replies.wait_for_it() == "Chips are up.")
 
 
@@ -2160,15 +2160,15 @@ def a_chat(*parts, pressed=lambda name: None):
     MAC.when_pressed = pressed
 
 
-replies.SENT = "What's moving today?"
+replies.SENT = "What happened with chips today?"
 words_in = lambda *lines: [Node("AXStaticText", value=line) for line in lines]
-a_chat(*words_in("What's moving today?"), Node("AXButton", about="Copy"), *words_in("Chips are up.", "Nvidia leads, up 3%."), Node("AXButton", about="Copy"), Node("AXButton", about="Retry"), pressed=copies("**Chips** are up.\n\n- Nvidia leads, up 3%."))
+a_chat(*words_in("What happened with chips today?"), Node("AXButton", about="Copy"), *words_in("Chips are up.", "Nvidia leads, up 3%."), Node("AXButton", about="Copy"), Node("AXButton", about="Retry"), pressed=copies("**Chips** are up.\n\n- Nvidia leads, up 3%."))
 check("copy the answer with its own button", do("copy answer", None) and MAC.clipboard.startswith("**Chips**") and MAC.did.count(("AXPress", "Copy")) == 1 and "Copied" in said(), (MAC.did, MAC.clipboard, said()))
-a_chat(*words_in("What's moving today?", "Chips are up.", "Nvidia leads, up 3%."))
+a_chat(*words_in("What happened with chips today?", "Chips are up.", "Nvidia leads, up 3%."))
 check("copy the answer without one", do("copy answer", None) and MAC.clipboard == "Chips are up.\nNvidia leads, up 3%." and "Copied" in said(), (MAC.clipboard, said()))
-a_chat(*words_in("What's moving today?", "Chips are"), Node("AXButton", about="Stop response"))
+a_chat(*words_in("What happened with chips today?", "Chips are"), Node("AXButton", about="Stop response"))
 check("not while it's being written", not do("copy answer", None) and MAC.clipboard == "what I had copied" and "still writing" in said(), said())
-a_chat(*words_in("What's moving today?"))
+a_chat(*words_in("What happened with chips today?"))
 check("no answer to copy", not do("copy answer", None) and MAC.clipboard == "what I had copied" and "can't find" in said(), said())
 MAC.when_pressed = lambda name: None
 
@@ -2197,7 +2197,7 @@ def a_long_job(minutes, then="Chips are up."):
 
     replies.latest = latest
     try:
-        return replies.wait_for_it("What's moving today?"), clock.now - 1_000_000 - minutes * 60, len(looks)
+        return replies.wait_for_it("What happened with chips today?"), clock.now - 1_000_000 - minutes * 60, len(looks)
     finally:
         replies.time, mac.time, replies.latest = real, real, look
 
@@ -2206,7 +2206,7 @@ check("a job that takes Claude forty minutes", a_long_job(40)[0] == "Chips are u
 check("a quick answer comes right away", a_long_job(0.2)[0] == "Chips are up." and a_long_job(0.2)[1] < 4, a_long_job(0.2))
 check("it doesn't wait forever", a_long_job(600)[0] == "", a_long_job(600))
 mac.HOLDING = True
-MAC.program = chat("What's moving today?", "Chips are", writing=True)
+MAC.program = chat("What happened with chips today?", "Chips are", writing=True)
 check("it stops reading the moment you talk", replies.pieces(replies.running(), polite=True) == [] and len(replies.pieces(replies.running())) > 2)
 mac.HOLDING, mac.LET_GO = False, mac.time.time()
 check("and until it's done what you said", mac.your_turn() and replies.pieces(replies.running(), polite=True) == [])
@@ -2214,7 +2214,7 @@ mac.LET_GO = mac.time.time() - 60
 check("but not for long", not mac.your_turn())
 mac.LET_GO = 0.0
 check("and then it's free to look", not mac.your_turn() and len(replies.pieces(replies.running(), polite=True)) > 2)
-MAC.program = chat("What's moving today?", "Chips are up.")
+MAC.program = chat("What happened with chips today?", "Chips are up.")
 
 # showing you the answer in the app you're in
 class RightAway:  # a background thread that finishes before anything else happens
@@ -2227,32 +2227,32 @@ class RightAway:  # a background thread that finishes before anything else happe
 
 usual_threads, replies.threading = replies.threading, types.SimpleNamespace(Thread=RightAway)
 replies.SHOW, replies.UP_UNTIL, replies.TOLD = True, 0.0, 0.0
-MAC.reset(page="https://www.example.com/", program=chat("What's moving today?", "Let me look that up.", "Chips are up.", "Nvidia leads, up 3%."))
+MAC.reset(page="https://www.example.com/", program=chat("What happened with chips today?", "Let me look that up.", "Chips are up.", "Nvidia leads, up 3%."))
 SHOWN.clear()
-check("an answer shows up where you are", tell_shannon("What's moving today?") and [one["say"] for one in SHOWN if "say" in one][-2:] == ["Claude: Chips are up. Nvidia leads, up 3%.", "Sent to Claude."] and replies.just_showed() == "all", SHOWN)
+check("an answer shows up where you are", tell_shannon("What happened with chips today?") and [one["say"] for one in SHOWN if "say" in one][-2:] == ["Claude: Chips are up. Nvidia leads, up 3%.", "Sent to Claude."] and replies.just_showed() == "all", SHOWN)
 MAC.reset(page="https://www.example.com/", program=chat("A different question", "An answer to something else entirely, in another chat."))
 SHOWN.clear()
-check("not from another chat", replies.wait_for_it("What's moving today?", longest=0.01) == "" and replies.latest(sure=True) == ("", False), replies.latest(sure=True))
-check("why not", "wasn't in the window" in replies.went_wrong("What's moving today?") and "nothing under" in replies.went_wrong("A different question"), replies.went_wrong("What's moving today?"))
+check("not from another chat", replies.wait_for_it("What happened with chips today?", longest=0.01) == "" and replies.latest(sure=True) == ("", False), replies.latest(sure=True))
+check("why not", "wasn't in the window" in replies.went_wrong("What happened with chips today?") and "nothing under" in replies.went_wrong("A different question"), replies.went_wrong("What happened with chips today?"))
 noted, waits = [], replies.wait_for_it
 replies.NOTE, replies.wait_for_it = lambda text, why: noted.append((text, why)), lambda asked=None, longest=600: ""
-check("a note when it never shows up", tell_shannon("What's moving today?") and len(noted) == 1 and noted[0][0] == "" and "never showed up" in replies.LAST_TIME and "moving" not in str(noted) + replies.LAST_TIME, (noted, replies.LAST_TIME))
+check("a note when it never shows up", tell_shannon("What happened with chips today?") and len(noted) == 1 and noted[0][0] == "" and "never showed up" in replies.LAST_TIME and "moving" not in str(noted) + replies.LAST_TIME, (noted, replies.LAST_TIME))
 replies.NOTE, replies.wait_for_it = None, waits
-MAC.reset(app="com.anthropic.claudefordesktop", page="", program=chat("What's moving today?", "Chips are up.", "Nvidia leads, up 3%."))
+MAC.reset(app="com.anthropic.claudefordesktop", page="", program=chat("What happened with chips today?", "Chips are up.", "Nvidia leads, up 3%."))
 SHOWN.clear()
-check("not when you're in Claude already", tell_shannon("What's moving today?") and "Chips" not in str(SHOWN), SHOWN)
+check("not when you're in Claude already", tell_shannon("What happened with chips today?") and "Chips" not in str(SHOWN), SHOWN)
 MAC.reset(page="https://www.example.com/", program=MAC.program)
 SHOWN.clear()
 replies.TOLD = replies.time.time() + 60
-check("not twice when Claude already told you", tell_shannon("What's moving today?") and "Chips" not in str(SHOWN), SHOWN)
+check("not twice when Claude already told you", tell_shannon("What happened with chips today?") and "Chips" not in str(SHOWN), SHOWN)
 replies.TOLD = 0.0
-check("turned off", tell_shannon("Stop showing me your answers") and not replies.SHOW and not SHOWN.clear() and tell_shannon("What's moving today?") and "Chips" not in str(SHOWN), SHOWN)
+check("turned off", tell_shannon("Stop showing me your answers") and not replies.SHOW and not SHOWN.clear() and tell_shannon("What happened with chips today?") and "Chips" not in str(SHOWN), SHOWN)
 check("one time", tell_shannon("Show me Claude's answer") and "Chips are up." in str(SHOWN) and not replies.SHOW, SHOWN)
 check("turned on", tell_shannon("Keep showing me your answers") and replies.SHOW)
 LONG = " ".join(f"This is sentence number {n} of a long answer." for n in range(1, 31))
-MAC.program = chat("What's moving today?", LONG)
+MAC.program = chat("What happened with chips today?", LONG)
 SHOWN.clear()
-check("a long answer shows its start", tell_shannon("What's moving today?") and "sentence number 1 " in str(SHOWN) and "sentence number 9 " not in str(SHOWN) and "show me the rest" in str(SHOWN) and replies.just_showed() == "some", SHOWN)
+check("a long answer shows its start", tell_shannon("What happened with chips today?") and "sentence number 1 " in str(SHOWN) and "sentence number 9 " not in str(SHOWN) and "show me the rest" in str(SHOWN) and replies.just_showed() == "some", SHOWN)
 controls.SHOWING = replies.just_showed()
 SHOWN.clear()
 check("then the rest", tell_shannon("Show me the rest") and "sentence number 8 " in str(SHOWN) and "sentence number 1 " not in str(SHOWN), SHOWN)
@@ -3561,6 +3561,16 @@ for words, stays_on in (("Set a timer for 25 minutes and open my practice test",
     check(f"{words} (five tabs open)", got == ("", stays_on, False), (got, said()))
 check("and the timer is set", len(mac.TIMERS) == 1, mac.TIMERS)
 [alarm.cancel() for _, _, alarm in mac.TIMERS], mac.TIMERS.clear()
+
+# "how much is the second one?" opens it, and its price is only there once the page is
+done, real = [], (voice.run_command, safari.wait_for_page, safari.looking_at, mac.front)
+voice.run_command = lambda kind, target: done.append(kind) or True
+safari.wait_for_page, safari.looking_at, mac.front = (lambda *_, **__: done.append("waits") or True), (lambda: ("", "")), (lambda: {})
+for steps, wanted in (([("click", ("", 2, "")), ("fact", ("price", 0, "how much is the second one"))], ["click", "waits", "fact"]), ([("click", ("", 2, "")), ("read", "page")], ["click", "waits", "read"]), ([("volume", ("by", 15)), ("fact", ("price", 0, "how much is it"))], ["volume", "fact"])):
+    done.clear()
+    voice.run_steps(steps)
+    check(f"{' then '.join(kind for kind, _ in steps)}: waits for the page only when one opens", done == wanted, list(done))
+voice.run_command, safari.wait_for_page, safari.looking_at, mac.front = real
 
 print(f"{checked} Mac actions checked, {wrong} wrong")
 sys.exit(bool(wrong))

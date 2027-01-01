@@ -427,7 +427,7 @@ def ask_for_hands():
         buttons.ask_for_it()
 
 
-ON_THE_PAGE = {"in app", "click", "click each", "press", "press any", "part", "mine", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill"}
+ON_THE_PAGE = {"in app", "click", "click each", "press", "press any", "part", "mine", "scroll", "reveal", "read", "video", "media", "find", "type", "key", "browser", "look", "numbers", "ask about", "fill", "fact"}
 
 
 WORKING = threading.Event()  # set while something you said is being done

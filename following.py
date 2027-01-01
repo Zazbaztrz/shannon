@@ -123,7 +123,7 @@ def did(text, action):
     whole = MADE.get(text)
     if not whole and action[0] not in ("window", "side by side") and (MORE.fullmatch(text.strip(" ,.?!")) or INSTEAD.fullmatch(text.strip(" ,.?!"))):  # charts, trips and shopping have their own way, so there's no whole sentence to build on
         forget()
-        if action[0] == "url" and "/travel/" in action[1]:  # the address is enough for "two nights"
+        if action[0] == "url" and ("/travel/" in action[1] or "mail.google.com" in action[1]):  # the address is enough for "two nights" and "any from Volland"
             BEFORE.update(time=time.time(), text="", action=action)
         return
     whole = whole or text
@@ -466,7 +466,8 @@ def about_the_trip(said, old, before):
         if alike(old, new, "trip"):
             return new, whole
         if "/travel/search" in old[1] or not before and not re.search(r"\d", trip["x"]):  # hotels take it as it is
-            return ("url", old[1] + "+" + quote_plus(trip["x"])), whole
+            having = "with " if re.search(rf"\bwith {re.escape(trip['x'])}", said, re.I) else ""
+            return ("url", old[1] + "+" + quote_plus(having + trip["x"])), f"{before} {having}{trip['x']}" if before else ""
     return None, ""
 
 
@@ -578,6 +579,8 @@ def pointing_back(text, said, before, old):
             name = " ".join(words[start : start + size]).strip(",")
             if sort_of(name, start == 0) in ("name", "person") and not any(name in longer for longer in names) and not full(r"january|february|march|april|may|june|july|august|september|october|november|december", name):
                 names.append(name)
+    way = there and re.search(r"\bfrom (?:the )?[A-Z][\w.' ]+? to (?P<b>[A-Z][\w.']+(?: [A-Z][\w.']+)*)", before)
+    names = [way["b"]] if way and len(names) > 1 else names  # "flights from Denver to Dallas": there is Dallas
     if len(names) != 1 or person and not (old[0] in ("text", "call", "email", "email to") or old[0] == "url" and "mail.google" in old[1]):
         return None
     name, match = re.sub(r"'s?$", "", names[0]), there or them or person

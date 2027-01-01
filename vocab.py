@@ -27,7 +27,7 @@ FIXES = {
     r"get meaty (?:times?|tons?)": "get me tee times", r"(?<=me )(?:t-? ?tons?|tee-?tons?|titans|t-? ?times|teat times)(?= (?:near|at|for|in|around|on)\b)": "tee times",
     r"chat ?(?:gp|g p|gbt|gpd|gtp|cpt|jpt|duty|g p t|gee pee tee)(?: ?(?:t|tea|tee))?": "ChatGPT", r"(?:c ?(?:&|and|n|in|an)|scene|seen|sien) ?b[.,]? ?(?:c|see|sea)(?=\W|$)": "CNBC",
     r"(?:we|he|she|i|they|you)(?:'ve|'d|'re|'s)? opened (?=(?:the|that) (?:last )?tab (?:i|we|you) (?:just )?closed)": "Reopen ", r"turn (?:and|in|an|the|your) (?=do not disturb\b)": "turn on ", r"go back to pages(?=\W*$)": "go back 2 pages",
-    r"mak(?:e|ing) (?:a |an )?no(?:te)?[\s,-]+(?:cold|cult|call|called|colt|culled) ?(?=\w)": "Make a note called ",
+    r"mak(?:e|ing) (?:a |an )?no(?:te)?[\s,-]+(?:cold|cult|call(?! (?:the|my|a|an|me|him|her|them|us|mom|dad|back|about)\b|\w+ (?:at|about|back|tomorrow|today|tonight|on|before|after|when)\b)|called|colt|culled) ?(?=\w)": "Make a note called ",
     r"(?<=pull up a )(?:chaff|chard|shark|charge|sharp|chalk) (?=(?:of|for) )": "chart ", r"(?<=pull up the )(?:chaff|chard|shark|charge|sharp|chalk) (?=(?:of|for) )": "chart ",
     r"^to tailor(?=,? subject\b)": "To Taylor", r"^(?:put |the |but |let )tailor (?:in|and|on|into) the (?=recipients?\b)": "Put Taylor in the ",
     r"^open (?:up )?(?=(?:the |some |any )?news (?:about|for|from)\b)": "Pull up ",
@@ -47,7 +47,7 @@ FIXES = {
     r"^(?:boys|paws|pauz|pahs|pos|pows)(?=\W*$)": "Pause",
     r"^(?:joe|shoe|so|sho|chaud),? claude,? (?=my screen\b)": "Show Claude ",
     r"\b(?:deep|dee|de)[ -]wave\b(?! (?:radio|therapy|heat))": "D-Wave",
-    r"((?:make|create|start|add)(?: me)? (?:a |another )(?:new )?(?:list|folder|note|doc|document|playlist)),? call (?=\w)": r"\1 called ",
+    r"((?:make|create|start|add)(?: me)? (?:a |another )(?:new )?(?:list|folder|note|doc|document|playlist)),? call (?!(?:the|my|a|an|me|him|her|them|us|mom|dad|back|about)\b|\w+ (?:at|about|back|tomorrow|today|tonight|on|before|after|when)\b)(?=\w)": r"\1 called ",
     r"^(?:then|sent|sand|sin|spend|set) a (?=(?:text|message|imessage) to\b)": "Send a ",
     r"^(?:roll(?:ed)?|role) (?:to|too|2) (?:dice|die)\b": "Roll two dice",
     r"\b(?:your|yer|ear|you're|years?) to[ -]date\b": "year to date",
@@ -528,7 +528,7 @@ MORE_COMPANIES = {
     "pinterest": "PINS", "roku": "FOXA", "zoom": "ZM", "microstrategy": "MSTR", "marathon digital": "MARA",
     "riot": "RIOT", "novo nordisk": "NVO", "spotify": "SPOT", "roblox": "RBLX", "chewy": "CHWY", "peloton": "PTON",
     "draftkings": "DKNG", "affirm": "AFRM", "upstart": "UPST", "hims": "HIMS", "coreweave": "CRWV", "nebius": "NBIS",
-    "oklo": "OKLO", "circle": "CRCL", "figma": "FIG", "rocket lab": "RKLB", "archer aviation": "ACHR", "joby": "JOBY",
+    "oklo": "OKLO", "spacex": "SPCX", "space x": "SPCX", "circle": "CRCL", "figma": "FIG", "rocket lab": "RKLB", "archer aviation": "ACHR", "joby": "JOBY",
     "ast spacemobile": "ASTS", "acushnet": "GOLF", "titleist": "GOLF", "cloudflare": "NET", "mongodb": "MDB",
     "unity": "U", "plug power": "PLUG", "sony": "SONY", "nintendo": "NTDOY", "lpl": "LPLA", "lpl financial": "LPLA",
     "raymond james": "RJF", "fedex": "FDX", "fed ex": "FDX", "honeywell": "HON", "alphabet": "GOOGL", "fox": "FOXA",
@@ -609,7 +609,7 @@ SITES = {
     "the fed": "https://www.federalreserve.gov", "federal reserve": "https://www.federalreserve.gov",
     "treasury direct": "https://www.treasurydirect.gov", "finra": "https://www.finra.org",
     "broker check": "https://brokercheck.finra.org", "brokercheck": "https://brokercheck.finra.org",
-    "cfa institute": "https://www.cfainstitute.org", "nasaa": "https://www.nasaa.org",
+    "cfa": "https://www.cfainstitute.org", "cfa website": "https://www.cfainstitute.org", "cfa institute": "https://www.cfainstitute.org", "nasaa": "https://www.nasaa.org",
     "forex factory": "https://www.forexfactory.com", "economic calendar": "https://www.forexfactory.com/calendar",
 }
 
@@ -974,6 +974,7 @@ SITES.update({
 SITE_SEARCH = {
     **dict.fromkeys(("app store", "the app store", "mac app store", "the mac app store", "apple app store"), "https://www.google.com/search?q=site%3Aapps.apple.com+"),
     "gmail": "https://mail.google.com/mail/u/0/#search/", "my gmail": "https://mail.google.com/mail/u/0/#search/",
+    **dict.fromkeys(("google drive", "my google drive", "my drive"), "https://drive.google.com/drive/search?q="),
     "youtube": "https://www.youtube.com/results?search_query=", "amazon": "https://www.amazon.com/s?k=",
     "bing": "https://www.bing.com/search?q=", "duckduckgo": "https://duckduckgo.com/?q=", "duck duck go": "https://duckduckgo.com/?q=",
     "reddit": "https://www.reddit.com/search/?q=", "wikipedia": "https://en.wikipedia.org/w/index.php?search=",

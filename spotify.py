@@ -125,8 +125,12 @@ AND_THEN_BACK = re.compile(r"(?:,| and| then|, and|, then| and then)+ (?:(?:come
 
 def parse(text):
     """What to do in Spotify for that, or None. A name with another thing to do in it isn't a name: "my liked songs, then come back to Safari"."""
+    shuffled = re.fullmatch(r"(?:(?:can you|could you|please|now)[\s,]+)*(?:(?:play|put on|start|throw on|blast) (?P<x>(?!this\b|the (?:album|playlist)\b)\S.*?) (?:on shuffle|shuffled|in shuffle(?: mode)?)|shuffle (?:some )?(?P<y>my .+? playlist|(?!(?:my|this|it|the|these|them|mode|on|off|play)\b)\S.*))", text.strip(" ,.?!"), re.I)
+    found = all_of(f"play {shuffled['x'] or shuffled['y']}") if shuffled else None
+    if found and found[0] == "spotify" and found[1][0] in ("mine", "play"):  # "play my golf playlist on shuffle", "play Drake on shuffle"
+        return "steps", [found, ("spotify", ("shuffle", "on", found[1][2]))]
     action = all_of(text)
-    return None if action and action[0] == "spotify" and any(isinstance(part, str) and AND_THEN_BACK.search(part) for part in action[1]) else action
+    return None if action and action[0] == "spotify" and any(isinstance(part, str) and (AND_THEN_BACK.search(part) or re.search(r"\band then\b", part, re.I)) for part in action[1]) else action
 
 
 def all_of(text):

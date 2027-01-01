@@ -73,7 +73,7 @@ for text, wanted in {
     "Don't show me Claude's answers": ("show answers", False), "Don't read your answers out loud": ("read answers", False), "Don't mute my music when I talk": ("mute while talking", False), "Leave the music on while I talk": ("mute while talking", False),
     "Mute the video when I'm talking": ("mute while talking", True), "Never mind, go to Amazon": url("https://www.amazon.com"), "I don't know, open Spotify": ("app", "Spotify"), "Why don't you open Spotify?": ("app", "Spotify"), "Why don't we search YouTube for golf tips": url("https://www.youtube.com/results?search_query=golf+tips"),
     "Play don't stop believing": url("https://www.youtube.com/results?search_query=don%27t+stop+believing"), "Search for never gonna give you up": url(GOOGLE + "never+gonna+give+you+up"), "No, don't. Go to Amazon": url("https://www.amazon.com"),
-    "Don't use em dashes in my essay": None, "Don't make the email too long": None, "I didn't mean to hurt her feelings, how do I apologize?": None, "I don't want to live anymore": None, "Don't worry about it": None, "Don't you think Nvidia is expensive?": None, "Don't include the disclosures in the slide": None,
+    "Don't use em dashes in my essay": None, "Don't make the email too long": None, "I didn't mean to hurt her feelings, how do I apologize?": None, "I don't want to live anymore": None, "Don't worry about it": ("answer", ("say", "Okay.")), "Don't you think Nvidia is expensive?": None, "Don't include the disclosures in the slide": None,
     "Don't open a new tab for this, just tell me": None, "You don't have to answer right away": None, "Don't forget to include the table": None, "Don't forget to mention the meeting on Friday": None, "Why don't birds get electrocuted?": None, "Why don't you like my essay?": None,
 }.items():
     does(text, wanted)
@@ -99,7 +99,7 @@ for text, wanted in {
     "Go to the second tab, not the first": ("tab", ("2", [], None)), "Go to Target instead of Amazon": url("https://www.target.com"), "Click the second link, not the first one": ("click", ("", 2, "link")), "Pull up the daily chart of Nvidia, not the weekly": url(CHART + "NVDA&interval=D"), "Search for shoes not made in China": url(GOOGLE + "shoes+not+made+in+China"),
     "Play Sorry by Justin Bieber": ("spotify", ("play", "Sorry by Justin Bieber", False)), "Play Sorry, by Justin Bieber": ("spotify", ("play", "Sorry by Justin Bieber", False)), "Search for no country for old men": url(GOOGLE + "no+country+for+old+men"),
     "Type I'm late, sorry": ("type", "I'm late, sorry"), "Text Katie I'm at the store, no wait, the gym": ("text", ("Katie", "I'm at the store, no wait, the gym")), "I think the answer is B, no wait, C": None, "What do you think about Nvidia, actually Tesla?": None, "Tell me why, not how": None,
-    "Pull up a chart of Apple and actually compare it with Microsoft": None,
+    "Pull up a chart of Apple and actually compare it with Microsoft": ("steps", [url(CHART + "AAPL"), ("two windows", [CHART + "AAPL", CHART + "MSFT"])]),
 }.items():
     does(text, wanted)
 does("Make it the five minute, no the fifteen", url(CHART + "NVDA&interval=15"), "chart")
