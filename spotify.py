@@ -62,6 +62,10 @@ KIND = r"(?P<k>songs?|tracks?|albums?|record|ep|playlists?|podcasts?|show|episod
 KINDS = {"song": "song", "track": "song", "album": "album", "record": "album", "ep": "album", "playlist": "playlist", "podcast": "podcast", "show": "podcast", "episode": "episode", "artist": "artist", "band": "artist", "singer": "artist", "rapper": "artist", "audiobook": "audiobook"}
 
 
+MORE_LIKE_IT = re.compile(r"(?:(?:play|put on|give me|find(?: me)?|show me|i want|throw on|queue up)(?: me)? )?(?:(?:some(?:thing)?|stuff|songs?|music|more(?: songs| music| stuff)?|a song|other songs?|another (?:song|one))(?: (?:that's|that is|that sounds?|sounding))? )+(?:just |kind of |more )?(?:like|similar(?: to)?)(?: (?:this|that|it|this (?:song|one|artist)|that (?:song|one)))?|(?:start |play |go to )?(?:the |a )?(?:song|artist) radio|play (?:this|the) (?:song|artist)'s radio", re.I)
+ITS_PAGE = re.compile(r"(?:go to|open|show me|take me to|pull up|see|let me see|what's)(?: me)? (?:the|this|that|its|his|her|their) (?:(?:song|track)'s )?(?:album|record|ep|artist|singer|band|artist's (?:page|profile))(?: (?:it's on|this is on|page|for this|of this|this is from|it's from))*", re.I)
+
+
 def have():
     """True when Spotify's app is on this Mac."""
     import commands
@@ -127,6 +131,11 @@ def parse(text):
         return None  # "play Drake on YouTube"
     here = named or in_front()
     near = not here and lately()
+    if (here or near) and MORE_LIKE_IT.fullmatch(what):
+        return "spotify", ("similar", "", show)
+    its_own = (here or near) and ITS_PAGE.fullmatch(what)
+    if its_own:
+        return "spotify", ("its", "album" if re.search(r"\b(?:album|record|ep)\b", what, re.I) else "artist", True)
     if here or near:
         found = simple(what, here)
         if found:
@@ -152,9 +161,33 @@ def parse(text):
         return "spotify", ("resume", "", False)
     if not here and LIKE_IT.fullmatch(what) and re.search(r"song|track|like[ds]", what, re.I) and "youtube" not in (controls.FRONT.get("page") or ""):
         return "spotify", ("like", "", False)
-    if here or near:
-        return music(what, show, named or in_front() and "in front")
+    sure = "youtube" not in (controls.FRONT.get("page") or "") and known(what)
+    if here or near or sure:
+        return music(what, show, named or sure or in_front() and "in front")
     return None
+
+
+STYLES = (
+    r"(?:(?:new|old|old school|classic|[5-9]0'?s|2000s|nineties|eighties|seventies|sixties|throwback|chill|slow|smooth|sad|happy|upbeat|relaxing|calm|soft|good|top|outlaw|southern|modern|red dirt|texas|bro|yacht|beach|christmas|study|studying|workout|gym|party|summer|driving|road trip|sleep|focus|dinner|background|instrumental|acoustic|piano|morning) )*"
+    r"(?:country|jazz|rap|hip[ -]?hop|r ?(?:&|and|n) ?b|rock(?: (?:and|n|&) roll)?|pop|classical|blues|bluegrass|folk|indie|metal|punk|soul|funk|gospel|reggaeton|reggae|k-?pop|edm|house|techno|trap|drill|electronic|worship|lo-?fi|oldies|motown|disco|grunge|salsa|bachata|ambient|christmas|piano|workout|study)(?: (?:music|songs?|tunes|hits|beats|classics))?")
+TO_WATCH = re.compile(r"\b(?:videos?|clips?|interviews?|podcasts?|episodes?|highlights?|trailers?|movies?|shows?|game|concerts?|tutorials?|lessons?|cartoons?|official|youtube|stream|tv|documentary|radio station)\b", re.I)
+SINGERS = set()
+
+
+def known(what):
+    """True for music you'd know by name: a singer, a song on her list, a kind of music, or something by one of them. The rest could be a show or a game, so it's looked up."""
+    import known_names
+
+    if not SINGERS:
+        people = known_names.PEOPLE.replace("\n", "|").split("|")
+        SINGERS.update(re.sub("^the ", "", name.lower()) for name in people[:people.index("Rory McIlroy")] + known_names.MUSIC.replace("\n", "|").split("|") if name)
+    match = PLAY.fullmatch(what)
+    if not match or TO_WATCH.search(match["q"]):
+        return False
+    said = re.sub(r"^(?:(?:me|some|a little|a little bit of|a bit of|any|more|a few|the|that|this|new|old|latest|newest|best|greatest|top|good) )+(?=\S)", "", match["q"].strip(" ,.?!").lower())
+    by = re.fullmatch(r"(?:.+ )?(?:by|from) (?:the )?(?P<n>.+)", said)
+    name = by["n"] if by else re.sub(r"(?:'s|(?<=s)')?(?: (?:new|newest|latest|best|greatest|top|biggest|old|old school|first|last|debut))*(?: (?:songs?|music|albums?|hits|stuff|tracks?|tunes|playlist|mix|ep|single|discography))+$", "", said)
+    return name in SINGERS or bool(re.fullmatch(STYLES, said, re.I) or re.fullmatch(STYLES, name, re.I))
 
 
 def place(match):
@@ -240,6 +273,7 @@ def music(what, show, named):
     if match:
         words = re.sub(r"^((?:some |a little |a bit of )?)(?:just|jez|jizz|jas|jaz|chaz|jess)(?= music$|$)", r"\1jazz", match["q"].strip(" ,."), flags=re.I)  # what "jazz" gets heard as
         words = re.sub(r"^(?:(?:some|a little|a bit of|a few|any|something by|anything by|music by|songs? by|something from|stuff by) )+", lambda m: "artist " if re.search(r"\b(?:by|from) $", m.group(), re.I) else "", words, flags=re.I)
+        words = re.sub(r",(?= by\b)", "", words, flags=re.I)  # "Sorry, by Justin Bieber"
         words = re.sub(r"^(?:that|this|the|a) (?:new |old |one )?songs? (?:by|from) (?=\S)", "artist ", words, flags=re.I)  # "that song by OneRepublic"
         nth = NTH.fullmatch(words)
         if nth:
@@ -389,7 +423,7 @@ def bar(found):
         elif thing.role != "AXStaticText":
             break
     if names:
-        has.update(song=names[0], by=", ".join(names[1:]))
+        has.update(song=names[0], by=", ".join(names[1:]), links=[thing for thing in found[max(0, at - 14) : at] if thing.role == "AXLink"])
     return has
 
 
@@ -734,7 +768,40 @@ def playing():
     return (now["song"], now.get("by", ""), now.get("on", False)) if now.get("song") else None
 
 
+def its(which):
+    """The album or the artist of what's playing: its name along the bottom is a link to each."""
+    import hud
+    import mac
+
+    now = bar(look(past_the_bar))
+    links = now.get("links") or []
+    link = links[0] if which == "album" and links else next((link for link in links if now.get("by") and link.name == now["by"].split(", ")[0]), None)
+    if not link:
+        hud.tell("I can't see what's playing. Play something first.", 5)
+        return True
+    mac.bring_up("Spotify")
+    hud.tell(f"Opening the album {now['song']} is on." if which == "album" else f"Opening {link.name}.", 4)
+    return push(link)
+
+
+def similar(show):
+    """More like what's playing: the radio Spotify makes for whoever it's by."""
+    import hud
+
+    now = bar(look(past_the_bar))
+    who = (now.get("by") or "").split(", ")[0]
+    if not who:
+        hud.tell("I can't see what's playing. Play something first, then ask for more like it.", 6)
+        return True
+    hud.tell(f"More like {who}", 4)
+    return play(f"{who} Radio playlist", show)
+
+
 def carry_out(kind, words, show):
+    if kind == "its":
+        return its(words)
+    if kind == "similar":
+        return similar(show)
     if kind == "liked":
         return liked(words, show)
     if kind in ("mine", "list"):

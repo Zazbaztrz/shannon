@@ -1445,6 +1445,28 @@ MARKS = [(0, "What a bond is"), (70, "Paying for it with equity"), (164, "Paying
 WITH_CHAPTERS = '{"videoDetails":{"videoId":"aB3dE5gH7jK","title":"How Bonds Work"}},' + ",".join('"macroMarkersListItemRenderer":{"title":{"simpleText":"%s"},"timeDescription":{"simpleText":"%s"}}' % (title, the_player.on_the_clock(at)) for at, title in MARKS)
 
 
+# the newest one from a channel: YouTube puts "Latest from ..." right under the channel you searched for
+def a_video(name, title, when=""):
+    return {"videoRenderer": {"videoId": name, "title": {"runs": [{"text": title}]}, **({"publishedTimeText": {"simpleText": when}} if when else {})}}
+
+
+def on_youtube(*contents):
+    return f"<html><script>var ytInitialData = {json.dumps({'contents': list(contents)})};</script></html>"
+
+
+SHIELS, THEIRS = "https://www.youtube.com/results?search_query=Rick+Shiels", "https://www.youtube.com/@RickShielsPGAGolf/videos"
+THE_CHANNEL = {"channelRenderer": {"channelId": "UC1", "title": {"simpleText": "Rick Shiels Golf"}, "navigationEndpoint": {"commandMetadata": {"webCommandMetadata": {"url": "/@RickShielsPGAGolf"}}}}}
+MAC.reset(page="https://www.cnbc.com/")
+MAC.sources[SHIELS] = on_youtube(a_video("best", "His best ever", "3 years ago"), THE_CHANNEL, {"shelfRenderer": {"title": {"simpleText": "Latest from Rick Shiels Golf"}, "content": {"verticalListRenderer": {"items": [a_video("older", "Last week's", "8 days ago"), a_video("new", "Today's", "5 hours ago"), a_video("old", "Last month's", "1 month ago")]}}}})
+check("the newest from a channel", do("video", ("newest", "Rick Shiels")) and MAC.page == "https://www.youtube.com/watch?v=new" and "Today's" in said(), (MAC.page, said()))
+MAC.reset(page="https://www.youtube.com/")
+MAC.sources[SHIELS], MAC.sources[THEIRS] = on_youtube(a_video("best", "His best ever"), THE_CHANNEL), on_youtube(a_video("top", "The one at the top"), a_video("next", "The one before"))
+check("or the first on the channel's own page", do("video", ("newest", "Rick Shiels")) and MAC.page == "https://www.youtube.com/watch?v=top" and "at the top" in said(), (MAC.page, said()))
+MAC.reset(page="https://www.youtube.com/")
+MAC.sources[SHIELS] = on_youtube(a_video("best", "His best ever"))
+check("no channel by that name", not do("video", ("newest", "Rick Shiels")) and MAC.page == SHIELS and "channel" in said(), (MAC.page, said()))
+
+
 def a_lesson(best=2160, looping=0, saved=False, autoplay=True, transcript=True, source="", now="2 Minutes 40 Seconds", really="3 Minutes 5 Seconds", more=(), scrolled=0, menu_up=False, ad=""):
     """A lesson on YouTube, with menus that open when they're pressed. Its clock only moves on when the pointer passes over the picture."""
     at, spot = [0], lambda: (at.__setitem__(0, at[0] + 1), (80, 100 + 3 * at[0], 380, 22))[1]
@@ -1909,6 +1931,29 @@ check("and stop", do("read answers", False) and tell_shannon("What's moving toda
 replies.in_the_background = kept_waiting
 MAC.program = chat("What's moving today?", "Chips are up.")
 check("the wait ends when it stops changing", replies.wait_for_it() == "Chips are up.")
+
+
+# copying Claude's answer: its own Copy button has all of it. Without one, the words on the screen do
+def copies(words):
+    return lambda name: setattr(MAC, "clipboard", words)
+
+
+def a_chat(*parts, pressed=lambda name: None):
+    MAC.reset(app="Claude", page="", program=Program(Node("AXWindow", "Claude", (0, 25, 1400, 800), [*parts, Node("AXTextArea", "Reply to Claude")])))
+    MAC.when_pressed = pressed
+
+
+replies.SENT = "What's moving today?"
+words_in = lambda *lines: [Node("AXStaticText", value=line) for line in lines]
+a_chat(*words_in("What's moving today?"), Node("AXButton", about="Copy"), *words_in("Chips are up.", "Nvidia leads, up 3%."), Node("AXButton", about="Copy"), Node("AXButton", about="Retry"), pressed=copies("**Chips** are up.\n\n- Nvidia leads, up 3%."))
+check("copy the answer with its own button", do("copy answer", None) and MAC.clipboard.startswith("**Chips**") and MAC.did.count(("AXPress", "Copy")) == 1 and "Copied" in said(), (MAC.did, MAC.clipboard, said()))
+a_chat(*words_in("What's moving today?", "Chips are up.", "Nvidia leads, up 3%."))
+check("copy the answer without one", do("copy answer", None) and MAC.clipboard == "Chips are up.\nNvidia leads, up 3%." and "Copied" in said(), (MAC.clipboard, said()))
+a_chat(*words_in("What's moving today?", "Chips are"), Node("AXButton", about="Stop response"))
+check("not while it's being written", not do("copy answer", None) and MAC.clipboard == "what I had copied" and "still writing" in said(), said())
+a_chat(*words_in("What's moving today?"))
+check("no answer to copy", not do("copy answer", None) and MAC.clipboard == "what I had copied" and "can't find" in said(), said())
+MAC.when_pressed = lambda name: None
 
 
 class Hours:  # time goes by without waiting for it

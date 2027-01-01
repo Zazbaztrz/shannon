@@ -47,6 +47,10 @@ def weather(text):
     """("app", "Weather") for where you are, and a page for anywhere else."""
     text = re.sub(r"^((?:tell me|let me know|see|check|find out|i (?:need|want) to (?:know|see)|do you know|can you tell me)) (?:if|whether|when) (it|there)(?:'s| is|'ll| will| would| is going to| might)(?: be)? (?=\S)", lambda m: f"will {m[2]} be " if m[2].lower() == "there" else "will it ", text, flags=re.I)  # "tell me if it'll rain"
     text = re.sub(rf"^will it (?={FEELS}\b)", "will it be ", text, flags=re.I)
+    how_out = re.match(rf"^(?:what|how)(?:'s|s| is| will) it (?:(?:going to|gonna|supposed to) (?:be |look |feel )?|be |look(?:ing)? |feel(?:ing)? )*(?:like )?(?P<o>(?:out(?:side)?(?: there)?)?)\s*(?=$|{WHEN}|{A_DATE})", text, re.I)
+    if how_out and (how_out["o"] or re.search(r"\blike\b", how_out[0], re.I) and how_out.end() < len(text)):  # "what's it gonna be like out tomorrow morning?"
+        text = f"what's the weather {text[how_out.end():]}".strip()
+    text = re.sub(rf"^(how (?:much )?{FEELS} is it) getting\b", r"\1 going to get", text, flags=re.I)
     if re.search(rf"\b(?:{IN_THE_SKY}|{FEELS}|{KIND})\b", text, re.I):  # "is there wind in the forecast for Denver?", "is the forecast stormy?"
         text = re.sub(r" (?:in|on) the (?:weather )?forecast\b", "", text, flags=re.I)
         text = re.sub(rf"\bforecast for {FEELS} weather\b", "forecast", text, flags=re.I)

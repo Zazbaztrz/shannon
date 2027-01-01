@@ -237,6 +237,42 @@ def read_it():
     return read_out(said)
 
 
+def copy_it(_=None):
+    """"Copy your last answer". Claude's own Copy button has all of it, lists and bold included. Without one, the words on the screen do."""
+    import pyperclip
+
+    if not buttons.allowed():
+        tell(buttons.how_to_allow("To copy Claude's answers"), 9)
+        return False
+    said, writing = latest()
+    if writing:
+        tell("Claude's still writing. Ask me again when it's done.")
+        return False
+    if not said:
+        tell("Claude isn't open." if said is None else "I can't find Claude's answer. Open the chat and ask me again.")
+        return False
+    main, _ = buttons.window(running())
+    copy, words_above = None, False
+    for facts in buttons.walk(main, most=12_000, seconds=5) if main else ():
+        if facts.role in buttons.FIELDS:
+            break
+        if facts.role == "AXButton" and re.fullmatch(r"copy(?: (?:message|response|to clipboard))?", facts.title or facts.about, re.I):
+            copy, words_above = facts, False
+        elif facts.role == "AXStaticText" and same(buttons.words(facts.value) or facts.name(0))[:20] in same(said) and len(same(buttons.words(facts.value) or "")) > 3:
+            words_above = True  # there's more of the answer below that button, so it was for something before it
+    before = pyperclip.paste()
+    if copy and not words_above and buttons.press(copy):
+        for _ in range(8):
+            time.sleep(0.1)
+            if pyperclip.paste() != before:
+                break
+    if pyperclip.paste() == before:
+        pyperclip.copy(said)
+    words = len(pyperclip.paste().split())
+    tell(f"Copied Claude's answer, {words} word{'' if words == 1 else 's'}. Paste it wherever you like.")
+    return True
+
+
 def show_it(what=None):
     """"Show me Claude's answer", or "show me the rest" of the one you're looking at."""
     if what == "rest":
@@ -320,4 +356,4 @@ def keep_showing(on):
     return True
 
 
-DOES = {"read answers": always, "show answers": keep_showing, "show answer": show_it}
+DOES = {"copy answer": copy_it, "read answers": always, "show answers": keep_showing, "show answer": show_it}

@@ -264,11 +264,11 @@ def playing(text):
         faster, slower = full(rf"(?:go |make it (?:go )?)?(?:(?:{LITTLE}|{LOTS}) )?faster|speed up", text), full(rf"(?:go |make it (?:go )?)?(?:(?:{LITTLE}|{LOTS}) )?slower|slow down", text)
     if (faster or slower) and (watching or re.search(rf"\b(?:play|{PLAYING})\b", text, re.I)):
         return "video", ("speed", (1 if faster else -1) * (3 if size_of(text) == "lot" else 1))
-    rate = full(rf"(?:(?:play|put|run|watch|set|make|have|get|change|switch|go|speed|slow)(?: (?:{IT}|{THE}{PLAYING}))?(?: (?:up|down|back))?(?: (?:at|in|on|to))? )?(?:a )?(?P<r>double|twice|two times|two|2|triple|half|normal|regular|one and a half|one point (?:two five|five|seven five|two|seven)|zero point five|point five|\d?\.\d+|1)(?: ?x| times)?(?: the)?(?: (?:the )?(?:playback )?speed| the normal speed)", text) or full(
+    rate = full(rf"(?:(?:play|put|run|watch|set|make|have|get|change|switch|go|speed|slow|crank|bump|kick|jack|turn|push|take|drop|bring|ramp)(?: (?:{IT}|{THE}{PLAYING}))?(?: (?:up|down|back))?(?: (?:at|in|on|to))? )?(?:a )?(?P<r>three quarters?|a quarter|one and (?:a|one) quarter|one and three quarters|double|twice|two times|two|2|triple|half|normal|regular|one and a half|one point (?:two five|five|seven five|two|seven)|zero point five|point five|\d?\.\d+|1)(?: ?x| times)?(?: the)?(?: (?:the )?(?:playback )?speed| the normal speed)", text) or full(
         r"(?:play (?:it|this|the video) (?:at|on) )(?P<r>\d(?:\.\d+)?) ?x", text)
     if rate:
         said = rate["r"].lower()
-        speed = {"double": 2, "twice": 2, "two times": 2, "triple": 2, "half": 0.5, "normal": 1, "regular": 1, "point five": 0.5, "one point two five": 1.25, "one point seven five": 1.75}.get(said) or number(said) or 1
+        speed = {"three quarter": 0.75, "three quarters": 0.75, "a quarter": 0.25, "one and a quarter": 1.25, "one and one quarter": 1.25, "one and three quarters": 1.75, "double": 2, "twice": 2, "two times": 2, "triple": 2, "half": 0.5, "normal": 1, "regular": 1, "point five": 0.5, "one point two five": 1.25, "one point seven five": 1.75}.get(said) or number(said) or 1
         return "video", ("rate", max(0.25, min(2, round(speed * 4) / 4)))
     return None
 
@@ -334,6 +334,9 @@ def browser(text):
     if match:
         inward = (match["z"] or "").lower() == "in" or (match["b"] or "").lower() in ("bigger", "larger")
         return "browser", ("zoom in" if inward else "zoom out") + (" a lot" if size_of(text) == "lot" else "")
+    match = full(rf"(?:(?P<up>bump|crank|blow|turn|size|scale|jack|bring|kick|boost)(?: up)? (?:the |this )?(?:text|words|font|print|letters|writing)(?: size)?(?: up)?|(?P<down>shrink|(?:bump|turn|bring|take|knock|scale|size)(?: down)?) (?:the |this )?(?:text|words|font|print|letters|writing)(?: size)?(?: down)?)(?: (?:{LITTLE}|{LOTS}))*", text)
+    if match and re.search(r"\b(?:up|down)\b|^shrink", text, re.I):
+        return "browser", ("zoom out" if re.search(r"\bdown\b|^shrink", text, re.I) else "zoom in") + (" a lot" if size_of(text) == "lot" else "")
     match = full(rf"make (?:it|this|that|everything)(?: (?:{LITTLE}|{LOTS}))? (?P<b>bigger|larger|smaller)", text)
     if match and re.search(r"safari|chrome|firefox|edge|arc", FRONT["app"], re.I) and not re.search(r"youtube\.com/watch", FRONT["page"]):
         return "browser", ("zoom out" if match["b"].lower() == "smaller" else "zoom in") + (" a lot" if size_of(text) == "lot" else "")
@@ -807,7 +810,7 @@ def timers(text):
         rf"(?:the |my )?(?:(?P<w>[\w' ]+?) )?{TIMER} (?:status|update|left|check)(?P<n>)", text)
     if match and not re.search(r"\b(?:best|good|app|kitchen|difference|work|set|make|build)\b", text, re.I):
         return one_of(match, "left")
-    if full(r"(?:how (?:much time|long)(?: is| do i have)? (?:left|is left|remaining)(?: left)?|time left)", text):
+    if full(r"(?:how (?:much time|long)(?: is| do i have)? (?:left|is left|remaining)(?: left)?(?: (?:on|for) (?:that|it|this|that one))?|time left)", text):
         return "timers", "left"
     several = re.fullmatch(rf"(?:please |can you |could you )*(?:set|start|give me|make|run|i need)(?: me)?(?: up)? (?:(?:two|three|four|2|3|4|some) )?(?:(?:a |one )?timers?,? (?:(?:one )?(?:for|of) )?(?P<a>(?:{LENGTH}|{NUMBER})(?:(?:,| and|, and) (?:(?:another|also|one|a timer)(?: (?:one|timer))? )?(?:(?:for|of) )?(?:{LENGTH}|{NUMBER}))+)|(?P<b>(?:an? )?{LENGTH}(?:(?:,| and|, and) (?:(?:an?|another) )?{LENGTH})+) timers?)", text.strip(" ,.?!"), re.I)
     said = several and (several["a"] or several["b"])
@@ -844,7 +847,7 @@ def timers(text):
     label = r"(?: (?:for|called|named|labeled|to|so i can) (?P<l>.+?))?"
     match = full(rf"(?:(?:set(?: up)?|start(?: up)?|give me|put on|make|create|run|do)(?: me)?(?: a| an| another)? )?(?:(?:timer|alarm|countdown|clock) (?:for|to go off in|of|to) (?P<a>{LENGTH})|(?P<b>{LENGTH}) (?:timer|countdown|alarm)){label}", text) or full(rf"remind me in (?P<a>{LENGTH})(?: (?:to|about|that) (?P<l>.+))?", text) or full(
         rf"(?:wake me up|let me know|tell me|alert me|ping me|beep(?: me)?) (?:in|after) (?P<a>{LENGTH})(?P<l>)", text) or full(
-        rf"(?:set(?: up)?|start(?: up)?|give me|make|create|run|do)(?: me)?(?: a| an| another)?(?: new)? (?:(?:timer|countdown) (?:named|called|labeled|for) (?P<l>[\w' ]+?)|(?P<l2>[\w']+(?: [\w']+)?) (?:timer|countdown)) for (?P<a>{LENGTH})", text)
+        rf"(?:set(?: up)?|start(?: up)?|give me|make|create|run|do)(?: me)?(?: a| an| another)?(?: new)? (?:(?:timer|countdown) (?:named|called|labeled|for) (?P<l>[\w' ]+?)|(?P<l2>[\w']+(?: [\w']+)?) (?:timer|countdown))(?:,? for|,(?: (?:say|like|about))?| (?:at|to)) (?P<a>{LENGTH})", text)
     if match:
         said = match.groupdict()
         length = seconds(match["a"] or said.get("b") or "")
@@ -1464,6 +1467,10 @@ def days(text, now=None):
         if (match["n"] or match["n2"] or "").lower() == "next" and (when - today).days < 7 - today.weekday():  # still this week, and "next" is the one after
             when += timedelta(days=7)
         return f"{when:%A}, {when:%B} {when.day}"
+    match = full(r"(?:what|which) day(?: of the week)? (?:is|does|will) (?:the )?(?P<d>\d{1,2})(?:st|nd|rd|th)(?: (?:be|on|fall(?: on)?|land(?: on)?|this month|of this month))*", text)
+    if match and 1 <= int(match["d"]) <= 31:  # "what day is the 20th?": the next one
+        day = next((day for day in (today + timedelta(days=ahead) for ahead in range(62)) if day.day == int(match["d"])), None)
+        return f"{day:%A, %B} {day.day}, {day.year}" if day else None
     match = full(r"what day(?: of the week)? was (?P<w>.+?) (?:last year|in (?P<y>(?:19|20)\d\d))", text)
     if match:
         for names, when in HOLIDAYS.items():
@@ -1564,6 +1571,9 @@ def while_talking(text):
 
 
 def aloud(text):
+    if (CLAUDE_APP.search(FRONT["app"]) or re.search(r"\b(?:claude|your)\b", text, re.I)) and full(
+            rf"(?:copy|grab)(?: me)?(?: (?:all|the whole thing|everything)(?: of)?)? (?:{CLAUDES} {ANSWER}|what(?:ever)? (?:you|claude)(?:'ve| have)? (?:just )?(?:said|wrote|written|answered|gave me|came up with))(?: (?:to (?:the|my) clipboard|for me|again|real quick))*", text):
+        return "copy answer", None
     if full(rf"(?:(?:always|start|keep|please) )*(?:read(?:ing)?|speak(?:ing)?|say(?:ing)?)(?: me| out)? (?:me )?(?:all (?:of )?)?(?:claude's|your|the) (?:answers|responses|replies|messages)(?: (?:to me|out loud|aloud|out|from now on|automatically|every time))*|(?:talk|speak|answer) (?:back )?(?:to me )?out loud|talk back(?: to me)?|(?:turn|switch) on (?:the )?(?:read(?:ing)?|speak(?:ing)?|talk(?:ing)?) (?:answers )?(?:out loud|aloud|back)|(?:start )?reading (?:answers|replies) (?:out loud|aloud|to me)|read everything (?:claude|you) says?(?: out loud| to me)*", text) and not full(r"read (?:me )?the (?:messages|replies|answers|responses)", text):
         return "read answers", True
     if full(r"(?:stop|quit|don't|do not|no more) (?:reading|read|speaking|speak|saying) (?:me )?(?:claude's |your |the |any |all (?:of )?(?:the |your )?)?(?:answers|responses|replies|messages)(?: .{0,20})?|(?:stop talking|don't talk|quit talking) back(?: to me)?|(?:turn|switch) off (?:the )?(?:read(?:ing)?|speak(?:ing)?|talk(?:ing)?) (?:answers )?(?:out loud|aloud|back)", text):
@@ -1667,7 +1677,7 @@ def more_of_your_mac(text):
     if full(rf"(?:stop|quit|end|pause) (?:the )?(?:auto[\s\-]?)?{SCROLL_WORD}(?:ing)?", text):
         return "scroll", ("down", "stop")
     # tabs
-    if full(r"(?:close|shut|get rid of|kill|lose|clear)(?: out)? (?:(?:all|every one)(?: of)? )?(?:the |my |these |those )?other tabs?(?: (?:but|except|besides|other than)(?: for)? (?:this|the one i'm on|the current)(?: (?:one|tab|page))?)?|(?:close|shut|kill|get rid of)(?: out)? every other tab|close (?:every(?:thing| ?(?:one|tab|other tab))?|all(?: (?:of )?(?:the |my )?(?:other )?tabs)?)(?: else)?(?: (?:but|except|besides|other than)(?: for)? (?:this|the one i'm on|the current)(?: (?:one|tab|page))?)", text):
+    if full(r"(?:close|shut|get rid of|kill|lose|clear)(?: out)? (?:(?:all|every one)(?: of)? )?(?:the |my |these |those )?other tabs?(?: (?:but|except|besides|other than)(?: for)? (?:this|the one i'm on|the current)(?: (?:one|tab|page))?)?|(?:close|shut|kill|get rid of)(?: out)? every other tab|close(?: out)?(?: of)? everything else|close(?: out)?(?: of)? (?:every(?:thing| ?(?:one|tab|other tab))?|all(?: (?:of )?(?:the |my )?(?:other )?tabs)?)(?: else)?(?: (?:but|except|besides|other than)(?: for)? (?:this|the one i'm on|the current)(?: (?:one|tab|page))?)", text):
         return "browser", "close others"
     if full(rf"(?:duplicate|clone) (?:{IT}|{THE}(?:tab|page))(?: in (?:a|another) (?:new )?tab)?|copy (?:this|the) tab|open (?:{IT}|{THE}(?:page|site|same (?:page|tab)))(?: again)? in (?:a|another) (?:new |separate |different )?tab|another tab (?:of|with|for) (?:this|the same (?:page|thing))", text):
         return "browser", "duplicate"

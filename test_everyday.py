@@ -358,7 +358,7 @@ for text, wanted in {  # which names in a list are charts, and which are pages
     "Open TradingView and go to Tesla": CHARTS + "TSLA", "Open TradingView, Nvidia and Tesla": [CHARTS + "NVDA", CHARTS + "TSLA"], "Open TradingView and Gmail": ["https://www.tradingview.com/chart/", STORES["Gmail"]], "Open TradingView, Target and Gmail": ["https://www.tradingview.com/chart/", STORES["Target"], STORES["Gmail"]],
     "Pull up a chart of Costco and BJ's": [CHARTS + "COST", CHARTS + "BJ"], "Pull up a daily chart of Nvidia and a five minute chart of Tesla": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=5"], "Pull up a five minute of Nvidia and a daily of Tesla": [CHARTS + "NVDA&interval=5", CHARTS + "TSLA&interval=D"],
     "Pull up Nvidia on the daily and Tesla on the five minute": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=5"], "Show me an hourly chart of Apple, a daily chart of Nvidia, and a five minute of SPY": [CHARTS + "AAPL&interval=60", CHARTS + "NVDA&interval=D", CHARTS + "SPY&interval=5"],
-    "Pull up a daily chart of Nvidia and Tesla": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=D"], "Pull up a chart of Tesla and play some jazz": [CHARTS + "TSLA", "https://www.youtube.com/results?search_query=jazz"],
+    "Pull up a daily chart of Nvidia and Tesla": [CHARTS + "NVDA&interval=D", CHARTS + "TSLA&interval=D"], "Pull up a chart of Tesla and play some jazz": [CHARTS + "TSLA", ("play", "jazz", False)],
     **{f"Pull up a chart of Tesla{more}": [CHARTS + "TSLA", f"https://finance.yahoo.com/quote/TSLA/{page}/"] for more, page in {" and the news on it": "news", " and its news": "news", " and the news": "news", " and show me the news on it": "news", " and look up the latest news on it": "news", ", and the option chain": "options", " and pull up its options": "options"}.items()},
     "Pull up Nvidia and the news on it": [CHARTS + "NVDA", "https://finance.yahoo.com/quote/NVDA/news/"], "Pull up a daily and a five minute chart of MNQ": [CHARTS + "CME_MINI%3AMNQ1%21&interval=D", CHARTS + "CME_MINI%3AMNQ1%21&interval=5"],
     "Pull up the daily and the hourly on Tesla": [CHARTS + "TSLA&interval=D", CHARTS + "TSLA&interval=60"], "Show me MNQ on the one minute and the five minute": [CHARTS + "CME_MINI%3AMNQ1%21&interval=1", CHARTS + "CME_MINI%3AMNQ1%21&interval=5"], "Pull up the one and five minute on Nvidia": [CHARTS + "NVDA&interval=1", CHARTS + "NVDA&interval=5"],
@@ -593,17 +593,17 @@ for text, wanted in {
     "Pull up ESPN for the Clemson score": ("url", GOOGLE + "Clemson+score+ESPN"), "Go to YouTube for a second": ("url", SITE["yt"]), "Look up the Series 65 pass rate": ("url", GOOGLE + "the+Series+65+pass+rate"), "Look up game 7": ("url", GOOGLE + "game+7"),
     "Look up the movie 300": ("url", GOOGLE + "300+movie"), "Pull up my LinkedIn post": ("url", "https://www.linkedin.com/in/me/"), "Open TradingView, Volland": ("steps", [("url", SITE["tv"]), ("url", SITE["volland"])]),
     # music by who it's by, and tee times by where
-    "Put on some Morgan Wallen": ("url", "https://www.youtube.com/results?search_query=Morgan+Wallen"), "Put on Morgan Wallen": ("url", "https://www.youtube.com/results?search_query=Morgan+Wallen"), "Bump some Drake": ("url", "https://www.youtube.com/results?search_query=Drake"),
-    "Put on some AC/DC": ("url", "https://www.youtube.com/results?search_query=AC%2FDC"), "Put on some makeup": None, "Turn on some lights": None, "Run some Python": None, "Put on Spotify": ("app", "Spotify"),
+    "Put on some Morgan Wallen": ("spotify", ("play", "Morgan Wallen", False)), "Put on Morgan Wallen": ("spotify", ("play", "Morgan Wallen", False)), "Bump some Drake": ("spotify", ("play", "Drake", False)),
+    "Put on some AC/DC": ("spotify", ("play", "AC/DC", False)), "Put on some makeup": None, "Turn on some lights": None, "Run some Python": None, "Put on Spotify": ("app", "Spotify"),
     "Find me a tee time at Bethpage": ("url", GOOGLE + "Bethpage+tee+times"), "Tee times near me": ("url", GOOGLE + "tee+times+near+me"), "Tee times Sunday": ("url", GOOGLE + "tee+times+Sunday+near+me"),
-    "Play Hotel California": ("url", "https://www.youtube.com/results?search_query=Hotel+California"), "Play Carry You Home by Alex Warren": ("url", "https://www.youtube.com/results?search_query=Carry+You+Home+by+Alex+Warren"), "Play some live music near me": ("url", GOOGLE + "live+music+near+me"), "Pull up US Open tee times": ("url", GOOGLE + "US+Open+tee+times"),
+    "Play Hotel California": ("spotify", ("play", "Hotel California", False)), "Play Carry You Home by Alex Warren": ("spotify", ("play", "Carry You Home by Alex Warren", False)), "Play some live music near me": ("url", GOOGLE + "live+music+near+me"), "Pull up US Open tee times": ("url", GOOGLE + "US+Open+tee+times"),
 }.items():
     does(text, wanted, "notes")
 for text in ("Pull up my sales dashboard and fix the header", "Open my essay and make it shorter", "Pull up my notes and tell me what's missing", "Mute it and fix the bug"):
     does(text, None, "claude")
 for text, wanted in {"Pull that up on the weekly": "NVDA&interval=W", "Pull it up on the 15 minute": "NVDA&interval=15"}.items():
     on_a_chart(text, ("url", wanted))
-on_a_chart("Put on some AC/DC", ("url", "https://www.youtube.com/results?search_query=AC%2FDC")), on_a_chart("Put on Spotify", ("app", "Spotify")), on_a_chart("Switch to Spotify", ("app", "Spotify"))
+on_a_chart("Put on some AC/DC", ("spotify", ("play", "AC/DC", False))), on_a_chart("Put on Spotify", ("app", "Spotify")), on_a_chart("Switch to Spotify", ("app", "Spotify"))
 fresh("notes")
 got = commands.parse("Remind me tomorrow at 9 to email Kyle and at noon to grab lunch")
 check("two reminders for tomorrow", got and got[0] == "steps" and [(what, f"{when:%H:%M}", (when.date() - datetime.now().date()).days) for _, (what, when) in got[1]], [("Email Kyle", "09:00", 1), ("Grab lunch", "12:00", 1)])

@@ -20,7 +20,7 @@ POSTS = r"(?:(?:last|latest|recent|newest|new|most recent) )?posts?"
 
 SITES = {  # {its address: (what you'd call it, ((what you'd call one of its pages, or the whole question, where that is), ...))}
     "linkedin.com": (r"linked ?in", (
-        (r"profile", "/in/me/"),
+        (r"profile|>page", "/in/me/"),
         (r"(?:(?:past|old|recent|previous|earlier) )?posts|(?:recent )?activity|posts i(?:'ve| have)? (?:made|posted|written)", "/in/me/recent-activity/all/"),
         (rf"(?:(?:post|content|creator) )?(?:analytics|stats|statistics|impressions|insights|metrics|numbers)(?: (?:on|for|of) {MINE}{POSTS})?|(?:views|likes) (?:on|for) {MINE}{POSTS}", "/analytics/creator/content/"),
         (rf"?how (?:is|are|did) {MINE}{POSTS} (?:doing|performing|going|do|looking)|?how is my (?:(?:last|latest|new) )?post|?what is my (?:(?:last|latest|new) )?post (?:at|up to)|?how many (?:people )?(?:views?|impressions|likes|reactions|people|comments)(?: (?:does|did|do|has|have|saw|seen|looked at|liked))* {MINE}{POSTS}(?: (?:have|get|got|gotten|at|received))?", "/analytics/creator/content/"),

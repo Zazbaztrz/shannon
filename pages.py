@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 import controls
 import links
 import tabs
+import wording
 
 GO = r"(?:(?:go|take me|get me|head|jump|switch|bring me|hop)(?: back| over)*(?: (?:to|on|in|into|onto))?|open(?: up)?|show me|pull up|bring up|check(?: out)?|let me see|see|visit|view|click(?: on)?|look at|give me)"
 MY = r"(?:the |my |your |our )?"
@@ -133,6 +134,9 @@ def in_gmail(text, page):
         return None
     if full(r"(?:go |get |take me )?back(?: to)?(?: (?:the|my))? (?:inbox|list|e-?mails)|(?:close|exit|leave|get out of) (?:this|the) (?:e-?mail|message)", text):
         return "url", MAIL + "#inbox"
+    says = full(r"(?:reply|respond|write back|email back|answer)(?: (?:back|to (?:this|that|it|him|her|them|(?:this|the|that) (?:e-?mail|message|one))))*[\s,:]+(?:(?:and|with|by)[\s,]+)*(?:(?:saying|say|that says|tell (?:him|her|them)|telling (?:him|her|them)|write|type)[\s,:]+)*(?:that (?=(?:i|we|it|he|she|they|the|my)\b))?(?P<q>(?!(?:all|to|everyone|everybody|button|please|now)\b)\S.*)", text)
+    if says:  # opens the reply and writes it. Sending is yours
+        return "steps", [("press", ("reply", "button")), ("type", says["q"][:1].upper() + says["q"][1:])]
     if full(r"(?:reply|respond|write back)(?: (?:back|to (?:this|that|it|him|her|them|(?:this|the|that) (?:e-?mail|message|one))))*|(?:hit|click|press)(?: on)? reply", text):
         return "press", ("reply", "button")
     if full(r"(?:reply|respond)(?: to)? (?:all|everyone|everybody)(?: (?:on|to) (?:this|it|that))?|(?:hit|click|press)(?: on)? reply all", text):
@@ -192,8 +196,12 @@ def on_google(text, page):
         match = full(rf"(?P<o>{ONLY})(?:the |some |its |their )?{words}(?P<k>(?: (?:results?|tab|section|search|only|instead|of (?:it|that|this|them)))*)", text)
         if match and not (words == "news" and re.search(r"\b(?:show|see|give|check|pull|open|bring)\b", match["o"], re.I) and not re.search(r"\b(?:just|only)\b", match["o"], re.I) and not match["k"]) and (kind or match["k"]):  # "show me the news" is the news
             return search(kind)
-    if full(r"(?:(?:show|see|put|find|open|view|pull)(?: me)?(?: up)? )?(?:(?:it|this|that|them|these|those) )?(?:on|in) (?:the |a |google )?maps?|(?:go to |open |the )?maps?(?: results)?", text):
+    if full(r"(?:(?:show|see|put|find|open|view|pull)(?: me)?(?: up)? )?(?:(?:it|this|that|them|these|those) )?(?:on|in) (?:the |a |google )?maps?|(?:(?:go to|open|show me|let me see|see|view|pull up|bring up) )?(?:the )?maps?(?: results| view)?", text):
         return "url", "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": query})
+    still_open = full(rf"(?:(?:{ONLY}|(?:show|give|find)(?: me)? |(?:which|what)(?: (?:ones?|places|of (?:these|them|those)))?(?:'s| is| are|'re) |(?:are |is )?any(?: of (?:these|them|those))? )(?:the |any )?)?(?:(?:ones?|places|those|spots)(?: (?:that|which))?(?: is| are|'s|'re)? )?(?:still )?open(?P<w>(?: (?:right now|now|today|tonight|late|24 hours|at the moment|currently))+)", text)
+    still_open = still_open or full(rf"(?:(?:which|what)(?: (?:ones?|places|of (?:these|them|those)))(?:'s| is| are|'re)|(?:are |is )?any(?: of (?:these|them|those)| ones?| places)?|{ONLY}(?:the )?(?:ones?|places)(?: that are| that's)?) (?:still )?open(?P<w>)", text)
+    if still_open and not re.search(r"\bopen\b", query, re.I) and re.search(rf"\bnear\b|\bnearby\b|\baround here\b|\b{wording.SPOTS}\b|\b(?:food|pizza|stores?|shops?|lunch|dinner|breakfast|brunch|coffee)\b", query, re.I):
+        return "url", "https://www.google.com/search?" + urlencode({"q": f"{query} open{re.sub(' (?:right now|at the moment|currently)', ' now', still_open['w'] or ' now', flags=re.I)}"})
     recent = full(rf"{ONLY}(?:(?:the |some )?(?:results?|things|stuff|ones|articles|stories|anything) )?(?:from |in |within |for )?(?:(?:the |this )?(?:last |past )?(?P<t>{'|'.join(SINCE)}))(?: only)?", text)
     if recent and re.search(r"\b(?:last|past|this|today|only|just|from)\b", text, re.I):
         return search({**{key: now[key][0] for key in ("udm", "tbm") if key in now}, "tbs": f"qdr:{SINCE[recent['t'].lower()]}"})

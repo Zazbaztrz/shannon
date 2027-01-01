@@ -72,7 +72,7 @@ for text, wanted in {
     "Play some Morgan Wallen songs on Spotify": play("Morgan Wallen songs"), "Play Stand by Me on Spotify": play("Stand by Me"), "Play the podcast Huberman Lab on Spotify": play("the podcast Huberman Lab"),
     "Search Spotify for jazz and play the second one": ("steps", [("url", SEARCH + "jazz"), does("nth", "2")]),
     "Play it on Spotify": ("this one", ("search", "spotify", "Play it on Spotify")), "What's playing on Spotify?": ("playing", None), "Don't play my liked songs": ("leave it", None),
-    "Play Drake": ("url", "https://www.youtube.com/results?search_query=Drake"), "Play Drake on YouTube": ("url", "https://www.youtube.com/results?search_query=Drake"), "Next song": ("media", "next"), "Pause": ("media", "pause"),
+    "Play Drake": play("Drake"), "Play some Looney Tunes": ("url", "https://www.youtube.com/results?search_query=Looney+Tunes"), "Play Drake on YouTube": ("url", "https://www.youtube.com/results?search_query=Drake"), "Next song": ("media", "next"), "Pause": ("media", "pause"),
 }.items():
     check(text, say(text), wanted)
 for text in ("Show me the news on Spotify", "Pull up a chart of Spotify", "Show me the earnings on Spotify", "What's the stock price of Spotify", "Find me jobs at Spotify", "Music", "The music is too loud", "Is Spotify down", "Can you explain how Spotify makes money"):

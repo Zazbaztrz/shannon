@@ -134,6 +134,39 @@ def without_filler(text):
     return re.sub(r"\s+", " ", FILLER.sub(" ", text)).strip(" ,")
 
 
+LEAD_IN = r"^(?:(?:and|so|ok|okay|hey|now|then|well|alright)[\s,]+)*"
+ASKS = r"(?:who|what|when|where|which|how (?:much|many|long|far|old|tall|big|hot|cold|late|close|is|are|do|does|did))\b"
+OTHER_WORDS = [(re.compile(said, re.I), plain) for said, plain in (  # the same thing in the words the rules know. Each one keeps the meaning, so they can pile up
+    (r"\b(go|try|get|use|have|suppose|need|like|love|hate|start|try)?\s?gonna\b", r"\1 going to"), (r"\bwanna\b", "want to"), (r"\b(?:gotta|got to)\b", "have to"), (r"\blemme\b", "let me"), (r"\bgimme\b", "give me"), (r"\boutta\b", "out of"), (r"\b(?:kinda|sorta) ", ""),
+    (rf"{LEAD_IN}(?:do you (?:happen to )?know|(?:do you have |got )?any (?:idea|clue)|you know|i(?:'m| was|'m just)? (?:just )?wonder(?:ing)?|(?:can|could|will|would) you (?:please )?(?:find out|figure out|check|see|look up|tell me|tell)|(?:go )?(?:find out|figure out)|(?:tell me|let me know)(?! when\b)) (?={ASKS})", ""),  # "let me know when it hits 200" is an alert
+    (rf"{LEAD_IN}(?:(?:do you (?:happen to )?know|i wonder|i'm wondering|(?:can|could) you (?:check|see|tell me|find out)|(?:go )?(?:check|see|find out|look)|tell me|let me know) )(?:if|whether) (?P<s>it|this|that|he|she|they|we|(?:the|my) \w+(?: \w+)?|(?-i:[A-Z])[\w']+(?: (?-i:[A-Z])[\w']+)?)(?:'s| (?P<v>is|was|are|were|has|will|can|does|did|should|have))\b", lambda match: f"{match['v'] or 'is'} {match['s']}"),
+    (r"\b(this|that) (?:thing|bad boy|sucker|puppy|guy here|one right here|one here|one)\b(?! (?:with|about|from|on|in|by|at|that|who|where)\b)", r"\1"), (r"\b(?:these|those) (?:things|guys|bad boys|suckers)\b", "these"),
+    (r"\bgive (?:me|us) a (?:heads[ -]?up|shout|holler|buzz|nudge)\b", "let me know"), (r"\b(?:shoot|drop|send|give) me a (?:text|message|ping|note|alert|notification|heads[ -]?up) (?=(?:when|if|at|once|as soon as|before)\b)", "let me know "),
+    (rf"{LEAD_IN}(?:lose|ditch|axe|nuke|scrap|trash|toss|yank|strip(?: off)?|wipe(?: out)?|knock off|clear off|do away with) (?=(?:the|that|this|those|these|my)\b)", "remove "),
+    (rf"{LEAD_IN}(?:flip|hop|jump|slide|swing|bounce|head|scoot|roll|cruise|pop|run|shoot|zip|skip|move)(?: (?:me|us|it|this))?(?: back)?(?: on)? over (?=to\b)", "go "), (rf"{LEAD_IN}(?:flip|hop|jump|swing|bounce|head|scoot|cruise|pop|run|shoot|zip|bring|get) (?:me|us|it) (?:back )?(?=to\b)", "go "),
+    (rf"{LEAD_IN}(?:crank|jack|bump|boost|pump|kick|juice|ramp|nudge|push|bring|notch|jolt) (?P<n>it|this|that|the [\w ]+?|my [\w ]+?) up\b", r"turn \g<n> up"), (rf"{LEAD_IN}(?:crank|jack|bump|boost|pump|kick|juice|ramp|nudge|notch) up\b", "turn up"),
+    (rf"{LEAD_IN}(?:knock|dial|drop|take|bring|ease|tone|nudge|bump|notch|crank|pull) (?P<n>it|this|that|the [\w ]+?|my [\w ]+?) (?:back )?down\b", r"turn \g<n> down"), (rf"{LEAD_IN}(?:knock|dial|drop|ease|tone|nudge|notch) down\b", "turn down"),
+    (rf"{LEAD_IN}(?P<v>pull|bring|put|throw|open|look|turn|switch|pop|call|yank|slap|stick) (?!(?:up|on|off|down|me|it|this|that|us|in|out|over|back|together|away)\b)(?P<n>\S(?:.{{0,38}}?\S)?) (?P<p>up|on|off|down)(?=$| (?:on|for|about|in|from|of|with|please|now|again|today)\b)", r"\g<v> \g<p> \g<n>"),
+    (rf"{LEAD_IN}(?:yank|pop|drag|whip|fish|dig|slap|throw|haul|conjure|summon|load|boot|fire|spin|bust|break|crack) (?:me )?(?:up|out|open)\b", "pull up"), (rf"{LEAD_IN}(?:yank|grab|fetch|hand|toss|throw|shoot|score|snag|hook me up with|hit me with|hit me up with|treat me to) me\b", "show me"), (rf"{LEAD_IN}(?:hook me up with|hit me (?:up )?with)\b", "show me"),
+    (rf"{LEAD_IN}(?:i(?:'d| would)? (?:want|need|like|love)(?: you)? to (?:see|look at|check out|check|go over|have a look at)|i(?:'m| am) (?:trying|looking|hoping) to (?:see|find|look at|get to|pull up)|let(?:'s| us| me) (?:see|look at|check out|have a look at|take a look at|peek at))\b", "show me"),
+    (rf"{LEAD_IN}(?:take|have|get|grab) (?:me )?a (?:quick |good |closer )?(?:look|peek|gander|glance) at\b", "show me"), (rf"{LEAD_IN}(?:peep|eyeball|scope out|peek at|glance at)\b", "show me"),
+    (r"\b(?:a (?:wee|tiny|tad|smidge|hair|touch|notch|skosh|smidgen|tick|teeny)(?: bit)?|slightly|a couple notches)$", "a little"), (r"\bway (up|down)\b", r"\1 a lot"),
+)]
+
+
+def other_ways(text):
+    """The sentence in the words the rules know: "pull the news up on this one" -> "pull up the news on this". Closest first."""
+    found, now = [], re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!")
+    first = now.lower()
+    for said, plain in OTHER_WORDS:
+        better = re.sub(r"\s+", " ", said.sub(plain, now, count=1)).strip(" ,.?!")
+        if better != now and better:
+            now = better
+            if now.lower() not in (first, *(words.lower() for words in found)):
+                found.append(now)
+    return found[::-1]  # with everything changed, before with only some of it
+
+
 def ways(text, in_claude=False):
     """Plainer versions of what you said, the closest first: (words, how), where how says what has to come out of it.
 

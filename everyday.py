@@ -577,6 +577,13 @@ def in_your_mail(text):
     if one:  # "find the one from Fidelity", with your mail in front of you
         who = re.sub(r"^from (?:the |my )?(?=\S+ \S)", "from ", one["q"], flags=re.I)
         text = f"find the email {who}" if not re.match(r"from [a-z][\w'-]* \w", who) else f"search my email for from:({who[5:]})"
+    there = "mail.google.com" in controls.FRONT["page"]
+    heard_back = full(r"(?:(?:can you |could you |please |go |just )*(?:check|see|look|find out|tell me|let me know)(?: and see| to see)? (?:if|whether) |did |has |have )(?P<w>[\w'.\-]+?(?: (?-i:[A-Z])[\w'\-]+)?)(?: has| have|'s)?(?: ever| already| even)? (?P<v>e-?mail(?:ed)?|wrote|write|written|repl(?:y|ied)|respond(?:ed)?|got(?:ten)? back|get back|sen[dt])(?: (?:me|us|back|to me|to us|an?|any|e-?mails?|message|reply|response|something|anything|yet|again|today|this (?:morning|afternoon|week)))*", text)
+    if heard_back and heard_back["w"].lower() not in ("i", "you", "we", "anyone", "anybody", "someone", "somebody", "he", "she", "they", "it", "this", "that") and (there or re.search(r"e-?mail", text, re.I)):
+        text = f"did {heard_back['w']} email me"
+    from_them = there and full(r"(?:(?:is there|do i have|did i get|have i got(?:ten)?|got) )?(?:anything|something|any word)(?: (?:new|else|recent))?(?: in (?:here|there))? from (?:the |my )?(?P<w>(?!(?:this|that|these|those|it|him|her|them|here|there|today|yesterday|last|earlier)\b)[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?)(?: (?:yet|today|lately|recently|this week))*", text)
+    if from_them:
+        text = f"did {from_them['w']} email me"
     looking = r"(?:(?:can you |could you |please )*(?:find|look for|search for|pull up|bring up|show me|open|get|where(?:'s| is)|look up)(?: me)?(?: up)?) "
     asked = full(rf"(?:do i have|have i got(?:ten)?|did i get|is there|are there|any)(?: any| an| a)?(?: new| recent)? ?e-?mails? (?:from|by) (?P<w>[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?)(?: (?:about|regarding|on) (?P<a>.+?))?(?: (?:today|yet|lately|recently|this week))*", text) or full(rf"(?:did|has) (?P<w>[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?) (?:e-?mail(?:ed)? me|send me an e-?mail|sent me an e-?mail)(?: (?:back|yet|today))*(?: (?:about|regarding) (?P<a>.+?))?", text) or full(
         rf"{looking}(?:the |that |an? )?e-?mail (?:that )?(?P<w>[\w'.\-]+(?: (?-i:[A-Z])[\w'\-]+)?) (?:sent|wrote)(?: me)?(?: (?:about|regarding|on|with) (?P<a>.+))?", text)
@@ -584,8 +591,10 @@ def in_your_mail(text):
         about = re.sub(r"^(?:the|his|her|their|my|our) ", "", asked["a"] or "", flags=re.I)
         return "url", "https://mail.google.com/mail/u/0/#search/" + quote_plus((f"from:({asked['w']})" if " " in asked["w"] else f"from:{asked['w']}") + (f" {about}" if about else ""))
     match = full(rf"(?:(?:can you |could you |please )*(?:search|look (?:in|through)|check|go through)) (?:my |the )?{MAIL} for (?:the |an? |any(?:thing)? )?(?P<q>.+)", text) or full(rf"{looking}(?P<q>.+?) in (?:my |the )?{MAIL}", text) or full(rf"{looking}(?:the |that )(?P<q>(?!last|latest|new|next|first|right|same)[\w&'\- ]{{2,40}}?) e-?mails?(?: thread)?", text)
+    if match and re.fullmatch(r"(?:any(?:thing)? |some(?:thing)? )?new(?: (?:e-?mails?|mail|messages?|ones?|stuff))?|(?:new )?updates", match["q"], re.I):
+        return "url", "https://mail.google.com/mail/u/0/#inbox"  # "check my mail for new email"
     if match:
-        words = re.sub(r"^(?:the |an? |any )?(?:(?:e-?mails?|messages?) (?=from|about))?", "", match["q"], flags=re.I)
+        words = re.sub(r"^(?:the |an? |any )?(?:(?:e-?mails?|mail|messages?|something|anything|stuff|one) (?=from|about))?", "", match["q"], flags=re.I)
     else:
         match = full(rf"{looking}(?:the |that |an? |any |all (?:the |my )?|my )?(?:last |latest |recent |new )?(?:e-?mails?|e-?mail thread) (?P<q>(?:from|about|regarding|with|that says|saying) .+)", text) or full(rf"{looking}(?:the |that )?(?P<q>(?-i:[A-Z])[\w'\-]+)'s (?:last |latest )?e-?mails?(?: about (?P<a>.+))?", text)
         if not match:

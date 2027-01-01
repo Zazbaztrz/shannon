@@ -247,7 +247,12 @@ def on(text, by_name=False):
     if re.match(r"https?://(?:www\.)?youtube\.com/", page) and not A_VIDEO.search(page) and OUT_OF_THE_CORNER.fullmatch(re.sub(rf"^{FIRST}|{LAST}$", "", plain(text), flags=re.I)):
         return "video", ("corner", False)
     said = plainly_said(text, by_name)
-    return understood(said) if said else None
+    found = understood(said) if said else None
+    if not found and re.search(r"\b(?:newest|latest|recent|last|new)\b", text, re.I):
+        import wording
+
+        found = wording.the_newest("Shannon, " + text if by_name else text)
+    return found
 
 
 def understood(said):
@@ -993,4 +998,33 @@ def do_transcript(_):
     return False
 
 
-DOES = {"loop": do_loop, "quality": do_quality, "later": do_later, "autoplay": do_autoplay, "tv": do_tv, "corner": do_corner, "end": do_end, "middle": do_middle, "chapters": do_chapters, "chapter": do_chapter, "part": do_part, "transcript": do_transcript}
+def do_newest(name):
+    """"Play the newest Rick Shiels video". Its search page says which one that is, or else it's the first on the channel's own page."""
+    import commands
+    import links
+    import mac
+    import safari
+    from hud import tell
+
+    def went_to(page, opened):
+        before = safari.looking_at()
+        if not opened(page):
+            return ""
+        safari.wait_for_page(page, before, 8, lambda: bool(mac.HOLDING))
+        tab = safari.front_tab()
+        return safari.page_source(tab) if tab and "youtube.com" in tab["address"] else ""
+
+    found = went_to(commands.search_site("youtube", name), safari.open_page)
+    newest = links.newest(found)
+    channel = None if newest else next((link for link in links.youtube(found) if link.kind == "channel"), None)
+    if channel:
+        found = went_to(channel.address.split("?")[0].rstrip("/") + "/videos", lambda page: safari.go_to(safari.front_tab(), page))
+        newest = next((link for link in links.youtube(found) if link.kind == "video"), None)
+    if not newest or not safari.go_to(safari.front_tab(), newest.address):
+        tell(f"I don't see a channel called {name}, so here's what YouTube found.")
+        return False
+    tell(f"Opening the newest one: {newest.title[:80]}")
+    return True
+
+
+DOES = {"newest": do_newest, "loop": do_loop, "quality": do_quality, "later": do_later, "autoplay": do_autoplay, "tv": do_tv, "corner": do_corner, "end": do_end, "middle": do_middle, "chapters": do_chapters, "chapter": do_chapter, "part": do_part, "transcript": do_transcript}

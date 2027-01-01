@@ -1125,7 +1125,7 @@ REFINE = set((
 PRICE = re.compile(r"\b(?:under|below|less than|over|above|around|between) \$?\d+(?: (?:and|to) \$?\d+)?\b", re.I)
 AGAIN = r"(?:(?:now|ok|okay|and|or|but|so|then|well|also|alright|hmm|actually|yeah|no|wait|what if|maybe|please|can you|could you|let's|lets|let me)[\s,]+)*"
 SAME_ELSEWHERE = re.compile(
-    rf"^{AGAIN}(?:(?:what|how) about|try|check|see|look|search|and|or|(?:the )?same (?:thing|one|search|item)?|compare(?: (?:it|that|them|those|this|the prices?|prices))?|show me|see if|find (?:it|them|that|those|one|some)|look (?:it|them|that) up|get (?:it|them)|is (?:it|that)|are (?:they|those)|does|do|if|will|would|has|(?:see |show me )?what (?:does|do|about)?|"
+    rf"^{AGAIN}(?:(?:what|how) about|try|check|see|look|search|and|or|(?:the )?same (?:thing|one|search|item)?|compare(?: (?:it|that|them|those|this|the prices?|prices))?|show me|see if|find (?:it|them|that|those|one|some)|look (?:it|them|that) up|get (?:it|them)|is (?:it|that|this)|are (?:they|those|these)|does|do|if|will|would|has|(?:see |show me )?what (?:does|do|about)?|"
     rf"how much (?:is it|are they|is that|are those|does it cost|do they cost)|what(?:'s| is) (?:it|the price)|cheaper|now|(?:is (?:it|that)|are they) cheaper)?(?: (?:it|them|that|those|the same thing|the same|same thing|one|some|any|that one|cheaper|the price|if))*(?:(?: |^)(?:at|on|in|from|to|with|for|against|versus|over at|available|in stock|cheaper))*(?: (?:if|does|do))? ?"
     rf"{STORE}(?: (?:have|has|sell|sells|carry|carries|got|charge)(?: (?:for )?(?:it|them|that|those|any|one|some|the same thing|that one))?)?(?: (?:for )?(?:cheaper|less|instead|too|as well|now|next|then|also|for (?:it|them|that|those)|have it|has it))*$", re.I)
 LEAD = re.compile(
@@ -1209,6 +1209,7 @@ def follow_up(text, page, age, opened_store=None):
         return search_again(store, query) + extra if extra else search_again(store, re.sub(rf"^(?:{'|'.join(SORT_WORDS.values())}) ", "", query) and f"{SORT_WORDS[how]} {re.sub('^(?:' + '|'.join(SORT_WORDS.values()) + ') ', '', query)}")
     lead = LEAD.match(text)
     change = item_change(text[lead.end():])
+    change = change[:1].lower() + change[1:] if plain(change).split()[:1] and plain(change).split()[0] in REFINE else change
     words = plain(change).replace("$", " ").split()
     if words and len(words) <= 8 and all(w in REFINE or re.fullmatch(r"\d+(?:\.\d+)?", w) for w in words) and any(w not in FILL for w in words):
         return search_again(store, merge(query, change))

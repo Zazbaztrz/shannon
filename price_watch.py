@@ -211,6 +211,14 @@ def several(text):
     return alerts
 
 
+def just_set():
+    """True when an alert is the last thing you asked for."""
+    import following
+
+    last = following.BEFORE.get("action")
+    return bool(last) and last[0] == "price watch" and last[1][0] in ("set", "change")
+
+
 def parse(text):
     text = heard_right(re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" ,.?!"))
     if len(text.split()) > 26:
@@ -232,8 +240,12 @@ def parse(text):
         name = ends["n"] or ends["n2"] or ends["n3"] or ""
         if re.fullmatch(r"(?:price|all|every|these|those|(?:my|the) (?:other|last))?", name, re.I):
             return "price watch", ("stop", "")
+        if ends["n3"] and re.fullmatch(r"(?:it|this|that|them|these|those|everything|(?:the|that|this|my) (?:price|chart|stocks?|market|one|alerts?))(?: now| for me)*", name, re.I):
+            return ("price watch", ("stop", "")) if WATCHING or just_set() else None  # "stop watching this" can be about a video
         symbol = ticker_of(name)[0]
         return ("price watch", ("stop", symbol)) if symbol and (WATCHING or ends["n3"] is None) else None
+    if re.fullmatch(rf"{FIRST}(?:stop|quit) watching{AFTER}", text, re.I) and (WATCHING or just_set()):
+        return "price watch", ("stop", "")
     one = single(text)
     if one is not None:
         return one or None
@@ -370,11 +382,30 @@ WHATS_THE_PRICE = re.compile(
     rf"|(?:is|are) (?:it|this|we) (?:(?:up|down|green|red)(?: or (?:up|down|green|red|not))?)|how (?:much|far) (?:is|are) (?:it|this|we) (?:up|down)|(?:what|how many) percent(?:age)? (?:is|are) (?:it|this|we) (?:up|down)|what(?:'s| is) (?:it|this) (?:up|down)(?: (?:on the day|by))?){HOW_NOW}[\s.?!]*$", re.I)
 
 
+HOW_FAR = re.compile(rf"^{FIRST}(?:shannon[\s,]+)?how (?:far|close|near|much|many)(?: (?:more|further|farther|higher|lower|away|off|points|dollars|bucks|percent))*(?: (?:is|are|am|does|'s) (?:we|it|this|that|i|the price|price))?(?: (?:away|off|have|has|need))?(?: (?:from|to|till|until|of|before))+ (?:(?:go|get|hit|reach|break|hitting|reaching|getting|breaking|we hit|it hits) (?:to |back to )?)?(?P<n>[$\w][\w$.,' -]*?)(?: (?:from here|now|right now|away|again))*[\s.?!]*$", re.I)
+
+
+def how_far(text):
+    """"How far are we from 28,000?", with its chart up: how many points or dollars, and the percent."""
+    chart, asked = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or ""), HOW_FAR.match(text.replace("\u2019", "'").strip())
+    if not chart or not asked:
+        return None
+    now = float(chart["p"].replace(",", "").replace("\u2212", "-"))
+    there = meant(asked["n"], now) if now > 0 and re.search(r"\d", asked["n"]) or now > 0 and controls.number(asked["n"]) is not None else None
+    if not there:
+        return None
+    away, name = abs(there - now), re.sub(r"(?<=[A-Z])[1-9]!$", "", chart["s"])
+    much = f"{shown(away)} point{'' if away == 1 else 's'}" if now >= 1000 or re.search(r"\d!$", chart["s"]) else f"${away:,.2f}".removesuffix(".00")
+    if not away:
+        return "answer", ("say", f"{name} is right there, at {chart['p']}.")
+    return "answer", ("say", f"{name} is at {chart['p']}, so {shown(there)} is {much} {'up' if there > now else 'down'} from here, {away / now * 100:.1f}%.")
+
+
 def price_here(text):
     """"What's the price?" with a chart in front of you: ("answer", ("say", ...)), read off the tab. None when that isn't what you asked, or there's no price there."""
     chart = "tradingview.com/chart" in controls.FRONT["page"] and IN_THE_NAME.match(controls.FRONT.get("title") or "")
     if not chart or not WHATS_THE_PRICE.match(text.replace("\u2019", "'").strip()):
-        return None
+        return how_far(text)
     return "answer", ("say", in_words(chart, controls.FRONT["title"]))
 
 

@@ -6,6 +6,7 @@ To teach her another way of saying something, add a line to FIRST or INSTEAD.
 """
 
 import re
+from urllib.parse import quote
 
 import controls
 
@@ -303,8 +304,102 @@ def maps(words):
     return outings.maps(words)
 
 
+# ---------------------------------------------------------------- what depends on the page you're on
+
+ON_A_CHART = "https://www.tradingview.com/chart"
+SHARE_ON = {"linkedin": "https://www.linkedin.com/sharing/share-offsite/?url=", "x": "https://twitter.com/intent/tweet?url=", "twitter": "https://twitter.com/intent/tweet?url=", "facebook": "https://www.facebook.com/sharer/sharer.php?u=", "reddit": "https://www.reddit.com/submit?url="}
+NOT_TO_SHARE = re.compile(r"//(?:[\w-]+\.)*(?:claude\.ai|(?:mail|docs|drive|calendar|accounts|photos)\.google\.com|outlook\.\w+|icloud\.com)|/(?:messages|messaging|inbox|account|settings)\b", re.I)
+
+
+def page_up():
+    return controls.FRONT.get("page") or ""
+
+
+def just_the_words(match):
+    """"Get rid of the clutter on this page": Safari's reader view. Not where there's no article, like YouTube or a chart."""
+    site = re.search(r"youtube|tradingview|google\.com|claude\.ai|netflix|spotify", page_up())
+    return ("do", ("browser", "reader")) if controls.FRONT.get("app") == "com.apple.Safari" and page_up().startswith("http") and not site else None
+
+
+def share_it(match):
+    """The site's own page for sharing this one. Posting it is yours."""
+    import commands
+    import links
+
+    page = page_up()
+    where = match["s"].lower().replace(" ", "")
+    if not page.startswith("http") or links.hands_off(page) or NOT_TO_SHARE.search(page) or re.search(rf"//(?:[\w-]+\.)*{where}\.com", page):
+        return None  # on LinkedIn, "share this on LinkedIn" is about the post there
+    there = SHARE_ON[where] + quote(page, safe="")
+    commands.NOTES[there] = "It's ready to share. Write what you like, and the Post button is yours."
+    return "do", ("url", there)
+
+
+NOT_A_CHANNEL = re.compile(rf"(?:{THIS}|my|his|her|their|your|our|music|news|live|new|first|second|third|next|one)\b", re.I)
+
+
+def newest_video(match):
+    """"Play the newest Rick Shiels video". It has to be a name, so "the latest stock market video" is still a search."""
+    import known_names
+
+    name = re.sub(r"^(?:the )?(?:youtube |yt )?", "", match["n"].strip(), flags=re.I)
+    a_name = re.match(r"(?-i:[A-Z])", name) or name.lower() in {known.lower() for known in known_names.WATCH.replace("\n", "|").split("|")}
+    return ("do", ("video", ("newest", name))) if a_name and len(name.split()) <= 5 and not NOT_A_CHANNEL.match(name) and not re.search(r"\b(?:game|movie|trailer|episode|highlights?|song|music|news|tutorial|lesson|review)\b", name, re.I) else None
+
+
+WHICH_ONE = {"first": 1, "1st": 1, "one": 1, "top": 1, "second": 2, "2nd": 2, "two": 2, "third": 3, "3rd": 3, "three": 3, "fourth": 4, "4th": 4, "four": 4, "fifth": 5, "5th": 5, "five": 5}
+
+
+def add_that_one(match):
+    """"Add the first one to my cart", on a store's results: its page, then its own button. Checking out is yours."""
+    import shopping
+
+    there = shopping.last_search(page_up())
+    return ("do", ("steps", [("click", ("", WHICH_ONE.get(match["n"].lower()) or int(match["n"]), "")), ("press", ("add to cart", "button"))])) if there and there[0] else None
+
+
+def four_stars(match):
+    """The filter down the side of Amazon's results."""
+    import shopping
+
+    there = shopping.last_search(page_up())
+    return ("do", ("click", ("4 Stars & Up", 0, ""))) if there and there[0] == "amazon" else None
+
+
+def newest_here(match):
+    """"Open the newest one", with a folder up."""
+    folder = (controls.FRONT.get("title") or "").lower()
+    kind = {"downloads": "download", "screenshots": "screenshot"}.get(folder)
+    return ("do", ("newest", kind)) if "finder" in controls.FRONT.get("app", "") and kind else None
+
+
+def open_ones(match):
+    """"Which ones are open right now?", over Google's results."""
+    import pages
+
+    there = pages.on_google(match[0].strip(" ,.?!"), page_up())
+    return there and ("do", there)
+
+
+def on_the_chart(plainer):
+    return lambda match: plainer(match) if page_up().startswith(ON_A_CHART) else None
+
+
+LOOK_AT = r"(?:play|watch|put on|show me|open(?: up)?|pull up|bring up|see|let me see|find(?: me)?|go to|start|throw on)(?: me)?"
+NEWEST = r"(?:newest|latest|most recent|last|new)"
 VERBS = r"(?:(?:show|give|get|find|tell|play)(?: me)?|let me see|see|i (?:want|need) to see|pull up|bring up|look up|check|google|search for|search)"
+THE_NEWEST = [(re.compile(said, re.I), newest_video) for said in (
+    rf"{LOOK_AT} (?:the )?{NEWEST} (?P<n>\S.*?)(?:'s?)? (?:(?:youtube|yt) )?(?:video|vid|upload)(?: (?:on|from) youtube)?",
+    rf"(?:{LOOK_AT} (?:the )?{NEWEST} (?:(?:youtube|yt) )?(?:video|vid|upload|one)|(?:the )?{NEWEST} (?:(?:youtube|yt) )?(?:video|vid|upload)) (?:from|by) (?P<n>\S.*?)(?:'s? channel| channel)?(?: (?:on|from) youtube)?",
+    rf"(?:{LOOK_AT} )?(?P<n>(?!{LOOK_AT} )(?-i:[A-Z])\S*(?: \S+){{0,3}}?)(?:'s?)? {NEWEST} (?:(?:youtube|yt) )?(?:video|vid|upload)(?: (?:on|from) youtube)?",
+)]
+BEST_ONLY = [(re.compile(said, re.I), four_stars) for said in (
+    r"(?:(?:show(?: me)?|give me|only|just|filter(?: it| them)?(?: by| to)?|i (?:only )?want) )*(?:the )?(?:ones? |things |stuff )?(?:with |rated |that (?:have|are|got) )?(?:at least |over )?(?:four|4) stars?(?: (?:and|&|or) (?:up|above|higher|more|better|over))?(?: only)?",
+)]
 FIRST = [(re.compile(said, re.I), means) for said, means in (
+    (r"(?:get rid of|clear(?: away| out| off)?|remove|hide|take (?:away|off|out)|lose|ditch|turn off|kill|block|strip)(?: out)? (?:all (?:of )?)?(?:the |these |those |that )?(?:clutter|ads|adverts|advertisements|junk|distractions|side ?bars?|noise)(?: (?:and|or) (?:the )?(?:ads|clutter|stuff|junk|pop-?ups))?(?: (?:on|from|off|in|around|of) (?:this|the|here)(?: (?:page|site|article|screen|thing|post|one|story))?)?", just_the_words),
+    (r"(?:share (?:this|that|it)(?: (?:page|article|link|story|video|post|site|website|one|chart|news))?|(?:post|put|send|throw|share) (?:this(?: (?:page|article|link|story|video|site|website|one|news))?|(?:that|the) (?:page|article|link|story|video|site|website)|(?:a |the )link(?: to (?:this|it))?)) (?:on|to|onto|up on|over to|out on) (?:my )?(?P<s>linked ?in|x|twitter|facebook|reddit)(?: (?:page|feed|profile|account|wall|timeline))?", share_it),
+    (r"(?:add|put|throw|toss|drop|stick) (?:the |number |that )?(?P<n>first|second|third|fourth|fifth|top|1st|2nd|3rd|[45]th|one|two|three|four|five|[1-9])(?: (?:one|item|product|result|option|thing))? (?:in|into|to) (?:my |the )?(?:cart|basket|bag)", add_that_one),
     (rf"{VERBS}(?: for)? (?:the |a )?(?:stock )?(?:ticker|symbol|stock symbol|ticker symbol)(?: symbol)? (?:for|of) (?P<n>.+)", its_ticker),
     (r"(?P<v>pull up|bring up|show me|find(?: me)?|get me|look up|search for|google) (?:something|some stuff|stuff|anything) (?:about|on|for) (?P<q>(?!(?:this|the|that|my) (?:page|site|screen|tab|article|list|desktop|computer|mac)\b|(?:it|this|that|me|us|him|her|them)$).+)", lambda match: f"search for {match['q']}"),
     (r"find out (?P<q>(?:who|what (?:time|day|year)|when|where|how (?:much|many|long|far|old|tall|big|late|early)) .+)", find_out),
@@ -339,6 +434,14 @@ FIRST = [(re.compile(said, re.I), means) for said, means in (
     (r"(?P<a>(?:go to|open(?: up)?|get on|pull up) \S.{1,20}?,? (?:and|then|and then) (?:find|look for|search for|get|watch)) (?:me )?(?:a|an|some) (?P<q>\w+)", lambda match: f"{match['a']} {match['q']}" if re.search("netflix|hulu|youtube|spotify|disney|max", match["a"], re.I) else None),
 )]
 INSTEAD = [(re.compile(said, re.I), means) for said, means in (
+    (r"(?:show me |pull up |see |tell me |let me see )?(?:what(?:'s| is| are)|the|what things are)(?: (?:everybody|everyone|people) (?:searching|googling|looking up))? ?(?:trending|trends|trending (?:topics|searches|stuff))(?: (?:right now|today|now|on google|in the (?:us|country|world|news)))*", lambda match: ("do", ("url", "https://trends.google.com/trending?geo=US"))),
+    (r"(?:run|take|bring|move|switch|flip|get|put|throw|kick|bump|slide)(?: me| it| this| us| that)? (?:over |up |down |out |back )*(?:to|on|onto) (?:the )?(?P<t>daily|weekly|monthly|hourly)(?: (?:chart|timeframe|time frame|view))?", on_the_chart(lambda match: f"go to the {match['t']}")),
+    (r"(?:pull|put|throw|bring|stick|open|get|show|drop|slap)(?: me)? (?:up )?(?P<n>\S.{1,30}?)(?: up| in| over| right)* (?:next to|beside|alongside|side by side with) (?:it|this|that|this one|that one|this chart|that chart|mine)", on_the_chart(lambda match: f"put {match['n']} next to this")),
+    (r"(?:(?:what(?:'s| is| does)|how(?:'s| is)|where(?:'s| is)|check|show me|pull up|see|look at|tell me|give me)(?: on)? )(?:the )?(?:cnn )?fear (?:and|&|n|in) greed(?: (?:index|meter|gauge|score|number|reading|level))?(?: (?:at|right now|now|today|looking|doing|sitting|like|reading|say|saying))*", lambda match: ("do", ("url", "https://www.cnn.com/markets/fear-and-greed"))),
+    (r"(?:(?:is|are) there |do we have |have we got |we got |got )?(?:any(?:thing)?|some(?:thing)?|what|what's|what is)?(?: (?:big|major|important|huge|high impact|market moving|worth watching))+ (?:(?:news|numbers?|data|reports?|events?|releases?|stuff|thing) )?(?:coming out|dropping|coming up|on the calendar|scheduled|releasing|hitting|due)(?P<w>(?: (?:today|tonight|tomorrow|this week|next week|this morning|this afternoon|(?:on )?(?:mon|tues|wednes|thurs|fri)day))*)", lambda match: f"any red folder news{re.sub(' (?:tonight|this (?:morning|afternoon)|on)', lambda said: ' today' if said[0] != ' on' else '', match['w'], flags=re.I) or ' today'}"),
+    (r"(?:when|what time)(?:'s| is| does| do)? (?:the |they ring the )?bell(?: (?:ring|go off|today|tomorrow))*", lambda match: "when's the opening bell"),
+    (r"(?:(?:which|what|are|is|any)\b.*|(?:the )?(?:ones?|places) (?:that are )?)\bopen\b.*", open_ones),
+    (rf"(?:open|show me|pull up|get|bring up|see|let me see|look at)(?: up)? (?:the )?{NEWEST}(?: (?:one|file|thing|item))?(?: (?:in|from) (?:here|there|this folder))?", newest_here),
     (r"(?:let'?s |can we |i (?:want|need) to |let me |could we )?(?:take |have |get )?(?:a )?(?:quick |good |closer )?look at (?P<n>[\w'&. -]{3,60})", someone),
     (r"(?:show me|let me see|see|tell me) where (?P<n>.+?)(?:'s at|'s trading| is(?: (?:at|trading|sitting))?|'s)(?: (?:at|right now|now|today|trading at))*", a_chart),
     (rf"(?:what|how)(?: did|'d) {MARKET} (?:do|close|finish|end|look|perform){WHEN}", lambda match: "how's the market doing"),
@@ -419,6 +522,18 @@ def look(rules, text, anywhere=True):
         if better and isinstance(better, tuple):
             return better
     return None
+
+
+def the_newest(text):
+    """("video", ("newest", "Rick Shiels")) for the newest video from someone's channel. It goes ahead of the page you're on, where "play the newest ..." would be a link."""
+    found = look(THE_NEWEST, re.sub(r"[\s,.!?]+$", "", text))
+    return found[1] if found else None
+
+
+def just_the_best(text):
+    """("click", ...) for "only four stars and up" on Amazon's results. It goes ahead of narrowing the search, which would only add the words to it."""
+    found = look(BEST_ONLY, re.sub(r"[\s,.!?]+$", "", text))
+    return found[1] if found else None
 
 
 def first(text):

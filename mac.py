@@ -96,6 +96,10 @@ else if theID is in {"com.google.Chrome", "com.microsoft.edgemac", "com.brave.Br
         set theURL to run script "tell application id \\"" & theID & "\\" to return URL of active tab of front window"
         set theTitle to run script "tell application id \\"" & theID & "\\" to return title of active tab of front window"
     end try
+else if theID is "com.apple.finder" then
+    try
+        tell application "System Events" to set theTitle to name of front window of p
+    end try
 end if
 set sep to character id 9
 return theName & sep & theID & sep & theURL & sep & theNumber & sep & theTitle
@@ -349,6 +353,8 @@ def video(what):
 
     how, amount = what
     place = front()
+    if how == "newest":  # from anywhere
+        return videos.do_newest(amount)
     if how in videos.DOES:
         if place["name"] == "Safari" and (videos.A_VIDEO.search(place["page"]) or how == "corner" and "youtube.com" in place["page"]):
             return videos.DOES[how](amount)
@@ -475,7 +481,18 @@ end tell
 """
 
 
+def zoom_the_map(what):
+    """On Google Maps, zooming is its own button. The keys would only make the words on the page bigger."""
+    import screen
+
+    way = "zoom in" if "zoom in" in what else "zoom out"
+    done = [screen.press((way, "button"), quiet=True) for _ in range(3 if "a lot" in what else 1)]
+    return bool(done[0])
+
+
 def browser(what):
+    if what.startswith("zoom") and "google.com/maps" in front()["page"] and zoom_the_map(what):
+        return True
     if what == "close others":
         worked, said, _ = run(CLOSE_OTHERS)
         tell(f"Closed the other {said.strip()} tab{'' if said.strip() == '1' else 's'}." if worked and said.strip() not in ("", "0") else "This is the only tab." if worked else "I couldn't close them.")

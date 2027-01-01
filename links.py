@@ -71,6 +71,41 @@ def youtube_data(source):
 
 def youtube(source):
     """Videos, Shorts and channels in the order you see them. Ads are left out."""
+    return listed_in(youtube_data(source) or {})
+
+
+AGE = re.compile(r"(?P<n>\d+) (?P<u>second|minute|hour|day|week|month|year)", re.I)
+MINUTES = {"second": 0.02, "minute": 1, "hour": 60, "day": 1440, "week": 10080, "month": 43200, "year": 525600}
+
+
+def age(part):
+    """How many minutes ago a video went up, when the page says."""
+    said = AGE.search(words_of(part.get("publishedTimeText")))
+    return int(said["n"]) * MINUTES[said["u"].lower()] if said else float("inf")
+
+
+def newest(source):
+    """The newest video from the channel you searched for. YouTube lists a few right under it, as "Latest from ..."."""
+    waiting, shelf = [youtube_data(source) or {}], None
+    while waiting and shelf is None:
+        part = waiting.pop()
+        for key, value in part.items() if isinstance(part, dict) else enumerate(part):
+            if key == "shelfRenderer" and isinstance(value, dict) and re.match("latest from ", words_of(value.get("title")), re.I):
+                shelf = value
+            elif isinstance(value, (dict, list)):
+                waiting.append(value)
+    videos, waiting = [], [shelf or {}]
+    while waiting:
+        part = waiting.pop(0)
+        for key, value in part.items() if isinstance(part, dict) else enumerate(part):
+            if key == "videoRenderer" and isinstance(value, dict):
+                videos.append(value)
+            elif isinstance(value, (dict, list)):
+                waiting.append(value)
+    return next(iter(listed_in({"videoRenderer": min(videos, key=age)})), None) if videos else None
+
+
+def listed_in(data):
     found, base = [], "https://www.youtube.com"
 
     def add(kind, title, address, by=""):
@@ -106,7 +141,7 @@ def youtube(source):
             else:
                 look(value)
 
-    look(youtube_data(source) or {})
+    look(data)
     return found
 
 

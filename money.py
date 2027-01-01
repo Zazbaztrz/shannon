@@ -194,9 +194,10 @@ def percents(text):
         return f"{money(value) if '$' in match['a'] or both[0] >= 1000 or re.search('dollar|buck', match['a'], re.I) else plain(value)}."
     match = full(rf"{ASK}(?:an? )?{P} of (?:an? )?(?P<a>{N})(?: (?:account|portfolio))?", text) or full(rf"{ASK}(?P<a>{N}) times {P}", text) or full(rf"{ASK}(?:an? )?{P} (?:fee |interest |commission |tax )?on (?:an? )?(?P<a>{N})(?: (?:account|portfolio))?", text)
     both = match and number_of(match, "a", "p")
-    if both and (both[0] >= 1000 or not controls.sums(text)):
+    in_dollars = both and (both[0] >= 10_000 or bool(re.search(r"\$|\b(?:dollars?|bucks|account|portfolio|fee|commission|tax|interest|million|billion|grand|k)\b|\dk\b", text, re.I)))
+    if both and (in_dollars or not controls.sums(text)):
         value = both[0] * both[1] / 100
-        return f"{money(value) if both[0] >= 1000 or '$' in match['a'] else plain(value)}."
+        return f"{money(value) if in_dollars else plain(value)}."
     match = full(rf"{ASK}(?P<b>{N}) (?:basis points?|bps?|bips) (?:on|of) (?P<a>{N})", text)
     both = match and number_of(match, "a", "b")
     if both:

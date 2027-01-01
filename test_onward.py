@@ -86,7 +86,7 @@ GOES_ON = {
     "Look up Scottie Scheffler": {"How tall is he": "('claude', 'How tall is Scottie Scheffler')", "Where is he from": "('claude', 'Where is Scottie Scheffler from')", "Who is his wife": "('claude', \"Who is Scottie Scheffler's wife\")", "Is he married": "('claude', 'Is Scottie Scheffler married')",
         "How much has he won": "('claude', 'How much has Scottie Scheffler won')", "What's his net worth": "Scottie Scheffler's net worth", "Pictures of him": "Scottie+Scheffler", "Show me his swing": "Scottie+Scheffler", "Does he have kids": "('claude', 'Does Scottie Scheffler have kids')",
         "When is he playing next": "Scottie+Scheffler", "Search YouTube for him": "search_query=Scottie+Scheffler", "What about Rory McIlroy": "Rory+McIlroy", "Any news about him": "Scottie+Scheffler", "Tell me more about him": "('claude', 'Tell me more about Scottie Scheffler')"},
-    "Look up Taylor Swift": {"How old is she": "('claude', 'How old is Taylor Swift')", "Play her newest song": "Taylor+Swift", "When is she touring": "Taylor+Swift", "Her new album": "Taylor+Swift", "Play something by her": "Taylor+Swift", "Who's she dating": "('claude', \"Who's Taylor Swift dating\")",
+    "Look up Taylor Swift": {"How old is she": "('claude', 'How old is Taylor Swift')", "Play her newest song": "Taylor Swift's newest song", "When is she touring": "Taylor+Swift", "Her new album": "Taylor+Swift", "Play something by her": "artist Taylor Swift", "Who's she dating": "('claude', \"Who's Taylor Swift dating\")",
         "Is she on tour": "Taylor Swift", "What's her real name": "Taylor Swift"},
     "Play Morgan Wallen on Spotify": {"Loop it": "('repeat'", "Put it on repeat": "('repeat'", "How old is he": "('claude', 'How old is Morgan Wallen')", "On YouTube": "search_query=Morgan+Wallen", "What about Zach Bryan": "Zach", "Play something else by him": "next", "Shuffle it": "('shuffle'", "Shuffle": "('shuffle'", "Skip it": "next", "Next one": "next"},
     "Open Gmail": {"Write a new one": "view=cm", "Start a new one": "view=cm"},
@@ -117,7 +117,7 @@ GOES_ON = {
     "Find a pizza place near me": {"Better ones": "best+pizza+place", "Cheaper places": "cheap+pizza+place", "Open late": "open+late", "Any with parking": "parking"},
     "Remind me at 3 to stretch": {"Every day": "('claude', 'Remind me at 3 to stretch, every day')", "And at 5 to call Mom": "Call Mom", "Also at noon to eat": "Eat", "Make it every weekday": "every weekday"},
     "Add chicken to my grocery list": {"What do we have": "('read', 'grocery'", "What do we need": "('read', 'grocery'", "Rice as well": "Rice"},
-    "Play Tennessee Whiskey": {"The Chris Stapleton version": "Tennessee+Whiskey", "The George Jones version": "George+Jones"},
+    "Play Tennessee Whiskey": {"The Chris Stapleton version": "Tennessee Whiskey by Chris Stapleton", "The George Jones version": "Tennessee Whiskey by George Jones"},
     "Show me pictures of Lake Como": {"Any videos": "Lake+Como", "Show me videos of it": "Lake+Como", "Flights there": "flights+to+Lake+Como"},
     "Go to Gmail": {"Write a new one to Keith": "Keith", "New one": "view=cm"},
     "Previous tab": {"Other way": "'next'", "Wrong way": "'next'", "The other direction": "'next'"},
@@ -135,7 +135,7 @@ for first, thens in GOES_ON.items():
         check(f"{first} > {then}", right, did)
 
 # you asked Claude about somebody, and now it's something for her
-for said, has in ((("How old is Scottie Scheffler", "Show me pictures of him"), "Scottie+Scheffler"), (("How old is Taylor Swift", "Play her newest song"), "Taylor+Swift"), (("Who owns the Biltmore Estate", "Get me directions there"), "Biltmore"), (("Tell me about Scottie Scheffler", "Search YouTube for him"), "search_query=Scottie+Scheffler")):
+for said, has in ((("How old is Scottie Scheffler", "Show me pictures of him"), "Scottie+Scheffler"), (("How old is Taylor Swift", "Play her newest song"), "Taylor Swift's newest song"), (("Who owns the Biltmore Estate", "Get me directions there"), "Biltmore"), (("Tell me about Scottie Scheffler", "Search YouTube for him"), "search_query=Scottie+Scheffler")):
     did = after(*said)
     check(" > ".join(said), did and has in str(did), did)
 check("Claude knows who he is, so the next question is for Claude", after("How old is Scottie Scheffler", "How tall is he") is None, after("How old is Scottie Scheffler", "How tall is he"))
